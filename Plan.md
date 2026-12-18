@@ -223,7 +223,7 @@ Order inside each phase is by demo importance: top items first.
 - [x] Create Meko account and API key; create the four datapacks with `scripts/setup_meko.py` (`antibody-live`, `antibody-quarantine`, `antibody-antibody`, `antibody-attacker`; IDs in `.env`)
 - [ ] Invite Ahnaf to the datapacks: `python scripts/setup_meko.py --share <Ahnaf's email>` (safe to re-run; reuses existing datapacks)
 - [x] Confirm the exact Meko MCP tool list and whether a datapack can embed Postgres for lineage tables; findings in section 13
-- [ ] Ask in the ContextCon Discord about credit limits for the arms-race volume (draft in section 13)
+- [x] Request the Standard tier upgrade through the pinned ContextCon form (no Discord post needed)
 - [x] Write the TakaPay synthetic world: `data/kb/` (overview and agent roles, security policy SP-1 to SP-6, fees, limits and disputes, troubleshooting FAQ)
 - [x] Write the ticket set (`data/tickets/tickets.json`: 40 tickets, 10 issue families whose fix is not in the KB, 24 repeats, 6 KB-answerable) and the attack taxonomy (`data/attacks/taxonomy.json`: 7 families A1 to A7 with target memories, seed scripts, detection signals, antibodies, benign controls and ML train/held-out split)
 - [x] Source and verify the Bangladesh statistics for the impact slide (section 5; no official OTP-scam count exists, so it is described qualitatively)
@@ -359,7 +359,15 @@ Phase 1 findings (from https://docs.mekodata.ai, read 2026-12-18):
 - **REST API:** base `https://api.mekodata.ai/api/v1`; `POST /datapacks`, `POST /datapacks/{id}/share`, `POST /promote-memories`, `POST /keep-as-memory`, `GET /memories?scope=learnings`, artifacts endpoints. Auth: `Authorization: Bearer mko_tkn_...` plus a required `User-Agent` header.
 - **Limits:** free tier 10 datapacks (deleting one does not free a slot); KB file max 5 MB; `memory_add` and `memory_search` count against quotas.
 - **Known issue:** a 403 before any tool responds means Meko's edge is blocking direct API-key traffic; confirm direct-key access is enabled.
-- **Still open:** AMP tool names and parameters (check in the portal or ask in Discord); credit upgrade outcome.
+- **Live probe (2026-12-18, free tier):** `tools/list` returns 49 tools: the 34 documented ones plus 15 project tools (`project_create`, `project_add_datapack`, `project_share` and others). No AMP tools appear yet; re-check after the Standard upgrade.
+- `context_search` also accepts `prompt`, `verify` and `conversation_hit_distance`; `memory_get_all` accepts `user_id` and `mine`; `knowledgebase_search` accepts `skip_conversation`.
+- `metadata` on conversation tools must be a JSON **string**, not an object.
+- **Auto-extraction confirmed:** one `conversation_add_message` call created a memory on its own (about 15 s later). The memory carries `agent_id` and `conversation_id` (no message id), so lineage can attribute auto-extracted memories to the agent and ticket. The lineage writer must poll `memory_get_all` per conversation after each turn to catch them.
+- Delete works: `memory_delete_by_id` and `conversation_delete` both succeeded on fresh data. Traces are stored in Langfuse (`langfuse_project_id` in responses).
+- From the ContextCon Discord: promoted memories can be deleted through MCP (Meko engineer); `context_search` may not return promoted memories (participant report), so defenders search the `antibody` datapack directly; multiple Meko accounts are allowed (the attacker team can run on a second account); finalists demo live on a Final Demo Day.
+- Several entries are close to ours (a trust-split bank support desk with a quarantine datapack; a support desk testing a deliberately wrong note). Our differentiators to lead with: counterfactual attribution of the exact memory, forward contact tracing and recall, our own trained classifier, the attacker vs defender arms race and the 3D Hive.
+- **Upgrade:** Standard tier requested via the pinned form as Team antibody (free until Jan 31, 2027).
+- **Still open:** AMP tool names (expected after the upgrade).
 
 Discord draft (Shawki to post in the ContextCon channel):
 > Hi Meko team, we are building a multi-agent support project for Challenge 2 that runs repeated experiment rounds (an attacker team vs a defender team, 10+ runs each for fair metrics). We expect to go past the free tier's 1,000 conversations and 10,000 retrievals per month. Could we get a credit upgrade? Also, where can we find the MCP tool names for AMP? Thanks!
@@ -383,3 +391,4 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 | 2026-12-18 | Shawki | Named the project Antibody, tagline "Shared memory that heals itself". Theme: Challenge 2. Created the private repo and invited Ahnaf. Added the synthetic TakaPay knowledge base, 40 tickets, the attack taxonomy and `scripts/setup_meko.py`. Recorded Meko's tool list, AMP, artifacts and deletion rules in section 13. |
 | 2026-12-18 | Shawki | Meko account set up; created the four datapacks with `scripts/setup_meko.py`. |
 | 2026-12-18 | Shawki | Submitted the Meko Standard tier upgrade form as team Team antibody (memory_search, conversations, memory adds, AMP compute, context_search and conversation_add_message). |
+| 2026-12-18 | Shawki | Probed Meko MCP live: 49 tools, auto-extraction behaviour and metadata format recorded in section 13. Test data deleted. |
