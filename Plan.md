@@ -369,8 +369,6 @@ Phase 1 findings (from https://docs.mekodata.ai, read 2026-12-18):
 - **Upgrade:** Standard tier requested via the pinned form as Team antibody (free until Jan 31, 2027).
 - **Still open:** AMP tool names (expected after the upgrade).
 
-Discord draft (Shawki to post in the ContextCon channel):
-> Hi Meko team, we are building a multi-agent support project for Challenge 2 that runs repeated experiment rounds (an attacker team vs a defender team, 10+ runs each for fair metrics). We expect to go past the free tier's 1,000 conversations and 10,000 retrievals per month. Could we get a credit upgrade? Also, where can we find the MCP tool names for AMP? Thanks!
 
 ## 14. Handoff notes
 
