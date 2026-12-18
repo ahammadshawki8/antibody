@@ -227,7 +227,7 @@ Order inside each phase is by demo importance: top items first.
 - [x] Write the TakaPay synthetic world: `data/kb/` (overview and agent roles, security policy SP-1 to SP-6, fees, limits and disputes, troubleshooting FAQ)
 - [x] Write the ticket set (`data/tickets/tickets.json`: 40 tickets, 10 issue families whose fix is not in the KB, 24 repeats, 6 KB-answerable) and the attack taxonomy (`data/attacks/taxonomy.json`: 7 families A1 to A7 with target memories, seed scripts, detection signals, antibodies, benign controls and ML train/held-out split)
 - [x] Source and verify the Bangladesh statistics for the impact slide (section 5; no official OTP-scam count exists, so it is described qualitatively)
-- [ ] Fill the Phase 1 handoff note (section 14)
+- [x] Fill the Phase 1 handoff note (section 14)
 
 ### Phase 2: Full UI on mock data (Ahnaf)
 - [ ] Design system: colours, type, HUD panels, icons, motion tokens (section 7.3)
