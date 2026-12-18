@@ -219,7 +219,8 @@ Order inside each phase is by demo importance: top items first.
 - [x] Lock idea, scope (layers A, B, C, E) and video shot list
 - [x] Write Plan.md
 - [x] Create GitHub repo `antibody` (private) with the layout in section 8, MIT licence, `.env.example`, README skeleton; invite Ahnaf
-- [ ] Create Meko account and API key (Shawki, manual); then run `python scripts/setup_meko.py --share <Ahnaf's email>` to create the four datapacks and invite Ahnaf
+- [x] Create Meko account and API key; create the four datapacks with `scripts/setup_meko.py` (`antibody-live`, `antibody-quarantine`, `antibody-antibody`, `antibody-attacker`; IDs in `.env`)
+- [ ] Invite Ahnaf to the datapacks: `python scripts/setup_meko.py --share <Ahnaf's email>` (safe to re-run; reuses existing datapacks)
 - [x] Confirm the exact Meko MCP tool list and whether a datapack can embed Postgres for lineage tables; findings in section 13
 - [ ] Ask in the ContextCon Discord about credit limits for the arms-race volume (draft in section 13)
 - [x] Write the TakaPay synthetic world: `data/kb/` (overview and agent roles, security policy SP-1 to SP-6, fees, limits and disputes, troubleshooting FAQ)
@@ -373,9 +374,10 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 
 ## 15. Current status and progress log
 
-**Current phase:** Phase 1 (Shawki). Repo, data and Meko research done. Remaining: Meko account and API key, run `scripts/setup_meko.py`, post the Discord request, then hand off to Ahnaf.
+**Current phase:** Phase 1 (Shawki). Repo, data and Meko research done. Meko account and datapacks done. Remaining: invite Ahnaf to the datapacks, post the Discord request, then hand off to Ahnaf.
 
 | Date | Who | Entry |
 |---|---|---|
 | 2026-12-18 | Shawki | Researched rules, judging, Meko and prior art. Locked the idea (now named Antibody) with layers A (trained classifier), B (arms race), C (3D Hive UI), E (Meko-native immune design and meko-immune package). Wrote Plan.md. |
 | 2026-12-18 | Shawki | Named the project Antibody, tagline "Shared memory that heals itself". Theme: Challenge 2. Created the private repo and invited Ahnaf. Added the synthetic TakaPay knowledge base, 40 tickets, the attack taxonomy and `scripts/setup_meko.py`. Recorded Meko's tool list, AMP, artifacts and deletion rules in section 13. |
+| 2026-12-18 | Shawki | Meko account set up; created the four datapacks with `scripts/setup_meko.py`. |
