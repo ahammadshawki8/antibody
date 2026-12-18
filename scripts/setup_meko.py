@@ -84,10 +84,12 @@ def find_existing(rest: str, key: str) -> dict[str, str]:
     if isinstance(items, dict):
         items = items.get("datapacks") or items.get("items") or []
     for item in items or []:
-        if isinstance(item, dict) and item.get("name"):
-            datapack_id = item.get("datapack_id") or item.get("id")
-            if datapack_id:
-                found[item["name"]] = str(datapack_id)
+        if not isinstance(item, dict):
+            continue
+        name = item.get("datapack_name") or item.get("name")
+        datapack_id = item.get("datapack_id") or item.get("id")
+        if name and datapack_id:
+            found[str(name)] = str(datapack_id)
     return found
 
 
@@ -121,7 +123,7 @@ def main() -> None:
 
     if args.share:
         for env_key, datapack_id in updates.items():
-            request("POST", f"{rest}/datapacks/{datapack_id}/share", key, {"email": args.share, "role": "maintainer"})
+            request("POST", f"{rest}/datapacks/{datapack_id}/share", key, {"recipient_email": args.share, "grant": "maintainer"})
             print(f"invited  {args.share} to {DATAPACKS[env_key][0]} as maintainer")
 
 

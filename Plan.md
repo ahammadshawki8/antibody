@@ -221,7 +221,7 @@ Order inside each phase is by demo importance: top items first.
 - [x] Write Plan.md
 - [x] Create GitHub repo `antibody` (private) with the layout in section 8, MIT licence, `.env.example`, README skeleton; invite Ahnaf
 - [x] Create Meko account and API key; create the four datapacks with `scripts/setup_meko.py` (`antibody-live`, `antibody-quarantine`, `antibody-antibody`, `antibody-attacker`; IDs in `.env`)
-- [ ] Invite Ahnaf to the datapacks: `python scripts/setup_meko.py --share <Ahnaf's email>` (safe to re-run; reuses existing datapacks)
+- [x] Invite Ahnaf to the datapacks as maintainer: `python scripts/setup_meko.py --share <email>` (safe to re-run; reuses existing datapacks)
 - [x] Confirm the exact Meko MCP tool list and whether a datapack can embed Postgres for lineage tables; findings in section 13
 - [x] Request the Standard tier upgrade through the pinned ContextCon form (no Discord post needed)
 - [x] Write the TakaPay synthetic world: `data/kb/` (overview and agent roles, security policy SP-1 to SP-6, fees, limits and disputes, troubleshooting FAQ)
@@ -382,10 +382,9 @@ Each phase owner fills this in before handing over: what is done, what is not, h
     - The four Meko datapacks are created (`antibody-live`, `antibody-quarantine`, `antibody-antibody`, `antibody-attacker`).
     - Meko was researched and probed live (section 13). The Standard tier upgrade has been requested.
   - **Not done (Shawki, before or during Phase 2):**
-    - Invite Ahnaf to the Meko datapacks (`python scripts/setup_meko.py --share <email>`).
     - Confirm the Standard upgrade landed and check whether the AMP tools appear.
   - **How to start:**
-    1. Accept the GitHub invite and clone the repo.
+    1. Accept the GitHub invite and clone the repo. Accept the four Meko datapack invites sent to your email (maintainer).
     2. Read this file top to bottom, sections 0, 6, 7 and 11 first.
     3. Phase 2 needs no Meko key or backend, because the UI runs on mock data. Ask Shawki for the `.env` values only when Phase 4 starts. Never commit `.env`.
   - **What to build first:**
@@ -408,7 +407,7 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 
 ## 15. Current status and progress log
 
-**Current phase:** Phase 1 complete; handing off to Ahnaf for Phase 2 (full UI on mock data). Open items for Shawki: invite Ahnaf to the Meko datapacks and confirm the Standard upgrade.
+**Current phase:** Phase 1 complete; handing off to Ahnaf for Phase 2 (full UI on mock data). Open item for Shawki: confirm the Standard upgrade.
 
 | Date | Who | Entry |
 |---|---|---|
@@ -418,3 +417,4 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 | 2026-12-18 | Shawki | Submitted the Meko Standard tier upgrade form as team Team antibody (memory_search, conversations, memory adds, AMP compute, context_search and conversation_add_message). |
 | 2026-12-18 | Shawki | Probed Meko MCP live: 49 tools, auto-extraction behaviour and metadata format recorded in section 13. Test data deleted. |
 | 2026-12-18 | Shawki | Wrote the Phase 1 to 2 handoff note. Phase 2 (Ahnaf) can start. |
+| 2026-12-18 | Shawki | Invited Ahnaf to all four datapacks as maintainer. Fixed `setup_meko.py` to match the live API (`datapack_name` in listings; share needs `recipient_email` and `grant`). |
