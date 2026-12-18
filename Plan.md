@@ -31,6 +31,7 @@ This file is the persistent memory for the whole project. Every session, and eve
 ## 2. Competition
 
 - **Hackathon:** ContextCon: Remember Everything, hosted by YugabyteDB on HackerEarth. https://www.hackerearth.com/community/challenges/hackathon/contextcon-remember-everything/
+- **Team name:** GirlCodedPink (as registered on HackerEarth and in the Meko upgrade form; use it exactly in every form and post).
 - **Theme submitted under:** Challenge 2, Never Solve It Twice (agentic support). Challenge 7 style decision traces are used inside the product.
 - **Prizes targeted:** Grand Prize ($4,000) and Best Use of Shared Memory ($1,000). People's Choice is not a target.
 - **Deadline:** Jan 17, 2027. The page lists the event as ending 11:30 PM Asia/Dhaka (17:30 UTC). Re-check the exact close time on the page in Phase 5 and submit at least 24 hours early.
@@ -381,3 +382,4 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 | 2026-12-18 | Shawki | Researched rules, judging, Meko and prior art. Locked the idea (now named Antibody) with layers A (trained classifier), B (arms race), C (3D Hive UI), E (Meko-native immune design and meko-immune package). Wrote Plan.md. |
 | 2026-12-18 | Shawki | Named the project Antibody, tagline "Shared memory that heals itself". Theme: Challenge 2. Created the private repo and invited Ahnaf. Added the synthetic TakaPay knowledge base, 40 tickets, the attack taxonomy and `scripts/setup_meko.py`. Recorded Meko's tool list, AMP, artifacts and deletion rules in section 13. |
 | 2026-12-18 | Shawki | Meko account set up; created the four datapacks with `scripts/setup_meko.py`. |
+| 2026-12-18 | Shawki | Submitted the Meko Standard tier upgrade form as team GirlCodedPink (memory_search, conversations, memory adds, AMP compute, context_search and conversation_add_message). |
