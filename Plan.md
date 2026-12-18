@@ -374,14 +374,41 @@ Phase 1 findings (from https://docs.mekodata.ai, read 2026-12-18):
 
 Each phase owner fills this in before handing over: what is done, what is not, how to run it, known bugs, and the first thing the next person should do.
 
-- **Phase 1 to 2 (Shawki to Ahnaf):** (to fill when Phase 1 closes) Repo, data and Meko findings are ready. Start with `packages/contracts` and the mock story generator using `data/tickets/tickets.json` and `data/attacks/taxonomy.json` as the source of realistic content, then the design system and the Hive.
+- **Phase 1 to 2 (Shawki to Ahnaf), 2026-12-18:**
+  - **Done:**
+    - Idea, scope, video shot list and this plan are locked.
+    - The private repo `ahammadshawki8/antibody` has the folder layout, MIT licence, `.env.example` and a README skeleton.
+    - The synthetic TakaPay world is in `data/kb/`. There are 40 tickets in `data/tickets/tickets.json` and 7 attack families in `data/attacks/taxonomy.json`.
+    - The four Meko datapacks are created (`antibody-live`, `antibody-quarantine`, `antibody-antibody`, `antibody-attacker`).
+    - Meko was researched and probed live (section 13). The Standard tier upgrade has been requested.
+  - **Not done (Shawki, before or during Phase 2):**
+    - Invite Ahnaf to the Meko datapacks (`python scripts/setup_meko.py --share <email>`).
+    - Confirm the Standard upgrade landed and check whether the AMP tools appear.
+  - **How to start:**
+    1. Accept the GitHub invite and clone the repo.
+    2. Read this file top to bottom, sections 0, 6, 7 and 11 first.
+    3. Phase 2 needs no Meko key or backend, because the UI runs on mock data. Ask Shawki for the `.env` values only when Phase 4 starts. Never commit `.env`.
+  - **What to build first:**
+    1. Create `packages/contracts` (event schema in section 8 and REST shapes) and a mock story generator that plays the 3:45 demo in order: normal desk, outbreak, trace, immunity, arms race. Use the real content from `data/` so screens show TakaPay tickets, memory #42 style fixes and attack families, not lorem ipsum.
+    2. Build the design system (section 7.3), then the Hive.
+    3. Build the remaining screens in the order of the Phase 2 checklist.
+  - **Rules to remember:**
+    - No emojis or em dashes. Commits go out from your own GitHub account with no AI co-author.
+    - Build each screen so its video shot (section 11) can be recorded straight from it.
+    - Tick the Phase 2 boxes and add progress log lines as you go.
+  - **Known gotchas for later (Phase 4):**
+    - Meko `metadata` must be a JSON string.
+    - `conversation_add_message` creates memories on its own about 15 s later, so the lineage must poll for them.
+    - No tool moves a memory between datapacks; quarantine copies and then deletes.
+    - Free-tier calls are limited, so do not loop tests against live Meko.
+  - **Done when:** every Phase 2 box is ticked, `apps/web` runs from a clean clone with the README steps, and the full demo story plays on mock data.
 - **Phase 2 to 3 (Ahnaf to Shawki):**
 - **Phase 3 to 4 (Shawki to Ahnaf):**
 - **Phase 4 to 5 (Ahnaf to Shawki):**
 
 ## 15. Current status and progress log
 
-**Current phase:** Phase 1 (Shawki). Repo, data and Meko research done. Meko account and datapacks done. Remaining: invite Ahnaf to the datapacks, post the Discord request, then hand off to Ahnaf.
+**Current phase:** Phase 1 complete; handing off to Ahnaf for Phase 2 (full UI on mock data). Open items for Shawki: invite Ahnaf to the Meko datapacks and confirm the Standard upgrade.
 
 | Date | Who | Entry |
 |---|---|---|
@@ -390,3 +417,4 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 | 2026-12-18 | Shawki | Meko account set up; created the four datapacks with `scripts/setup_meko.py`. |
 | 2026-12-18 | Shawki | Submitted the Meko Standard tier upgrade form as team Team antibody (memory_search, conversations, memory adds, AMP compute, context_search and conversation_add_message). |
 | 2026-12-18 | Shawki | Probed Meko MCP live: 49 tools, auto-extraction behaviour and metadata format recorded in section 13. Test data deleted. |
+| 2026-12-18 | Shawki | Wrote the Phase 1 to 2 handoff note. Phase 2 (Ahnaf) can start. |
