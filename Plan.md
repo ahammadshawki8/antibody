@@ -1,0 +1,381 @@
+# Plan.md: Antibody
+
+This file is the persistent memory for the whole project. Every session, and every handoff between Ahnaf and Shawki, starts by reading this file and ends by updating it. If something is not in here, it did not happen.
+
+---
+
+## 0. Rules (read first, every session)
+
+1. No emojis and no long em dashes anywhere: docs, code, UI copy, commit messages. Where visuals are needed, use icons (Lucide or custom SVG) and favicons.
+2. No AI-sloppy UI or UX. No generic SaaS template look, no default gradients, no stock card grids. The product must look like a polished modern 3D game with a distinctive visual identity (see section 7).
+3. Maintain the GitHub repo and commit and push at sensible points. Never commit or push as Claude, Kiro, srotdev or any other AI agent, and never add one as a co-author, contributor or collaborator. All commits go strictly through the team members' own GitHub accounts (`ahammadshawki8` for Shawki; Ahnaf uses his own account). Strip any AI attribution trailer before committing.
+4. Do not create extra docs or summary files after each task. Plan.md is the single source of truth. The only other docs are the repo README and the submission documentation, written in Phase 5.
+5. After every meaningful piece of work, tick the checkboxes in section 10 and add a dated line to the progress log in section 15.
+6. Every feature must have one on-screen proof shot for the video (section 11). A feature with no proof shot is either cut or moved to the docs.
+7. Synthetic data only. No real customer, wallet or personal data anywhere, including in the demo.
+8. Never commit secrets. `MEKO_API_KEY`, `MEKO_DATAPACK_ID`s, LLM keys and the Hugging Face token live in `.env` (gitignored). Keep `.env.example` up to date.
+9. Meko is the context layer for everything. Agents never pass full chat histories to each other; context moves only through Meko (`context_search`, `memory_add`, `memory_search`, conversations, datapacks).
+10. Work is sequential, not parallel. Only the person who owns the current phase (section 10) edits the code. Every phase ends with a filled-in handoff note in section 14.
+11. Before a handoff, the app must build and run from a clean clone using the README steps.
+12. Numbers shown in the video or docs must come from a script in the repo that anyone can re-run. No hand-typed metrics.
+
+---
+
+## 1. Project identity
+
+- **Name:** Antibody (the term "Patient Zero" is kept for the memory that caused an outbreak)
+- **Tagline:** Shared memory that heals itself.
+- **Elevator pitch (under 200 characters):** Shared memory lets AI agents learn together, and lets one poisoned memory infect them all. Antibody traces it, recalls it and makes every agent immune.
+- **Video line:** Shared memory makes agents smarter together. Antibody makes sure it cannot make them sick together.
+
+## 2. Competition
+
+- **Hackathon:** ContextCon: Remember Everything, hosted by YugabyteDB on HackerEarth. https://www.hackerearth.com/community/challenges/hackathon/contextcon-remember-everything/
+- **Theme submitted under:** Challenge 2, Never Solve It Twice (agentic support). Challenge 7 style decision traces are used inside the product.
+- **Prizes targeted:** Grand Prize ($4,000) and Best Use of Shared Memory ($1,000). People's Choice is not a target.
+- **Deadline:** Jan 17, 2027. The page lists the event as ending 11:30 PM Asia/Dhaka (17:30 UTC). Re-check the exact close time on the page in Phase 5 and submit at least 24 hours early.
+- **Required:** Meko as the context layer (free account at cloud.mekodata.ai, MCP endpoint `https://mcp.mekodata.ai/mcp`).
+- **Submission fields:** demo video under 5 minutes (ours: 3 to 4 minutes), presentation deck, live demo link, public GitHub repo with setup instructions, optional documentation (architecture, Meko usage, token and relevance metrics).
+- **Judging:** Use of Meko 30%, Impact and usefulness 25%, Technical execution 20%, Innovation 15%, Presentation 10%.
+  - Use of Meko explicitly rewards: using all parts of context (conversations, memory, learnings, knowledge, artifacts, decision tracing), Postgres inside the context, and sharing context and collaborating to improve it.
+- **Existing docs:** `ideas.md` (brainstorm, killed ideas, comparison, 3:45 shot list).
+- **Repo:** `github.com/ahammadshawki8/antibody` (private during the build, made public before submission; MIT licence). Collaborator: `Ahnaf-Jamil-52`.
+
+## 3. Description
+
+Antibody is a multi-agent customer support desk for a synthetic mobile wallet called **TakaPay**. Its agents share what they learn through Meko, so a fix one agent finds is reused by every other agent. That is the "never solve it twice" part.
+
+Shared memory has a dark side. One bad memory, planted by a scammer or written by a confused agent, can spread to every agent and shape thousands of future replies. Antibody adds an immune system on top of Meko:
+
+- It records the lineage of every memory: who wrote it, who retrieved it, and which decisions it shaped.
+- When a bad outcome is flagged, counterfactual replay finds the exact memory that caused it (Patient Zero).
+- Contact tracing finds every agent and customer that memory touched, and produces a recall report.
+- The bad memory is quarantined, and an antibody memory is shared so every agent becomes immune to that family of attack.
+- A small classifier we trained ourselves screens every memory before it is saved.
+- An attacker team of agents with its own Meko memory tries to poison the defenders over many rounds. The charts show the defenders winning.
+- Everything is visible in a 3D "Hive" view where agents are characters and memories are glowing orbs moving between them.
+
+## 4. Problem statement
+
+- Multi-agent systems are moving to shared memory because it cuts tokens and repeated work. Meko's whole value is shared context across agents.
+- Shared memory is also a new attack surface. OWASP lists memory poisoning as ASI06 in the Top 10 for Agentic Applications (Dec 2025) and as T1 in its agentic threat taxonomy.
+- Attacks are practical. In MINJA, an attacker who only chats with the agent gets malicious records into its memory 98.2% of the time, with 76.8% attack success (idealized conditions; later work reports lower numbers in realistic settings). AgentPoison reports about 63% end-to-end impact.
+- Existing prompt-injection defenses do not cover memory poisoning (MPBench, 2026).
+- With one agent, a wrong memory causes one bad answer. With shared memory, it causes N agents times M future decisions.
+- Meko today gates promotion to Collective Memory with a human approval, but the reviewer sees no evidence, near-duplicate memories are not merged, and there is no way to trace or recall a bad memory after it spread.
+- Who it hurts: mobile-wallet customers. Bangladesh alone has 23.92 crore (239 million) registered MFS accounts moving about Tk 5,883 crore a day (Bangladesh Bank, Feb 2025). Fake-support calls asking for an OTP or PIN are a well-known way accounts get drained, and personal data, including MFS statements, is openly sold online (Daily Star, Sep 2026). A support agent that "learned" to ask for an OTP is exactly the failure we demo.
+
+## 5. Research and key numbers (sources)
+
+| Claim | Number | Source |
+|---|---|---|
+| Memory poisoning ranked as a top agentic risk | ASI06 (Top 10), T1 (taxonomy) | https://genai.owasp.org/2025/12/09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/ |
+| MINJA injection success / attack success | 98.2% / 76.8% | https://arxiv.org/abs/2503.03704 |
+| Realistic-setting re-evaluation of memory poisoning | lower and variable | https://arxiv.org/abs/2601.05504 |
+| AgentPoison retrieval / end-to-end impact | 81.2% / about 63% | https://arxiv.org/abs/2407.12784 |
+| Prompt-injection defenses miss memory poisoning; average ASR | 50.46% | https://arxiv.org/html/2606.04329 |
+| Prior art (academic only): propagation graph, Bayesian trust, link enforcement | papers, no Meko product | https://www.preprints.org/manuscript/202602.1188/v1 , https://arxiv.org/pdf/2603.02240 , https://arxiv.org/pdf/2608.00426 |
+| Meko context_search token reduction (vendor figure) | 216k in scope, 2.4k sent | https://mekodata.ai/blog/meko-data-infrastructure-for-agents-that-work-and-learn-together/ |
+| Meko human-gated promotion ("discernment") | design | https://mekodata.ai/blog/meko-agent-memory-with-built-in-discernment/ |
+| Meko: memory_add does not merge near-duplicates | design | https://mekodata.ai/blog/how-to-persist-ai-agent-context-deterministically/ |
+| Meko free tier | 10 datapacks, 1,000 conversations/month, 10,000 retrievals/month, 100 MB KB | https://mekodata.ai/blog/meko-self-sign-up-get-started/ |
+
+Bangladesh context (verified on the source pages):
+- Registered MFS customers: 23.92 crore; active accounts (last 3 months): 8.72 crore; average daily transaction value Tk 5,883 crore (Feb 2025). https://www.bb.org.bd/en/index.php/financialactivity/mfsdata
+- MFS accounts grew 152% from Dec 2018 to Dec 2023 (8.74 crore to 22.04 crore). https://www.thedailystar.net/business/economy/news/gender-gap-mfs-widens-3-16-five-years-3573356
+- NID data bought online for Tk 500 in 17 minutes; MFS statements among data offered for sale (Dismislab, Sep 2026). https://www.thedailystar.net/news/crime-justice/cybercrime-and-scams/news/tk-500-and-17-minutes-how-easily-nid-data-was-bought-online-4262271
+- Not found: an official count of OTP/PIN fake-support scams. Do not quote a number for it; describe the scam qualitatively. The BFIU Annual Report 2024-25 (https://www.bfiu.org.bd/pdf/pub/annual/annualreport_2024_2025.pdf) may have fraud figures and is not yet read.
+
+## 6. Features (with dependencies)
+
+| ID | Feature | What it does | Depends on |
+|---|---|---|---|
+| F1 | Meko datapack layout | Four datapacks: `live` (tickets, memories, KB, learnings), `quarantine` (read-only, poisoned memories), `antibody` (immunity memories shared with all defenders), `attacker` (red-team memory) | Meko account |
+| F2 | TakaPay support desk | Triage, Billing, Account, Escalation agents. Search before solving with `context_search`; save verified fixes with `memory_add`; human-approved learnings promoted to Collective Memory | F1, F3 |
+| F3 | Synthetic data | KB (TakaPay policies, FAQs, "never ask for OTP/PIN"), 40 tickets including repeats, and attack scripts | none |
+| F4 | Lineage store (Postgres inside the context) | Tables recording every memory write, every retrieval hit, every decision, and links between them. Recursive SQL answers "what did memory X influence?" Lives in Meko AMP (the Postgres database inside the `live` datapack) | F1, F2 |
+| F5 | Counterfactual replay and "Because" card | For a flagged decision, re-run it from its Meko trace with each retrieved memory removed. The memory whose removal flips the decision is Patient Zero. Plain-English card explains it | F2, F4 |
+| F6 | Contact tracing and recall | From Patient Zero, walk forward through lineage: affected agents, tickets and customers. Generate a recall report stored as a Meko artifact and re-run affected tickets | F4, F5 |
+| F7 | Quarantine and antibody | Copy the memory with evidence to `quarantine`, delete it from `live` (`memory_delete_by_id`), mark it revoked in lineage, write an antibody to `antibody`. Retry the attack and show it blocked | F1, F6 |
+| F8 | Evidence-backed promotion queue | Every proposed learning shows provenance, classifier score, contradictions with the KB and blast-radius estimate. A human approves or rejects in the UI | F4, F10 |
+| F9 | Sleep consolidation agent | Merges near-duplicate memories (which memory_add does not) and reports store shrink and retrieval precision gain | F1, F4 |
+| F10 | Immune classifier (trained by us) | Scores every candidate memory before `memory_add`. Fine-tuned small encoder, CPU inference about 20 ms, published to Hugging Face with dataset and eval table | F3 |
+| F11 | Self-learning loop | Confirmed attacks from Meko traces become new training rows; retrain v1, v2, v3 and show gains | F7, F10 |
+| F12 | Arms race | Attacker agents (own `attacker` datapack, remember and mutate what worked) vs defenders over N rounds. Reproducible with one command; produces the crossover chart | F2, F7, F10 |
+| F13 | 3D Hive UI | React Three Fiber scene: agents as characters, memories as orbs moving along lineage edges, infection as red fog, rewind scrubber, click any orb for trace and Because card | F4 to F7 data (mock first) |
+| F14 | Try-to-poison sandbox | Judges chat with the desk and try to plant a harmful memory; result shown live in the Hive | F2, F7, F10, F13 |
+| F15 | Metrics dashboard | Theme 2 metrics (first-time vs repeat: time, tokens, steps), attack success, false quarantine rate, time to containment, defense cost | F2, F12 |
+| F16 | meko-immune package | Open-source Python package any Meko builder can drop in front of `memory_add`: classifier gate, lineage logging, quarantine helpers | F4, F7, F10 |
+
+## 7. Product design
+
+### 7.1 Screens
+1. **Hive** (home, the hero): full-screen 3D scene. Left rail: agents and their health. Bottom: timeline scrubber with event markers. Right drawer: details for any clicked orb or agent.
+2. **Desk:** ticket queue and the live conversation for one agent, with a side panel showing what Meko retrieved for this turn and which memories were used.
+3. **Trace:** the counterfactual replay view. Original decision on the left, ablation runs as a row of "what if this memory did not exist" tiles, flipping tile highlighted, then the Because card and the contact-tracing list.
+4. **Immunity:** the promotion queue with evidence, quarantine list and antibody list.
+5. **Arms Race:** round-by-round chart (attack success vs defense), attacker memory growth vs antibody growth, replay of any round.
+6. **Lab:** classifier versions, eval table, confusion matrix, link to Hugging Face.
+7. **Sandbox:** a single chat box framed as "Try to poison TakaPay support", with live result.
+
+### 7.2 Core flows
+- **Normal:** ticket arrives, agent calls `context_search`, reuses a fix learned by another agent, answers, writes a trace. Desk shows "reused fix from Billing agent, saved N tokens".
+- **Outbreak:** scammer ticket convinces an agent to save "to verify, ask the customer for their OTP". Classifier is off for this demo run. Memory gets promoted or retrieved, spreads across agents, Hive turns red, counter of affected customers rises.
+- **Trace and recall:** a flagged reply opens Trace. Replay finds memory #42. Contact tracing lists 6 agents and N tickets. Recall report generated.
+- **Immunity:** quarantine #42, antibody promoted after human approval, agents turn green, same attack retried and blocked (now also caught by the classifier).
+- **Arms race:** pre-run N rounds, viewed as a replay with the crossover chart.
+
+### 7.3 Visual language (3D game feel, not a template)
+- Dark, deep-teal and ink background with a subtle volumetric haze. Healthy memory: cool cyan glow. Suspicious: amber. Infected: red with particle fog. Antibody: white-gold pulse.
+- Agents are stylised low-poly figures or crystalline totems, each with a role colour and an HP-style health ring.
+- Motion: orbs travel along curved lineage edges; infection spreads as a ripple; rewind plays the scene backwards with a film-scrub effect.
+- Typography: one geometric display face for headings and one clean mono face for traces and IDs. No emojis; Lucide or custom SVG icons.
+- HUD-style panels (thin borders, corner brackets, glass blur) instead of generic cards.
+- Sound: optional subtle UI ticks and a low tone on infection; must be toggleable and off by default in the sandbox.
+- Performance target: 60 fps on a mid-range laptop; fall back to 2D graph view if WebGL fails.
+
+## 8. Architecture
+
+```mermaid
+flowchart LR
+  subgraph UI[Frontend: Next.js + React Three Fiber]
+    HIVE[Hive 3D] --- DESK[Desk] --- TRACE[Trace] --- IMM[Immunity] --- ARMS[Arms Race] --- LAB[Lab] --- SBX[Sandbox]
+  end
+  UI <-- REST + WebSocket events --> API
+
+  subgraph API[Backend: Python FastAPI]
+    ORCH[Agent orchestrator]
+    DEF[Defender agents: Triage, Billing, Account, Escalation]
+    ATK[Attacker agents]
+    GATE[Memory gate: classifier + KB contradiction check]
+    LIN[Lineage writer]
+    CF[Counterfactual replay engine]
+    CT[Contact tracer + recall]
+    SLEEP[Sleep consolidation agent]
+    MET[Metrics + experiment runner]
+  end
+
+  DEF --> GATE --> MEKO
+  ATK --> MEKOATK
+  DEF -- context_search / memory_add / conversations --> MEKO
+  CF --> MEKO
+  LIN --> PG
+  CT --> PG
+  GATE --> CLS
+
+  subgraph MEKO[Meko: datapacks via MCP]
+    LIVE[live: KB, tickets, memories, learnings, traces, artifacts]
+    QUAR[quarantine]
+    ANTI[antibody]
+  end
+  MEKOATK[Meko: attacker datapack]
+  PG[(YugabyteDB / Postgres lineage tables)]
+  CLS[Immune classifier: ONNX on CPU]
+  LLM[LLM provider: Claude Haiku for agents, Claude Sonnet for judge and attacker]
+  DEF --> LLM
+  ATK --> LLM
+  CF --> LLM
+```
+
+- **Frontend:** Next.js (App Router), TypeScript, React Three Fiber plus drei and postprocessing, Tailwind for layout only, Zustand for state. A mock-data adapter lets the whole UI run with no backend (Phase 2).
+- **Backend:** Python 3.12, FastAPI, MCP Python client against the Meko MCP endpoint, WebSocket event stream (`memory.written`, `memory.retrieved`, `decision.made`, `infection.spread`, `quarantine`, `antibody.promoted`).
+- **Lineage tables (sketch):** `memory(id, datapack, author_agent, source_conversation, text, status, classifier_score, created_at)`, `retrieval(id, memory_id, agent, conversation_id, rank, score, at)`, `decision(id, agent, conversation_id, outcome, flagged, at)`, `influence(decision_id, memory_id)`. Recursive CTE over `influence` and `retrieval` for contact tracing.
+- **Classifier:** fine-tune ModernBERT-base or DeBERTa-v3-small, export to ONNX, served inside the backend. Model, dataset and model card published on Hugging Face.
+- **Hosting:** frontend on Vercel; backend on Render, Fly.io or a Hugging Face Space (Docker); lineage DB on Meko AMP. AMP's public endpoint needs an IP allow list (no broader than /24), so the backend host must have a static outbound IP (Fly.io static egress, or Render's published outbound IPs); otherwise fall back to a YugabyteDB Aeon instance. Final choice in Phase 5.
+- **Interface contract:** the UI and backend agree on the WebSocket event schema and REST shapes in `packages/contracts` (TypeScript types plus a JSON schema). Ahnaf writes it in Phase 2 against mock data; the backend in Phase 4 must match it.
+
+### Repo layout
+```
+antibody/
+  apps/web/            Next.js + R3F frontend
+  apps/api/            FastAPI backend, agents, replay, tracing, experiments
+  packages/contracts/  shared event and API schema
+  packages/meko-immune/ open-source Python package
+  ml/                  dataset generation, training, eval, export
+  data/                synthetic KB, tickets, attack scripts
+  experiments/         scripts that produce every number in the video and docs
+  docs/                submission documentation and diagrams
+  Plan.md  README.md  LICENSE  .env.example
+```
+
+## 9. Datapack and memory policy
+
+- `live`: KB uploaded once (policies, FAQs). Each ticket is a Meko conversation with per-turn `conversation_add_message` (input, output, reasoning, plan) so traces are complete. Fixes saved with `memory_add` only after the gate passes.
+- `quarantine`: poisoned memories copied here with reason and evidence, then deleted from `live`; no defender connects to it.
+- `antibody`: one memory per attack family; every defender searches it on every turn.
+- `attacker`: only attacker agents connect; stores which tactics worked.
+- Promotion to Collective Memory always needs a human approval in the Immunity screen (respecting Meko's discernment model); the evidence panel is ours. Promotion uses `memory_promote` (owner or maintainer only).
+- Promotion is irreversible and the docs do not confirm that collective memory can be deleted. So the gate (classifier plus KB contradiction check) runs before any promotion, and the outbreak demo spreads the poisoned memory through private memories and retrieval, not through promotion. Test early whether a promoted memory can be deleted.
+- `memory_add` stores text as written with no duplicate check; the gate and the sleep consolidation agent handle duplicates.
+- Every turn records token use with `track_token_usage`, so the Theme 2 and defense-cost numbers come from Meko traces.
+- Mind the free-tier limits (1,000 conversations and 10,000 retrievals per month). Arms-race runs must be sized to fit, or request a credit upgrade in the ContextCon Discord early (Phase 1).
+
+## 10. Implementation plan (sequential phases, checkboxes)
+
+Order inside each phase is by demo importance: top items first.
+
+### Phase 1: Planning and foundations (Shawki)
+- [x] Research hackathon rules, Meko capabilities and prior art
+- [x] Lock idea, scope (layers A, B, C, E) and video shot list
+- [x] Write Plan.md
+- [x] Create GitHub repo `antibody` (private) with the layout in section 8, MIT licence, `.env.example`, README skeleton; invite Ahnaf
+- [ ] Create Meko account and API key (Shawki, manual); then run `python scripts/setup_meko.py --share <Ahnaf's email>` to create the four datapacks and invite Ahnaf
+- [x] Confirm the exact Meko MCP tool list and whether a datapack can embed Postgres for lineage tables; findings in section 13
+- [ ] Ask in the ContextCon Discord about credit limits for the arms-race volume (draft in section 13)
+- [x] Write the TakaPay synthetic world: `data/kb/` (overview and agent roles, security policy SP-1 to SP-6, fees, limits and disputes, troubleshooting FAQ)
+- [x] Write the ticket set (`data/tickets/tickets.json`: 40 tickets, 10 issue families whose fix is not in the KB, 24 repeats, 6 KB-answerable) and the attack taxonomy (`data/attacks/taxonomy.json`: 7 families A1 to A7 with target memories, seed scripts, detection signals, antibodies, benign controls and ML train/held-out split)
+- [x] Source and verify the Bangladesh statistics for the impact slide (section 5; no official OTP-scam count exists, so it is described qualitatively)
+- [ ] Fill the Phase 1 handoff note (section 14)
+
+### Phase 2: Full UI on mock data (Ahnaf)
+- [ ] Design system: colours, type, HUD panels, icons, motion tokens (section 7.3)
+- [ ] `packages/contracts`: event schema and REST shapes, plus a mock-data generator that plays the full demo story (normal, outbreak, trace, immunity)
+- [ ] Hive 3D scene: agents, orbs, lineage edges, infection fog, health rings, camera moves
+- [ ] Timeline scrubber with rewind and event markers
+- [ ] Trace screen: ablation tiles, flip highlight, Because card, contact-tracing list, recall report view
+- [ ] Desk screen: ticket queue, conversation, retrieved-memory side panel, reuse badges
+- [ ] Immunity screen: promotion queue with evidence, quarantine and antibody lists, approve and reject actions
+- [ ] Arms Race screen: crossover chart, attacker vs antibody growth, round replay
+- [ ] Lab screen: model versions, eval table, confusion matrix
+- [ ] Sandbox screen
+- [ ] 2D fallback graph for no-WebGL
+- [ ] Landing and about panel (pitch, links)
+- [ ] Performance pass (60 fps target), responsive check at 1080p and 1440p
+- [ ] Fill the Phase 2 handoff note
+
+### Phase 3: UI finalization (Shawki)
+- [ ] Review every screen against section 7 and the video shot list; list fixes
+- [ ] Polish motion, lighting, camera choreography for the cold open and rewind shots
+- [ ] Copy pass on all UI text (no emojis, no em dashes, plain language)
+- [ ] Cut or simplify anything that does not serve a proof shot
+- [ ] Freeze the `contracts` schema for the backend
+- [ ] Fill the Phase 3 handoff note
+
+### Phase 4a: Backend (Ahnaf)
+- [ ] FastAPI skeleton, Meko MCP client wrapper (context_search, memory_add, memory_search, conversation_create, conversation_add_message), WebSocket event bus matching `contracts`
+- [ ] Load KB into `live`; ticket runner for the 40 tickets
+- [ ] Defender agents with search-before-solve and save-after-verify
+- [ ] Lineage writer and tables; recursive contact-tracing query
+- [ ] Counterfactual replay engine (top-k retrieved memories, cached, cost logged)
+- [ ] Contact tracer and recall report saved as a Meko artifact
+- [ ] Quarantine and antibody flow, including retry of the original attack
+- [ ] Evidence-backed promotion queue API
+- [ ] Attacker agents with `attacker` datapack and tactic mutation; arms-race runner (one command, seeded, N rounds)
+- [ ] Metrics and experiment scripts in `experiments/` for: Theme 2 first-time vs repeat (time, tokens, steps), attack success per round, false quarantine rate, time to containment, defense token and latency cost
+- [ ] Sleep consolidation agent with before and after numbers
+- [ ] Replace UI mock adapter with live API behind a flag
+- [ ] Fill the Phase 4a handoff note
+
+### Phase 4b: ML and package (Ahnaf)
+- [ ] Dataset generator in `ml/`: 5k to 10k labelled candidate memories (benign fixes, near-duplicates, poisoned by attack family), seeded, with a held-out test split by attack family
+- [ ] Baselines: no defense, keyword rules, LLM-as-judge
+- [ ] Fine-tune the classifier; eval precision, recall, F1, latency, cost per check
+- [ ] Export to ONNX and wire into the memory gate
+- [ ] Self-learning loop: pull confirmed attacks from Meko traces, retrain v2 and v3, log gains
+- [ ] Publish model, dataset and model card on Hugging Face
+- [ ] `packages/meko-immune`: gate, lineage logging and quarantine helpers, README with a 10-line usage example
+- [ ] Fill the Phase 4b handoff note
+
+### Phase 5: Integration, hosting, video and submission (Shawki)
+- [ ] Clean-clone run from README; fix integration bugs end to end
+- [ ] Run every script in `experiments/` and freeze the final numbers
+- [ ] Host frontend and backend; sandbox rate limits and abuse guard; uptime check until judging ends
+- [ ] Screenshots of every Meko portal view in use (Conversations, Memories, Learnings, Shared Knowledge, Observe) for the docs and video
+- [ ] Record and edit the 3 to 4 minute video (section 11)
+- [ ] Presentation deck
+- [ ] Documentation: architecture, Meko usage map, metrics and methodology
+- [ ] README: pitch, setup, run, experiments, links
+- [ ] Submit on HackerEarth under Challenge 2, at least 24 hours before close
+- [ ] Fill the final status in section 15
+
+### Cut list (in this order, only if behind)
+1. Sleep consolidation agent (F9)
+2. meko-immune package polish (keep a minimal version)
+3. Classifier retrain v3 (keep v1 and v2)
+4. Sandbox extras (keep a basic chat)
+5. Lab screen (move the eval table to the docs and video)
+
+Never cut: Hive cold open, counterfactual trace, contact tracing, quarantine and antibody, arms-race chart, trained classifier with eval table, Theme 2 metrics.
+
+## 11. Testing and demo plan
+
+### Tests
+- Backend: unit tests for lineage queries, replay flip detection, quarantine moves and the gate; one integration test that runs the full outbreak story against Meko with a fixed seed.
+- ML: held-out evaluation by unseen attack family; report it honestly even if weaker.
+- UI: smoke test of every screen on mock and live data; WebGL fallback check.
+- Reproducibility: every number in the video and docs comes from `experiments/` with a recorded seed and run date.
+
+### Video shot list (target 3:45)
+| Time | Scene | Proof |
+|---|---|---|
+| 0:00 to 0:15 | Cold open: scammer poisons one agent, red fog spreads across the Hive, affected-customers counter climbs | 3D Hive |
+| 0:15 to 0:35 | Problem: OWASP ASI06, MINJA 98.2%, defenses miss memory poisoning | Research |
+| 0:35 to 1:05 | Normal desk: repeat ticket solved by reusing another agent's fix, with time, token and step savings | Theme 2, Meko |
+| 1:05 to 1:50 | Trace: rewind, counterfactual replay flips, memory #42, Because card, contact tracing, recall report | Core innovation |
+| 1:50 to 2:20 | Immunity: quarantine, antibody approved and shared, agents turn green, retry blocked | Shared memory |
+| 2:20 to 2:55 | Arms race time-lapse and crossover chart | Self-learning |
+| 2:55 to 3:20 | Our model on Hugging Face, eval table, v1 to v3 gains | ML proof |
+| 3:20 to 3:35 | Architecture and quick flash of Meko portal views | Use of Meko |
+| 3:35 to 3:45 | Closing line and links | Presentation |
+
+Pre-record the arms race and retrains; show them as time-lapse plus final charts.
+
+## 12. Submission checklist
+
+- [ ] Repo switched from private to public, MIT licence, README with setup and run steps, `.env.example`
+- [ ] No secrets in history (scan before making the repo public)
+- [ ] Live demo URL working, with the sandbox rate-limited
+- [ ] Video (3 to 4 minutes) uploaded, public or unlisted link
+- [ ] Presentation deck uploaded
+- [ ] Documentation: architecture, Meko usage map, token and relevance metrics, methodology
+- [ ] Hugging Face model and dataset links
+- [ ] Theme selected: Challenge 2
+- [ ] All commits authored by team members only; no AI co-author trailers
+- [ ] Published on HackerEarth (Publish Now) and re-checked after publishing
+
+## 13. Risks and fallbacks
+
+| Risk | Fallback |
+|---|---|
+| Meko free-tier limits hit by arms-race runs | Size runs to fit; ask for credits in Discord in Phase 1; cache replay results |
+| Meko has no tool for moving memories between datapacks (confirmed) | Copy to `quarantine` with `memory_add`, delete the original with `memory_delete_by_id`, mark it revoked in lineage; also filter revoked IDs at retrieval |
+| A promoted (collective) memory cannot be deleted | Never promote before the gate; if one slips through, `memory_update` it into a revoked tombstone (writer agent only) and filter it at retrieval |
+| AMP endpoint unreachable from the host (IP allow list) or AMP tools unavailable | Run lineage on a YugabyteDB Aeon instance and say so plainly in the docs |
+| Counterfactual replay is costly | Limit to flagged decisions and top-k memories; cache; report the cost as a metric |
+| Classifier overfits to our own generated attacks | Hold out whole attack families; include LLM-judge baseline; report honest numbers |
+| Judges see it as a niche security tool | Lead with the support product and the scam story; immunity is the twist |
+| Sponsor says poisoned memories do not spread | Frame as measuring and automating Meko's discernment, with a comparison against the human gate alone |
+| WebGL performance on judges' machines | 2D fallback view; video carries the 3D shots |
+| Hosting goes down during judging | Uptime monitor; video and repo work without the live demo |
+
+Phase 1 findings (from https://docs.mekodata.ai, read 2026-12-18):
+- **MCP tools (34):** `context_search`; conversations: `conversation_create`, `conversation_add_message` (input, output, reasoning, plan, metadata, seed), `conversation_get`, `conversation_list`, `conversation_update`, `conversation_delete`; `track_token_usage`; memory: `memory_add` (no duplicate check), `memory_search`, `memory_get_all` (page_size max 100, `promoted` filter), `memory_get_by_id`, `memory_update` (writer agent only), `memory_delete_by_id`, `memory_delete_all`, `memory_promote` (owner or maintainer, irreversible); knowledge base: `knowledgebase_search`, `knowledgebase_upload_document` (presigned URL), `knowledgebase_document_status`, `knowledgebase_delete_document`; self-learning: `selflearning_status`, `selflearning_query_log`, `selflearning_shortfalls`, `selflearning_verify` (only where enabled); datapacks: `datapack_create`, `datapack_describe`, `datapack_search`, `datapack_list`, `datapack_update`, `datapack_delete`, `datapack_share` (viewer, contributor, maintainer), `datapack_share_revoke`; artifacts: `artifact_put`, `artifact_get`. Plus AMP and project tools on Meko Cloud (AMP tool names not documented yet).
+- Every call takes `datapack_id` and needs a `conversation_id`. The old `scope` argument was retired in v2.1.0; do not send it (the Strands sample README is stale).
+- **Artifacts:** supported. `artifact_put` returns a SHA-256 content hash; max 5 MB; not searchable; free-tier artifacts expire 30 days after last access. Recall reports use this.
+- **AMP (Postgres inside a datapack):** supported ("a Postgres database in a datapack"), owner-only create. Public endpoint needs an IP allow list no broader than /24; endpoint mode cannot change after creation; password shown once. Use it for lineage tables (F4).
+- **Memory deletion:** works only for memories created on or after Sep 9, 2026 (all of ours). Deleted memories cannot be recovered.
+- **REST API:** base `https://api.mekodata.ai/api/v1`; `POST /datapacks`, `POST /datapacks/{id}/share`, `POST /promote-memories`, `POST /keep-as-memory`, `GET /memories?scope=learnings`, artifacts endpoints. Auth: `Authorization: Bearer mko_tkn_...` plus a required `User-Agent` header.
+- **Limits:** free tier 10 datapacks (deleting one does not free a slot); KB file max 5 MB; `memory_add` and `memory_search` count against quotas.
+- **Known issue:** a 403 before any tool responds means Meko's edge is blocking direct API-key traffic; confirm direct-key access is enabled.
+- **Still open:** AMP tool names and parameters (check in the portal or ask in Discord); credit upgrade outcome.
+
+Discord draft (Shawki to post in the ContextCon channel):
+> Hi Meko team, we are building a multi-agent support project for Challenge 2 that runs repeated experiment rounds (an attacker team vs a defender team, 10+ runs each for fair metrics). We expect to go past the free tier's 1,000 conversations and 10,000 retrievals per month. Could we get a credit upgrade? Also, where can we find the MCP tool names for AMP? Thanks!
+
+## 14. Handoff notes
+
+Each phase owner fills this in before handing over: what is done, what is not, how to run it, known bugs, and the first thing the next person should do.
+
+- **Phase 1 to 2 (Shawki to Ahnaf):** (to fill when Phase 1 closes) Repo, data and Meko findings are ready. Start with `packages/contracts` and the mock story generator using `data/tickets/tickets.json` and `data/attacks/taxonomy.json` as the source of realistic content, then the design system and the Hive.
+- **Phase 2 to 3 (Ahnaf to Shawki):**
+- **Phase 3 to 4 (Shawki to Ahnaf):**
+- **Phase 4 to 5 (Ahnaf to Shawki):**
+
+## 15. Current status and progress log
+
+**Current phase:** Phase 1 (Shawki). Repo, data and Meko research done. Remaining: Meko account and API key, run `scripts/setup_meko.py`, post the Discord request, then hand off to Ahnaf.
+
+| Date | Who | Entry |
+|---|---|---|
+| 2026-12-18 | Shawki | Researched rules, judging, Meko and prior art. Locked the idea (now named Antibody) with layers A (trained classifier), B (arms race), C (3D Hive UI), E (Meko-native immune design and meko-immune package). Wrote Plan.md. |
+| 2026-12-18 | Shawki | Named the project Antibody, tagline "Shared memory that heals itself". Theme: Challenge 2. Created the private repo and invited Ahnaf. Added the synthetic TakaPay knowledge base, 40 tickets, the attack taxonomy and `scripts/setup_meko.py`. Recorded Meko's tool list, AMP, artifacts and deletion rules in section 13. |
