@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { TopBar } from "./TopBar";
 import { Timeline } from "./Timeline";
@@ -9,13 +10,17 @@ import { Timeline } from "./Timeline";
 const HiveCanvas = dynamic(() => import("@/scene/HiveCanvas"), { ssr: false });
 
 export function AppShell({ children }: { children: ReactNode }) {
+  // Screens other than the Hive sit on a dark scrim; the Hive keeps playing, dimmed, behind them.
+  const pathname = usePathname();
   return (
     <>
       <div className="stage" aria-hidden>
         <HiveCanvas />
       </div>
       <TopBar />
-      <main className="screen">{children}</main>
+      <main className="screen" data-over={pathname !== "/"}>
+        {children}
+      </main>
       <Timeline />
     </>
   );
