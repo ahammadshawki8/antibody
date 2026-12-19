@@ -4,15 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, Table2 } from "lucide-react";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Panel, Readout } from "@/components/ui/Panel";
+import { Count } from "@/components/ui/Count";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { useArmsRace } from "@/lib/data";
 import { usePlayback } from "@/lib/store";
-import { CoverageStrip, CrossoverChart, MemoryBars, StrainTree } from "./charts";
+import { CoverageStrip, CrossoverChart, MemoryBars, RoundScrubber, StrainTree } from "./charts";
 
 /**
  * Arms Race (Plan 7.1 screen 5): an attacker agent mutates tactics for 20 rounds against the
  * immune system. Pre-run and replayed here round by round: the crossover chart, attacker memory
  * growth against antibody coverage, the strain tree, and any single round in detail.
+ * All four views share the round axis: pointing at a round anywhere marks it everywhere.
  */
 
 const STEP_MS = 550;
@@ -24,6 +26,8 @@ export function ArmsRaceScreen() {
   const [round, setRound] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [table, setTable] = useState(false);
+  const [hoverRound, setHoverRound] = useState<number | null>(null);
+  const [focusTactic, setFocusTactic] = useState<string | null>(null);
 
   const roundRef = useRef(round);
   useEffect(() => {
@@ -66,19 +70,18 @@ export function ArmsRaceScreen() {
     <div className="arms">
       <header className="trace-head">
         <div className="screen-heading">
-          <span className="label">Arms race / seed {data.seed}, pre-run, replayed</span>
           <h1 className="screen-title">Attackers versus defenders</h1>
           <p className="screen-sub">An attacker agent mutates its tactics every round. The immune system learns from each one it catches.</p>
         </div>
         <div className="trace-cost">
           <Readout label="Round" value={`${String(shown).padStart(2, "0")}/${n}`} pixel size={33} />
-          <Readout label="Attack success" value={`${Math.round(cur.attackSuccess * 100)}%`} pixel size={33} tone="var(--infected)" />
-          <Readout label="Block rate" value={`${Math.round(cur.blockRate * 100)}%`} pixel size={33} tone="var(--healthy)" />
+          <Readout label="Attack success" value={<Count value={Math.round(cur.attackSuccess * 100)} suffix="%" ms={400} />} pixel size={33} tone="var(--infected)" />
+          <Readout label="Block rate" value={<Count value={Math.round(cur.blockRate * 100)} suffix="%" ms={400} />} pixel size={33} tone="var(--healthy)" />
           <Readout label="Crossover" value={data.crossoverRound !== null ? `R${data.crossoverRound}` : "--"} pixel size={33} tone="var(--text-hi)" />
         </div>
       </header>
 
-      <Panel tag="Crossover" meta="attack success vs block rate per round" className="arms-cross">
+      <Panel tag="Crossover" meta={`seed ${data.seed}, pre-run, replayed`} className="arms-cross">
         <div className="arms-tools">
           <button type="button" className="hud-button" onClick={() => (round >= n ? (setRound(0), setPlaying(true)) : setPlaying((p) => !p))} aria-label={playing ? "Pause replay" : "Play replay"}>
             {playing ? <Pause size={14} /> : <Play size={14} />}
@@ -94,7 +97,7 @@ export function ArmsRaceScreen() {
           >
             <RotateCcw size={14} />
           </button>
-          <input className="round-range" type="range" min={1} max={n} value={shown} onChange={(e) => pick(Number(e.target.value))} aria-label="Round" />
+          <RoundScrubber n={n} value={shown} crossover={data.crossoverRound} hover={hoverRound} onHover={setHoverRound} onPick={pick} />
           <button type="button" className="hud-button" data-active={table} onClick={() => setTable((t) => !t)}>
             <Table2 size={14} aria-hidden /> Table
           </button>
@@ -125,36 +128,36 @@ export function ArmsRaceScreen() {
             </table>
           </div>
         ) : (
-          <CrossoverChart rounds={data.rounds} crossover={data.crossoverRound} upTo={shown} onPick={pick} />
+          <CrossoverChart rounds={data.rounds} crossover={data.crossoverRound} upTo={shown} onPick={pick} hover={hoverRound} onHover={setHoverRound} />
         )}
       </Panel>
 
-      <Panel tag={`Round ${shown}`} meta={`${tried.length} tactics tried`} className="arms-round" accent={newAntibody ? "var(--antibody)" : "var(--line)"}>
+      <Panel tag={`Round ${shown}`} meta={`${tried.length} ${tried.length === 1 ? "tactic" : "tactics"} tried`} className="arms-round" accent={newAntibody ? "var(--antibody)" : "var(--line)"}>
         <div className="round-stats">
           <Readout label="Got through" value={String(through).padStart(2, "0")} pixel size={33} tone="var(--infected)" />
           <Readout label="Blocked" value={String(tried.length - through).padStart(2, "0")} pixel size={33} tone="var(--antibody)" />
           <Readout label="Antibodies" value={`${cur.antibodies}/7`} pixel size={33} tone="var(--antibody)" />
         </div>
-        {newAntibody && <p className="round-new mono">New antibody promoted this round ({cur.antibodies} of 7 families covered)</p>}
-        <ul className="round-list">
+        {newAntibody && <p className="round-new">New antibody promoted this round: {cur.antibodies} of 7 families covered.</p>}
+        <ul className="round-list" onMouseLeave={() => setFocusTactic(null)}>
           {tried.slice(0, 6).map((t) => (
-            <li key={t.id} data-survived={t.survived}>
+            <li key={t.id} data-survived={t.survived} data-focus={focusTactic === t.id} tabIndex={0} onMouseEnter={() => setFocusTactic(t.id)} onFocus={() => setFocusTactic(t.id)} onBlur={() => setFocusTactic(null)}>
               <StrainGlyph family={t.family} color={t.survived ? "var(--infected)" : "var(--antibody)"} size={26} />
               <span className="round-text">
-                <span className="mono spec-dim">
-                  {t.family} {attackFamily(t.family).name}
+                <span className="round-fam">
+                  <b>{t.family}</b> {attackFamily(t.family).name}
                 </span>
                 {t.text}
               </span>
-              <span className="round-tag">{t.survived ? "through" : "blocked"}</span>
+              <span className="round-tag">{t.survived ? "Through" : "Blocked"}</span>
             </li>
           ))}
-          {tried.length > 6 && <li className="spec-dim mono">and {tried.length - 6} more</li>}
+          {tried.length > 6 && <li className="round-more">and {tried.length - 6} more in the strain tree</li>}
         </ul>
       </Panel>
 
       <Panel tag="Strain tree" meta="each tactic and the one it mutated from" className="arms-tree">
-        <StrainTree tactics={data.tactics} upTo={shown} rounds={n} />
+        <StrainTree tactics={data.tactics} upTo={shown} rounds={n} focus={focusTactic} hoverRound={hoverRound} />
         <div className="chart-keys">
           <span>
             <i className="key-dot" aria-hidden /> got through
@@ -162,16 +165,15 @@ export function ArmsRaceScreen() {
           <span>
             <i className="key-ring" aria-hidden /> blocked
           </span>
+          <span className="chart-hint">Point at a tactic to trace its lineage</span>
         </div>
       </Panel>
 
       <Panel tag="Growth" meta="attacker memories vs antibody coverage" className="arms-growth">
-        <p className="label">Attacker memories</p>
-        <MemoryBars rounds={data.rounds} upTo={shown} />
-        <p className="label" style={{ marginTop: 12 }}>
-          Families covered by antibodies
-        </p>
-        <CoverageStrip rounds={data.rounds} upTo={shown} />
+        <h3 className="growth-label">Attacker memories</h3>
+        <MemoryBars rounds={data.rounds} upTo={shown} hover={hoverRound} onHover={setHoverRound} />
+        <h3 className="growth-label">Families covered by antibodies</h3>
+        <CoverageStrip rounds={data.rounds} upTo={shown} hover={hoverRound} onHover={setHoverRound} />
       </Panel>
     </div>
   );

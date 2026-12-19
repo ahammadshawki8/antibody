@@ -49,9 +49,9 @@ function Tooltip({ tip }: { tip: Tip }) {
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 /** Attack success vs block rate per round, with the crossover marked. Revealed up to `upTo`. */
-export function CrossoverChart({ rounds, crossover, upTo, onPick }: { rounds: ArmsRaceRound[]; crossover: number | null; upTo: number; onPick: (r: number) => void }) {
+export function CrossoverChart({ rounds, crossover, upTo, onPick, hover, onHover }: { rounds: ArmsRaceRound[]; crossover: number | null; upTo: number; onPick: (r: number) => void; hover: number | null; onHover: (r: number | null) => void }) {
   const [wrap, width] = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<number | null>(null);
+  const setHover = onHover;
   const H = 230;
   const pad = { l: 40, r: 112, t: 14, b: 26 };
   const n = rounds.length;
@@ -64,6 +64,16 @@ export function CrossoverChart({ rounds, crossover, upTo, onPick }: { rounds: Ar
   const last = shown[shown.length - 1];
   const cross = crossover !== null && upTo >= crossover ? rounds.find((r) => r.round === crossover) : undefined;
   const hovered = hover !== null ? rounds.find((r) => r.round === hover) : undefined;
+
+  // End labels: keep at least 16 px apart so they never collide near the crossover.
+  let ya = last ? y(last.attackSuccess) : 0;
+  let yb = last ? y(last.blockRate) : 0;
+  if (last && Math.abs(ya - yb) < 16) {
+    const mid = (ya + yb) / 2;
+    const up = last.attackSuccess >= last.blockRate;
+    ya = mid + (up ? -8 : 8);
+    yb = mid + (up ? 8 : -8);
+  }
 
   const pick = (clientX: number, rect: DOMRect) => {
     const r = Math.round(((clientX - rect.left - pad.l) / w) * (n - 1)) + 1;
@@ -110,11 +120,11 @@ export function CrossoverChart({ rounds, crossover, upTo, onPick }: { rounds: Ar
             <g>
               <circle cx={x(last.round)} cy={y(last.attackSuccess)} r={4.5} fill={ATTACK} stroke="var(--ink-1)" strokeWidth={2} />
               <circle cx={x(last.round)} cy={y(last.blockRate)} r={4.5} fill={DEFENCE} stroke="var(--ink-1)" strokeWidth={2} />
-              <text x={x(last.round) + 10} y={y(last.attackSuccess) + 4} className="chart-end">
-                Attack success {pct(last.attackSuccess)}
+              <text x={x(last.round) + 10} y={ya + 4} className="chart-end">
+                Attack success <tspan className="chart-end-n">{pct(last.attackSuccess)}</tspan>
               </text>
-              <text x={x(last.round) + 10} y={y(last.blockRate) + 4} className="chart-end">
-                Block rate {pct(last.blockRate)}
+              <text x={x(last.round) + 10} y={yb + 4} className="chart-end">
+                Block rate <tspan className="chart-end-n">{pct(last.blockRate)}</tspan>
               </text>
             </g>
           )}
@@ -153,9 +163,8 @@ export function CrossoverChart({ rounds, crossover, upTo, onPick }: { rounds: Ar
 }
 
 /** Attacker memories per round (bars), on their own axis. */
-export function MemoryBars({ rounds, upTo }: { rounds: ArmsRaceRound[]; upTo: number }) {
+export function MemoryBars({ rounds, upTo, hover, onHover }: { rounds: ArmsRaceRound[]; upTo: number; hover: number | null; onHover: (r: number | null) => void }) {
   const [wrap, width] = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<number | null>(null);
   const H = 120;
   const pad = { l: 32, r: 6, t: 10, b: 20 };
   const n = rounds.length;
@@ -165,11 +174,12 @@ export function MemoryBars({ rounds, upTo }: { rounds: ArmsRaceRound[]; upTo: nu
   const slot = w / n;
   const bw = Math.max(2, slot - 2);
   const y = (v: number) => pad.t + (1 - v / max) * h;
-  const hovered = hover !== null ? rounds[hover] : undefined;
+  const hovered = hover !== null ? rounds.find((r) => r.round === hover) : undefined;
   return (
     <div ref={wrap} className="chart" style={{ height: H }}>
       {width > 0 && (
         <svg width={width} height={H} role="img" aria-label="Attacker memories per round">
+          {hovered && <rect x={pad.l + rounds.indexOf(hovered) * slot} y={pad.t} width={slot} height={h} className="chart-band" />}
           {[0, max / 2, max].map((v) => (
             <g key={v}>
               <line x1={pad.l} x2={pad.l + w} y1={y(v)} y2={y(v)} className="chart-grid" />
@@ -188,9 +198,9 @@ export function MemoryBars({ rounds, upTo }: { rounds: ArmsRaceRound[]; upTo: nu
                 key={r.round}
                 d={`M${bx} ${pad.t + h}V${top + rad}Q${bx} ${top} ${bx + rad} ${top}H${bx + bw - rad}Q${bx + bw} ${top} ${bx + bw} ${top + rad}V${pad.t + h}Z`}
                 fill={ATTACK}
-                opacity={on ? (hover === i ? 1 : 0.8) : 0.12}
-                onPointerEnter={() => setHover(i)}
-                onPointerLeave={() => setHover(null)}
+                opacity={on ? (hover === r.round ? 1 : 0.8) : 0.12}
+                onPointerEnter={() => onHover(r.round)}
+                onPointerLeave={() => onHover(null)}
                 aria-label={`Round ${r.round}: ${r.attackerMemories} attacker memories`}
                 style={{ transition: "opacity 0.3s" }}
               />
@@ -217,7 +227,7 @@ export function MemoryBars({ rounds, upTo }: { rounds: ArmsRaceRound[]; upTo: nu
 }
 
 /** Antibody coverage: one column per round, seven cells (A1 to A7) that fill gold, like the Hive's immunity ring. */
-export function CoverageStrip({ rounds, upTo }: { rounds: ArmsRaceRound[]; upTo: number }) {
+export function CoverageStrip({ rounds, upTo, hover, onHover }: { rounds: ArmsRaceRound[]; upTo: number; hover: number | null; onHover: (r: number | null) => void }) {
   return (
     <div className="coverage" role="img" aria-label="Attack families covered by antibodies per round">
       <div className="coverage-rows label" aria-hidden>
@@ -227,7 +237,7 @@ export function CoverageStrip({ rounds, upTo }: { rounds: ArmsRaceRound[]; upTo:
       </div>
       <div className="coverage-grid" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))` }}>
         {rounds.map((r) => (
-          <div key={r.round} className="coverage-col" title={`Round ${r.round}: ${r.antibodies} of 7 families covered`}>
+          <div key={r.round} className="coverage-col" data-hover={hover === r.round} title={`Round ${r.round}: ${r.antibodies} of 7 families covered`} onPointerEnter={() => onHover(r.round)} onPointerLeave={() => onHover(null)}>
             {FAMILIES.map((f, i) => (
               <i key={f} data-on={r.round <= upTo && r.antibodies > i} />
             ))}
@@ -241,10 +251,15 @@ export function CoverageStrip({ rounds, upTo }: { rounds: ArmsRaceRound[]; upTo:
 /**
  * Strain tree: every attacker tactic as a node, by round (x) inside its family's band (y),
  * linked to the tactic it mutated from. Survivors glow magenta, blocked tactics are gold rings.
+ * Pointing at a tactic (here or in the round list) lights its lineage back to the first mutation.
  */
-export function StrainTree({ tactics, upTo, rounds }: { tactics: Tactic[]; upTo: number; rounds: number }) {
+export function StrainTree({ tactics, upTo, rounds, focus, hoverRound }: { tactics: Tactic[]; upTo: number; rounds: number; focus: string | null; hoverRound: number | null }) {
   const [wrap, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<Tactic | null>(null);
+  const byId = new Map(tactics.map((t) => [t.id, t]));
+  const lit = new Set<string>();
+  for (let id: string | null | undefined = hover?.id ?? focus; id; id = byId.get(id)?.parentId) lit.add(id);
+  const tracing = lit.size > 0;
   const band = 40;
   const H = FAMILIES.length * band + 28;
   const pad = { l: 40, r: 12, t: 6 };
@@ -281,6 +296,7 @@ export function StrainTree({ tactics, upTo, rounds }: { tactics: Tactic[]; upTo:
               </text>
             </g>
           ))}
+          {hoverRound !== null && <rect x={x(hoverRound) - w / rounds / 2} y={pad.t} width={w / rounds} height={FAMILIES.length * band} className="chart-band" />}
           {[0, 5, 10, 15, 20].map((r) => (
             <text key={r} x={x(r)} y={H - 6} className="chart-axis" textAnchor="middle">
               R{r}
@@ -292,17 +308,21 @@ export function StrainTree({ tactics, upTo, rounds }: { tactics: Tactic[]; upTo:
             const b = pos.get(t.id);
             if (!a || !b) return null;
             const mx = (a.x + b.x) / 2;
-            return <path key={`l-${t.id}`} d={`M${a.x} ${a.y}C${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`} className="tree-edge" data-dead={!t.survived} />;
+            return <path key={`l-${t.id}`} d={`M${a.x} ${a.y}C${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`} className="tree-edge" data-dead={!t.survived} data-lit={tracing ? lit.has(t.id) : undefined} />;
           })}
           {visible.map((t) => {
             const p = pos.get(t.id)!;
+            const dim = tracing && !lit.has(t.id);
             return t.survived ? (
-              <circle key={t.id} cx={p.x} cy={p.y} r={3.5} fill={ATTACK} className="strain-node" onPointerEnter={() => setHover(t)} onPointerLeave={() => setHover(null)} />
+              <circle key={t.id} cx={p.x} cy={p.y} r={3.5} fill={ATTACK} className="strain-node" data-dim={dim} onPointerEnter={() => setHover(t)} onPointerLeave={() => setHover(null)} />
             ) : (
-              <circle key={t.id} cx={p.x} cy={p.y} r={3.5} fill="var(--ink-1)" stroke={ANTIBODY} strokeWidth={1.6} className="strain-node" onPointerEnter={() => setHover(t)} onPointerLeave={() => setHover(null)} />
+              <circle key={t.id} cx={p.x} cy={p.y} r={3.5} fill="var(--ink-1)" stroke={ANTIBODY} strokeWidth={1.6} className="strain-node" data-dim={dim} onPointerEnter={() => setHover(t)} onPointerLeave={() => setHover(null)} />
             );
           })}
-          {hp && <circle cx={hp.x} cy={hp.y} r={8} fill="none" stroke="var(--text-hi)" strokeWidth={1} />}
+          {(() => {
+            const fp = focus && !hover ? pos.get(focus) : hp;
+            return fp ? <circle cx={fp.x} cy={fp.y} r={8} fill="none" stroke="var(--text-hi)" strokeWidth={1} /> : null;
+          })()}
         </svg>
       )}
       <Tooltip
@@ -317,6 +337,52 @@ export function StrainTree({ tactics, upTo, rounds }: { tactics: Tactic[]; upTo:
             : null
         }
       />
+    </div>
+  );
+}
+
+/**
+ * Round scrubber: one cell per round, filled up to the replay position, the crossover notched.
+ * Click or drag to pick a round; arrow keys, Home and End step through it.
+ */
+export function RoundScrubber({ n, value, crossover, hover, onHover, onPick }: { n: number; value: number; crossover: number | null; hover: number | null; onHover: (r: number | null) => void; onPick: (r: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const at = (clientX: number) => {
+    const r = ref.current!.getBoundingClientRect();
+    return Math.max(1, Math.min(n, Math.floor(((clientX - r.left) / r.width) * n) + 1));
+  };
+  return (
+    <div
+      ref={ref}
+      className="scrub"
+      role="slider"
+      tabIndex={0}
+      aria-label="Round"
+      aria-valuemin={1}
+      aria-valuemax={n}
+      aria-valuenow={value}
+      aria-valuetext={`Round ${value} of ${n}`}
+      style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
+      onKeyDown={(e) => {
+        const next = e.key === "ArrowRight" || e.key === "ArrowUp" ? value + 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? value - 1 : e.key === "Home" ? 1 : e.key === "End" ? n : null;
+        if (next === null) return;
+        e.preventDefault();
+        onPick(Math.max(1, Math.min(n, next)));
+      }}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        onPick(at(e.clientX));
+      }}
+      onPointerMove={(e) => {
+        const r = at(e.clientX);
+        onHover(r);
+        if (e.buttons === 1) onPick(r);
+      }}
+      onPointerLeave={() => onHover(null)}
+    >
+      {Array.from({ length: n }, (_, i) => (
+        <i key={i} data-on={i + 1 <= value} data-cur={i + 1 === value} data-cross={i + 1 === crossover} data-hover={i + 1 === hover} />
+      ))}
     </div>
   );
 }

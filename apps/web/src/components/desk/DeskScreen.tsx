@@ -12,7 +12,7 @@ import { RoleGlyph } from "@/components/hud/AgentRail";
 import { agentName, storyClock, useStoryIndex } from "@/lib/data";
 import { useDesk, useEventClock, type DeskStep, type DeskTicket } from "@/lib/desk";
 import { usePlayback, useWorld } from "@/lib/store";
-import { useCountUp } from "@/lib/useCountUp";
+import { Count } from "@/components/ui/Count";
 import { linkProps as memProps, type MemFocus as Focus } from "@/lib/memFocus";
 
 /**
@@ -58,11 +58,6 @@ function inFilter(d: DeskTicket, f: Filter, now: number) {
   if (f === "harmful") return s === "harmful" || s === "recalled";
   if (f === "attacks") return !!d.ticket.attack;
   return true;
-}
-
-function Count({ value, pad }: { value: number; pad?: number }) {
-  const v = useCountUp(value);
-  return <>{pad ? String(v).padStart(pad, "0") : n(v)}</>;
 }
 
 export function DeskScreen() {
