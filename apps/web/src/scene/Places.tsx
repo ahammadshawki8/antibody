@@ -7,7 +7,8 @@ import { palette } from "@/lib/palette";
 import { AGENTS } from "@antibody/contracts/mock";
 import { agentPosition, customerPosition, vaultWorld } from "@/lib/hive";
 import { getWorld } from "@/lib/store";
-import { totemGeometry } from "./geometries";
+import { beaconGeometry, plinthGeometry, totemGeometry } from "./geometries";
+import { brushedNormalMap, glassNormalMap } from "./textures";
 
 const decay = (dt: number, ms: number) => (dt < 0 ? 0 : Math.exp(-dt / ms));
 
@@ -15,7 +16,34 @@ const decay = (dt: number, ms: number) => (dt < 0 ? 0 : Math.exp(-dt / ms));
 export function Beacon() {
   const crystal = useRef<THREE.Mesh>(null);
   const column = useRef<THREE.Mesh>(null);
-  const crystalMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.antibody), toneMapped: false }), []);
+  const ringMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.antibody), toneMapped: false }), []);
+  // A cut gold gem: facets catch the studio light, the emissive core carries the glow.
+  const crystalMat = useMemo(
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color("#ffcf7a"),
+        metalness: 0.35,
+        roughness: 0.08,
+        clearcoat: 1,
+        clearcoatRoughness: 0.02,
+        emissive: new THREE.Color(palette.antibody),
+        emissiveIntensity: 0.6,
+        envMapIntensity: 1.4,
+        flatShading: true,
+      }),
+    [],
+  );
+  const baseMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color("#1d2128"),
+        metalness: 1,
+        roughness: 0.28,
+        normalMap: brushedNormalMap(),
+        normalScale: new THREE.Vector2(0.45, 0.45),
+      }),
+    [],
+  );
   const columnMat = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -51,17 +79,17 @@ export function Beacon() {
       crystal.current.rotation.y = time * 0.4;
       crystal.current.position.y = 2.2 + Math.sin(time) * 0.08;
       const glow = Math.min(1.8, 0.6 + (columnMat.uniforms.uPower!.value as number) * 1.1);
-      crystalMat.color.set(palette.antibody).multiplyScalar(glow);
+      crystalMat.emissiveIntensity = 0.5 + glow * 0.9;
+      ringMat.color.set(palette.antibody).multiplyScalar(glow);
     }
   });
 
   return (
     <group>
-      <mesh ref={crystal} material={crystalMat}>
-        <octahedronGeometry args={[0.5, 0]} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, Math.PI / 6]} position={[0, 0.03, 0]} material={crystalMat}>
-        <ringGeometry args={[0.72, 0.78, 6, 1]} />
+      <mesh ref={crystal} material={crystalMat} geometry={beaconGeometry()} scale={1.05} />
+      <mesh geometry={plinthGeometry()} material={baseMat} scale={[1.05, 1.6, 1.05]} />
+      <mesh rotation={[-Math.PI / 2, 0, Math.PI / 6]} position={[0, 0.03, 0]} material={ringMat}>
+        <ringGeometry args={[0.8, 0.86, 6, 1]} />
       </mesh>
       <mesh ref={column} material={columnMat} position={[0, 4.5, 0]}>
         <cylinderGeometry args={[0.45, 0.7, 9, 24, 1, true]} />
@@ -100,9 +128,11 @@ export function Attackers() {
   const mat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#07080b"),
-        roughness: 0.35,
-        metalness: 0.6,
+        color: new THREE.Color("#0a0b0f"),
+        roughness: 0.18,
+        metalness: 0.75,
+        normalMap: glassNormalMap(),
+        normalScale: new THREE.Vector2(0.3, 0.3),
         emissive: new THREE.Color(palette.infected),
         emissiveIntensity: 0.05,
         flatShading: true,

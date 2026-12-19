@@ -5,8 +5,10 @@ import { OutbreakReadout, SelectionDrawer } from "@/components/hud/HiveHud";
 export default function HivePage() {
   return (
     <>
-      <OutbreakReadout />
-      <AgentRail />
+      <div className="hive-left">
+        <OutbreakReadout />
+        <AgentRail />
+      </div>
       <SelectionDrawer />
     </>
   );

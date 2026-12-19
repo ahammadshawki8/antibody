@@ -8,11 +8,28 @@ import type { Agent, AttackFamilyId } from "@antibody/contracts";
 import { palette } from "@/lib/palette";
 import { agentPosition } from "@/lib/hive";
 import { getWorld, usePlayback } from "@/lib/store";
-import { totemGeometry, totemHeight } from "./geometries";
+import { plinthGeometry, totemGeometry, totemHeight } from "./geometries";
+import { brushedNormalMap, glassNormalMap, glassRoughnessMap } from "./textures";
 import { coreFragment, coreVertex, latticeFragment, latticeVertex, ringFragment, ringVertex } from "./shaders/crystal";
 
 const FAMILIES: AttackFamilyId[] = ["A1", "A2", "A3", "A4", "A5", "A6", "A7"];
 const decay = (dt: number, ms: number) => (dt < 0 ? 0 : Math.exp(-dt / ms));
+
+let plinthMat: THREE.MeshStandardMaterial | null = null;
+/** Dark anodised machined metal, shared by every plinth. */
+function plinthMaterial() {
+  if (!plinthMat) {
+    plinthMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color("#1b1f26"),
+      metalness: 1,
+      roughness: 0.3,
+      normalMap: brushedNormalMap(),
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      envMapIntensity: 1.1,
+    });
+  }
+  return plinthMat;
+}
 
 /** A defender as a crystalline totem: glass shell, glowing core, gold lattice coat and a floor ring. */
 export function Totem({ agent }: { agent: Agent }) {
@@ -27,20 +44,25 @@ export function Totem({ agent }: { agent: Agent }) {
   const glass = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color("#a9dcf5"),
+        color: new THREE.Color("#d6f1ff"),
         transmission: 1,
-        thickness: 0.45,
-        roughness: 0,
+        thickness: 0.9,
+        // Roughness map scales this: polished faces with faint handling smudges.
+        roughness: 0.14,
+        roughnessMap: glassRoughnessMap(),
+        normalMap: glassNormalMap(),
+        normalScale: new THREE.Vector2(0.07, 0.07),
         ior: 1.62,
         dispersion: 4,
         clearcoat: 1,
         clearcoatRoughness: 0,
         iridescence: 0.3,
         iridescenceIOR: 1.25,
-        iridescenceThicknessRange: [180, 620],
-        attenuationColor: new THREE.Color("#0e4a6e"),
-        attenuationDistance: 0.75,
-        envMapIntensity: 0.55,
+        iridescenceThicknessMinimum: 180,
+        iridescenceThicknessMaximum: 620,
+        attenuationColor: new THREE.Color("#1a6a94"),
+        attenuationDistance: 1.6,
+        envMapIntensity: 1.0,
         specularIntensity: 1,
       }),
     [],
@@ -106,8 +128,25 @@ export function Totem({ agent }: { agent: Agent }) {
     [],
   );
 
+  const led = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.healthy), toneMapped: false }), []);
+  const ledHealthy = useMemo(() => new THREE.Color(palette.healthy).multiplyScalar(1.4), []);
+  const ledInfected = useMemo(() => new THREE.Color(palette.infected).multiplyScalar(2.2), []);
+  const ledImmune = useMemo(() => new THREE.Color(palette.antibody).multiplyScalar(1.8), []);
   const smooth = useRef({ infect: 0, health: 1, immune: 0, sel: 0 });
-  const glassTint = useMemo(() => new THREE.Color("#0e4a6e"), []);
+  const edges = useMemo(() => new THREE.EdgesGeometry(geometry, 32), [geometry]);
+  const edgeMat = useMemo(
+    () =>
+      new THREE.LineBasicMaterial({
+        color: new THREE.Color("#e8f8ff"),
+        transparent: true,
+        opacity: 0.16,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    [],
+  );
+  const glassTint = useMemo(() => new THREE.Color("#1a6a94"), []);
   const sickTint = useMemo(() => new THREE.Color(palette.infected).multiplyScalar(0.55), []);
 
   useFrame((state, delta) => {
@@ -128,6 +167,7 @@ export function Totem({ agent }: { agent: Agent }) {
     // Infection tints the glass itself, not only the core.
     glass.attenuationColor.copy(glassTint).lerp(sickTint, Math.min(1, s.infect * 1.4));
     glass.emissive.copy(sickTint).multiplyScalar(s.infect * 0.6);
+    edgeMat.color.set("#e8f8ff").lerp(sickTint, s.infect).lerp(ledImmune, s.immune * (1 - s.infect) * 0.4);
     core.uniforms.uTime!.value = time;
     core.uniforms.uInfect!.value = s.infect;
     core.uniforms.uActive!.value = a.lastActiveAt === null ? 0 : decay(w.t - a.lastActiveAt, 700) * 0.6;
@@ -137,10 +177,12 @@ export function Totem({ agent }: { agent: Agent }) {
     ring.uniforms.uTime!.value = time;
     ring.uniforms.uHealth!.value = s.health;
     ring.uniforms.uSelected!.value = s.sel;
+    led.color.copy(ledHealthy).lerp(ledInfected, Math.min(1, s.infect * 1.6)).lerp(ledImmune, s.immune * (1 - s.infect));
+    led.color.multiplyScalar(0.8 + 0.2 * Math.sin(time * 2 + position[2]));
     const mask = ring.uniforms.uImmuneMask!.value as number[];
     FAMILIES.forEach((f, i) => (mask[i] = a.immuneTo.includes(f) ? 1 : 0));
 
-    if (group.current) group.current.position.y = 0.12 + Math.sin(time * 0.9 + position[0]) * 0.05;
+    if (group.current) group.current.position.y = 0.2 + Math.sin(time * 0.9 + position[0]) * 0.05;
     if (flag.current) {
       const on = a.flaggedAt !== null;
       const target = on ? 1 : 0;
@@ -170,9 +212,17 @@ export function Totem({ agent }: { agent: Agent }) {
         }}
       >
         <mesh geometry={geometry} material={glass} />
-        <mesh geometry={geometry} material={core} scale={[0.7, 0.72, 0.7]} position={[0, height * 0.13, 0]} />
+        <mesh geometry={geometry} material={core} scale={[0.42, 0.62, 0.42]} position={[0, height * 0.18, 0]} />
+        {/* Crease highlights: the cut edges catch light, so facets read as precision-cut. */}
+        <lineSegments geometry={edges} material={edgeMat} />
         <mesh geometry={geometry} material={lattice} scale={1.06} renderOrder={2} />
       </group>
+
+      {/* Machined plinth with a status light in its groove (cyan, magenta or gold with state). */}
+      <mesh geometry={plinthGeometry()} material={plinthMaterial()} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.087, 0]} material={led}>
+        <ringGeometry args={[0.462, 0.498, 72, 1]} />
+      </mesh>
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} material={ring} renderOrder={1}>
         <planeGeometry args={[2.3, 2.3]} />

@@ -36,12 +36,21 @@ uniform vec3 uLine;
 uniform vec3 uInfected;
 uniform vec3 uAntibody;
 uniform vec3 uHealthy;
+uniform vec4 uAgents[8];   // xz = position, z = light power, w = unused
+uniform vec3 uAgentCol[8];
 varying vec3 vLocal;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying float vInfect;
 varying float vSeed;
 ${noiseGLSL}
+
+// Outward normal (xz) of the nearest edge of a flat-top hexagon.
+vec2 hexEdgeNormal(vec2 p) {
+  vec2 q = abs(p);
+  vec2 s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+  return q.y > q.x * 0.8660254 + q.y * 0.5 ? vec2(0.0, s.y) : vec2(0.8660254 * s.x, 0.5 * s.y);
+}
 
 // Flat-top hexagon: returns 1.0 on the boundary, 0.0 at the centre.
 float hexEdge(vec2 p, float R) {
@@ -62,21 +71,49 @@ void main() {
     float e = hexEdge(p, 0.95) + wob;
     float line = smoothstep(0.86, 0.97, e);
 
+    // Shading normal: a chamfer around each cell plus fine machined grain.
+    float bevel = smoothstep(0.84, 0.985, e);
+    vec2 en = hexEdgeNormal(p);
+    float gx = vnoise(vWorld.xz * 38.0 + vSeed * 7.0) - vnoise(vWorld.xz * 38.0 + vec2(0.07, 0.0) + vSeed * 7.0);
+    float gz = vnoise(vWorld.xz * 38.0 + vSeed * 7.0) - vnoise(vWorld.xz * 38.0 + vec2(0.0, 0.07) + vSeed * 7.0);
+    float grainFade = 1.0 - smoothstep(0.02, 0.08, fwidth(vWorld.x));
+    vec3 N = normalize(vec3(en.x * bevel * 1.1 + gx * 0.35 * grainFade, 1.0, en.y * bevel * 1.1 + gz * 0.35 * grainFade));
+    vec3 V = normalize(cameraPosition - vWorld);
+    vec3 R = reflect(-V, N);
+    float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+
     // Base: deep ink with a faint pool of light under the hive's centre.
     float pool = pow(1.0 - radial, 3.0);
     col = uInk * (0.75 + 0.5 * pool) + uHealthy * 0.018 * pool;
     // Edges vary in strength across the comb so it reads organic, never printed.
     float edgeVar = 0.25 + 0.95 * vnoise(vWorld.xz * 0.33 + 4.0);
-    col += uLine * line * edgeVar * (0.06 + 0.16 * pool);
+    col += uLine * line * edgeVar * (0.04 + 0.1 * pool);
     col *= 0.9 + 0.2 * vSeed;
 
+    // Studio reflections: a soft overhead strip and a cool rim, caught mostly on the chamfers.
+    float sz = (R.z + 0.55) * 2.2;
+    float strip = exp(-sz * sz) * smoothstep(0.1, 0.7, R.y);
+    float key = pow(max(dot(N, normalize(V + normalize(vec3(-0.35, 1.0, -0.7)))), 0.0), 90.0);
+    col += vec3(0.55, 0.75, 0.9) * (strip * 0.16 + key * 0.5) * fres * (0.35 + 0.65 * pool) * (0.4 + 1.6 * bevel);
+
+    // Each totem pools its light on the floor (healthy cyan, sick magenta, immune gold).
+    for (int i = 0; i < 8; i++) {
+      vec2 d = vWorld.xz - uAgents[i].xy;
+      float fall = exp(-dot(d, d) * 0.55) * uAgents[i].z;
+      col += uAgentCol[i] * fall * (0.022 + 0.3 * bevel * fres + 0.08 * line) * (1.0 - 0.6 * vInfect);
+    }
+
     // Infection stain: ink-in-water. Patchy fill, glowing cell walls, slow drift.
-    float n = fbm(vWorld.xz * 0.5 + vec2(uTime * 0.05, -uTime * 0.04));
-    float stain = smoothstep(0.3, 0.95, vInfect * (0.35 + n * 1.15));
-    float walls = pow(clamp(e, 0.0, 1.0), 7.0);
-    float veins = smoothstep(0.47, 0.5, abs(fract(n * 5.0 + uTime * 0.06) - 0.5)) * stain;
-    col = mix(col, uInfected * 0.055, stain * 0.92);
-    col += uInfected * stain * (walls * 0.9 + line * 1.4 + veins * 0.05);
+    // Only infected cells pay for the noise.
+    if (vInfect > 0.002) {
+      float n = fbm(vWorld.xz * 0.5 + vec2(uTime * 0.05, -uTime * 0.04));
+      float stain = smoothstep(0.3, 0.95, vInfect * (0.35 + n * 1.15));
+      float walls = pow(clamp(e, 0.0, 1.0), 7.0);
+      float veins = smoothstep(0.47, 0.5, abs(fract(n * 5.0 + uTime * 0.06) - 0.5)) * stain;
+      col = mix(col, uInfected * 0.055, stain * 0.92);
+      float patchy = 0.2 + 1.05 * smoothstep(0.35, 0.65, vnoise(vWorld.xz * 0.8 - uTime * 0.03));
+      col += uInfected * stain * ((walls * 0.9 + line * 1.4) * patchy + veins * 0.05);
+    }
 
     // Antibody ripple: a gold ring travelling outward, then a residual warm glow on the edges.
     if (uRippleT >= 0.0) {
@@ -89,8 +126,8 @@ void main() {
     }
   } else {
     // Side walls: nearly black, with a thin bright lip just under the top edge.
-    float lip = smoothstep(-0.02, 0.0, vLocal.y);
-    col = uInk * 0.45 + uLine * lip * 0.12;
+    float lip = smoothstep(-0.03, 0.0, vLocal.y);
+    col = uInk * 0.35 + uLine * lip * 0.18;
     col += uInfected * lip * vInfect * 0.25;
   }
 

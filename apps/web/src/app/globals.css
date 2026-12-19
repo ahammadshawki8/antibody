@@ -382,10 +382,23 @@ body {
 }
 
 /* ---------- Hive HUD ---------- */
-.outbreak {
+/* One left column so the readout and the rail can never overlap, at any viewport height. */
+.hive-left {
   position: absolute;
   top: 72px;
+  bottom: 92px;
   left: var(--gap-6);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap-4);
+  pointer-events: none;
+}
+.hive-left > .rail {
+  pointer-events: auto;
+}
+.outbreak {
   display: flex;
   flex-direction: column;
   gap: var(--gap-4);
@@ -405,10 +418,8 @@ body {
   gap: var(--gap-6);
 }
 .rail {
-  position: absolute;
-  left: var(--gap-6);
-  bottom: 92px;
   width: 300px;
+  flex: none;
 }
 .rail-list {
   display: flex;
@@ -505,4 +516,15 @@ body {
   top: 72px;
   right: var(--gap-6);
   width: 360px;
+}
+
+/* Short viewports: tighten the Hive column so the rail clears the timeline. */
+@media (max-height: 760px) {
+  .beat-title {
+    font-size: 30px;
+  }
+  .rail-row {
+    height: 24px;
+    font-size: 13px;
+  }
 }

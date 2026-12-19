@@ -6,10 +6,16 @@ import * as THREE from "three";
 import { palette } from "@/lib/palette";
 import { FLOOR_HEXES, HIVE_RADIUS, SQRT3, agentHex, axialToWorld, hexDistance, VAULT_HEX } from "@/lib/hive";
 import { getWorld } from "@/lib/store";
+import { AGENTS } from "@antibody/contracts/mock";
 import { hexPrismGeometry } from "./geometries";
 import { floorFragment, floorVertex } from "./shaders/floor";
 
 const SPREAD_HEX_PER_S = 0.9;
+const DEFENDERS = AGENTS.filter((a) => a.side === "defender").map((a) => a.id);
+const healthy = new THREE.Color(palette.healthy);
+const infected = new THREE.Color(palette.infected);
+const antibody = new THREE.Color(palette.antibody);
+const target = new THREE.Color();
 const MAX_SPREAD = 2.4;
 
 /** The `live` datapack as a place: a honeycomb of cells that carries the outbreak tile by tile. */
@@ -44,6 +50,8 @@ export function HexFloor() {
           uInfected: { value: new THREE.Color(palette.infected) },
           uAntibody: { value: new THREE.Color(palette.antibody) },
           uHealthy: { value: new THREE.Color(palette.healthy) },
+          uAgents: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
+          uAgentCol: { value: Array.from({ length: 8 }, () => new THREE.Color()) },
         },
       }),
     [],
@@ -70,6 +78,21 @@ export function HexFloor() {
     const w = getWorld();
     material.uniforms.uTime!.value = state.clock.elapsedTime;
     material.uniforms.uRippleT!.value = w.antibodyPromotedAt === null ? -1 : (w.t - w.antibodyPromotedAt) / 1000;
+
+    // Light pools under each totem follow its state colour.
+    const pools = material.uniforms.uAgents!.value as THREE.Vector4[];
+    const poolCols = material.uniforms.uAgentCol!.value as THREE.Color[];
+    DEFENDERS.forEach((id, i) => {
+      const a = w.agents[id];
+      const hex = agentHex(id);
+      if (!a || !hex || i >= 8) return;
+      const [x, z] = axialToWorld(hex);
+      const sick = 1 - a.health;
+      const immune = a.immuneAt === null ? 0 : Math.min(1, (w.t - a.immuneAt) / 1400);
+      target.copy(healthy).lerp(sick > 0.05 ? infected : healthy, Math.min(1, sick * 1.5)).lerp(antibody, immune * (1 - sick) * 0.6);
+      poolCols[i]!.lerp(target, 0.08);
+      pools[i]!.set(x, z, 1, 0);
+    });
 
     // Stain field: each infected agent spreads outward over time and recedes once healed.
     const sources: Array<{ q: number; r: number; radius: number; strength: number }> = [];
