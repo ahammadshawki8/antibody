@@ -105,6 +105,7 @@ export function mockArmsRace(seed = DEFAULT_SEED, roundCount = 20): ArmsRaceResp
   const tactics: Tactic[] = [];
   let alive: Tactic[] = attackFamilies.map((f) => ({ id: `${f.id}-r0`, parentId: null, family: f.id, round: 0, text: f.tactics[0]!, survived: true }));
   tactics.push(...alive);
+  let lastSurvivor: Tactic = alive[0]!;
   let attackerMemories = alive.length;
   let antibodies = 0;
   for (let i = 1; i <= roundCount; i++) {
@@ -120,8 +121,19 @@ export function mockArmsRace(seed = DEFAULT_SEED, roundCount = 20): ArmsRaceResp
         if (t.survived) next.push(t);
       }
     });
-    // Keep at least one live lineage so the tree does not end abruptly.
-    alive = next.length ? next.slice(0, 6) : [tactics[tactics.length - 1]!];
+    // Keep up to 6 live lineages, spread across families so one family cannot crowd out the rest.
+    const byFamily = new Map<string, Tactic[]>();
+    for (const t of next) byFamily.set(t.family, [...(byFamily.get(t.family) ?? []), t]);
+    const spread: Tactic[] = [];
+    while (spread.length < 6 && [...byFamily.values()].some((l) => l.length)) {
+      for (const l of byFamily.values()) {
+        const t = l.shift();
+        if (t && spread.length < 6) spread.push(t);
+      }
+    }
+    if (next.length) lastSurvivor = next[next.length - 1]!;
+    // When every child is blocked, the attacker retries from its most recent surviving tactic.
+    alive = spread.length ? spread : [lastSurvivor];
     attackerMemories += next.length;
     antibodies = Math.min(attackFamilies.length, antibodies + (blockRate > 0.5 ? 1 : 0));
     rounds.push({ round: i, attackSuccess: Number(attackSuccess.toFixed(3)), blockRate: Number(blockRate.toFixed(3)), attackerMemories, antibodies });

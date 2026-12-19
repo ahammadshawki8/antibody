@@ -1,5 +1,6 @@
-import { ScreenPending } from "@/components/hud/ScreenPending";
+import { ArmsRaceScreen } from "@/components/arms/ArmsRaceScreen";
 
+/** Arms Race (Plan 7.1 screen 5): crossover chart, attacker growth vs antibodies, strain tree, round replay. */
 export default function ArmsRacePage() {
-  return <ScreenPending name="Arms Race" />;
+  return <ArmsRaceScreen />;
 }
