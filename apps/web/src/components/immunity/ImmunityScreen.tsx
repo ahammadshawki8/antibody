@@ -131,7 +131,7 @@ export function ImmunityScreen() {
 }
 
 /** Classifier score on a three-zone scale: pass, human review, block. */
-function ScoreGauge({ score }: { score: number }) {
+export function ScoreGauge({ score }: { score: number }) {
   const verdict = score >= BLOCK ? "block" : score >= PASS ? "review" : "pass";
   const tone = verdict === "block" ? "var(--infected)" : verdict === "review" ? "var(--suspicious)" : "var(--healthy)";
   return (

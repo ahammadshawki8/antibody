@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import type { StoryResponse } from "@antibody/contracts";
+import type { AntibodyEvent, StoryResponse } from "@antibody/contracts";
 import { buildStory } from "@antibody/contracts/mock";
 import { deriveWorld, type World } from "./world";
 
@@ -22,6 +22,11 @@ type PlaybackState = {
   setSpeed: (speed: number) => void;
   select: (s: Selection) => void;
   hover: (s: Selection) => void;
+  /**
+   * Sandbox: append a visitor's attempt after the story's end and play it, so the Hive shows it live.
+   * Returns the story time the attempt starts at.
+   */
+  appendLive: (events: AntibodyEvent[]) => number;
 };
 
 const story = buildStory();
@@ -51,6 +56,15 @@ export const usePlayback = create<PlaybackState>((set, get) => ({
   setSpeed: (speed) => set({ speed }),
   select: (selection) => set({ selection }),
   hover: (hovered) => set({ hovered }),
+  appendLive: (events) => {
+    const s = get().story;
+    const start = s.durationMs + 500;
+    const lastSeq = s.events.length ? s.events[s.events.length - 1]!.seq : 0;
+    const shifted = events.map((e, i) => ({ ...e, seq: lastSeq + 1 + i, t: start + e.t }) as AntibodyEvent);
+    const end = Math.max(start, ...shifted.map((e) => e.t)) + 3200;
+    set({ story: { ...s, events: [...s.events, ...shifted], durationMs: end }, t: start - 300, playing: true, speed: 1 });
+    return start;
+  },
 }));
 
 // Cached derivation: recomputed only when the playhead moves. Safe to call from useFrame.

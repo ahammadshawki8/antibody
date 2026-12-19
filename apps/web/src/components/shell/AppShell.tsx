@@ -18,7 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <HiveCanvas />
       </div>
       <TopBar />
-      <main className="screen" data-over={pathname !== "/"}>
+      <main className="screen" data-over={pathname === "/" ? "false" : pathname === "/sandbox" ? "side" : "true"}>
         {children}
       </main>
       <Timeline />
