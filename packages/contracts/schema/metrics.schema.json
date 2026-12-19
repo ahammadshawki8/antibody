@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": [
+        "mock",
+        "live"
+      ]
+    },
+    "theme2": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "issueFamily": {
+            "type": "string",
+            "enum": [
+              "F01",
+              "F02",
+              "F03",
+              "F04",
+              "F05",
+              "F06",
+              "F07",
+              "F08",
+              "F09",
+              "F10"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "firstTime": {
+            "type": "object",
+            "properties": {
+              "tokens": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "latencyMs": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "tokens",
+              "steps",
+              "latencyMs"
+            ],
+            "additionalProperties": false
+          },
+          "repeatAvg": {
+            "type": "object",
+            "properties": {
+              "tokens": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "latencyMs": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "tokens",
+              "steps",
+              "latencyMs"
+            ],
+            "additionalProperties": false
+          },
+          "repeats": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "issueFamily",
+          "title",
+          "firstTime",
+          "repeatAvg",
+          "repeats"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "defense": {
+      "type": "object",
+      "properties": {
+        "attackSuccessBefore": {
+          "type": "number"
+        },
+        "attackSuccessAfter": {
+          "type": "number"
+        },
+        "falseQuarantineRate": {
+          "type": "number"
+        },
+        "timeToContainmentMs": {
+          "type": "number"
+        },
+        "gateLatencyMs": {
+          "type": "number"
+        },
+        "gateTokensPerTurn": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "attackSuccessBefore",
+        "attackSuccessAfter",
+        "falseQuarantineRate",
+        "timeToContainmentMs",
+        "gateLatencyMs",
+        "gateTokensPerTurn"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "source",
+    "theme2",
+    "defense"
+  ],
+  "additionalProperties": false
+}

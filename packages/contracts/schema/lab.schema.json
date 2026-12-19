@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": [
+        "mock",
+        "live"
+      ]
+    },
+    "heldOutFamilies": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "A5",
+          "A6",
+          "A7"
+        ]
+      }
+    },
+    "evals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "baseline",
+              "model"
+            ]
+          },
+          "split": {
+            "type": "string",
+            "enum": [
+              "in_family",
+              "held_out"
+            ]
+          },
+          "precision": {
+            "type": "number"
+          },
+          "recall": {
+            "type": "number"
+          },
+          "f1": {
+            "type": "number"
+          },
+          "latencyMs": {
+            "type": "number"
+          },
+          "costPerCheckUsd": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "split",
+          "precision",
+          "recall",
+          "f1",
+          "latencyMs",
+          "costPerCheckUsd"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "base": {
+            "type": "string"
+          },
+          "trainRows": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "confusionInFamily": {
+            "type": "object",
+            "properties": {
+              "tp": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "fp": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "tn": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "fn": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "tp",
+              "fp",
+              "tn",
+              "fn"
+            ],
+            "additionalProperties": false
+          },
+          "confusionHeldOut": {
+            "type": "object",
+            "properties": {
+              "tp": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "fp": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "tn": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "fn": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "tp",
+              "fp",
+              "tn",
+              "fn"
+            ],
+            "additionalProperties": false
+          },
+          "huggingFaceUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "base",
+          "trainRows",
+          "confusionInFamily",
+          "confusionHeldOut",
+          "huggingFaceUrl"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "source",
+    "heldOutFamilies",
+    "evals",
+    "versions"
+  ],
+  "additionalProperties": false
+}

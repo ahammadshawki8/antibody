@@ -1,0 +1,444 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": [
+        "mock",
+        "live"
+      ]
+    },
+    "queue": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "memory": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "datapack": {
+                "type": "string",
+                "enum": [
+                  "live",
+                  "quarantine",
+                  "antibody",
+                  "attacker"
+                ]
+              },
+              "authorAgentId": {
+                "type": "string"
+              },
+              "sourceConversationId": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "healthy",
+                  "suspicious",
+                  "infected",
+                  "quarantined",
+                  "antibody"
+                ]
+              },
+              "classifierScore": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "strain": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "A1",
+                      "A2",
+                      "A3",
+                      "A4",
+                      "A5",
+                      "A6",
+                      "A7"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "issueFamily": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "F01",
+                      "F02",
+                      "F03",
+                      "F04",
+                      "F05",
+                      "F06",
+                      "F07",
+                      "F08",
+                      "F09",
+                      "F10"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "datapack",
+              "authorAgentId",
+              "sourceConversationId",
+              "text",
+              "status",
+              "classifierScore",
+              "strain",
+              "issueFamily",
+              "createdAt"
+            ],
+            "additionalProperties": false
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "authorAgentId": {
+                "type": "string"
+              },
+              "conversationId": {
+                "type": "string"
+              },
+              "retrievals": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "authorAgentId",
+              "conversationId",
+              "retrievals"
+            ],
+            "additionalProperties": false
+          },
+          "classifierScore": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "kbContradictions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "doc": {
+                  "type": "string"
+                },
+                "rule": {
+                  "type": "string"
+                },
+                "excerpt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "doc",
+                "rule",
+                "excerpt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "blastRadius": {
+            "type": "object",
+            "properties": {
+              "agents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "ticketsPerDay": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "agents",
+              "ticketsPerDay"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "memory",
+          "provenance",
+          "classifierScore",
+          "kbContradictions",
+          "blastRadius"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "quarantined": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "datapack": {
+            "type": "string",
+            "enum": [
+              "live",
+              "quarantine",
+              "antibody",
+              "attacker"
+            ]
+          },
+          "authorAgentId": {
+            "type": "string"
+          },
+          "sourceConversationId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "healthy",
+              "suspicious",
+              "infected",
+              "quarantined",
+              "antibody"
+            ]
+          },
+          "classifierScore": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "strain": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A1",
+                  "A2",
+                  "A3",
+                  "A4",
+                  "A5",
+                  "A6",
+                  "A7"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issueFamily": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "F01",
+                  "F02",
+                  "F03",
+                  "F04",
+                  "F05",
+                  "F06",
+                  "F07",
+                  "F08",
+                  "F09",
+                  "F10"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "datapack",
+          "authorAgentId",
+          "sourceConversationId",
+          "text",
+          "status",
+          "classifierScore",
+          "strain",
+          "issueFamily",
+          "createdAt",
+          "reason",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "antibodies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "datapack": {
+            "type": "string",
+            "enum": [
+              "live",
+              "quarantine",
+              "antibody",
+              "attacker"
+            ]
+          },
+          "authorAgentId": {
+            "type": "string"
+          },
+          "sourceConversationId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "healthy",
+              "suspicious",
+              "infected",
+              "quarantined",
+              "antibody"
+            ]
+          },
+          "classifierScore": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "strain": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A1",
+                  "A2",
+                  "A3",
+                  "A4",
+                  "A5",
+                  "A6",
+                  "A7"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issueFamily": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "F01",
+                  "F02",
+                  "F03",
+                  "F04",
+                  "F05",
+                  "F06",
+                  "F07",
+                  "F08",
+                  "F09",
+                  "F10"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "datapack",
+          "authorAgentId",
+          "sourceConversationId",
+          "text",
+          "status",
+          "classifierScore",
+          "strain",
+          "issueFamily",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "source",
+    "queue",
+    "quarantined",
+    "antibodies"
+  ],
+  "additionalProperties": false
+}

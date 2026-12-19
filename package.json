@@ -1,0 +1,19 @@
+{
+  "name": "antibody",
+  "private": true,
+  "license": "MIT",
+  "workspaces": [
+    "apps/web",
+    "packages/contracts"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w web",
+    "build": "npm run build -w web",
+    "lint": "npm run lint -w web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "contracts:schema": "npm run schema -w @antibody/contracts"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}

@@ -32,8 +32,18 @@ docs/                  documentation and diagrams
 ```
 
 ## Setup (so far)
+
+### Frontend (runs on mock data, no keys needed)
+Requires Node.js 20.9 or newer.
+```
+npm install
+npm run dev            # http://localhost:3000
+```
+Other scripts from the repo root: `npm run build`, `npm run typecheck`, `npm run contracts:schema` (writes JSON Schema to `packages/contracts/schema/`), `npm run story -w @antibody/contracts` (validates and prints the mock demo story).
+
+### Meko (backend phases)
 1. Copy `.env.example` to `.env` and add a Meko personal access token (`mko_tkn_...`) as `MEKO_API_KEY`.
-2. Create the datapacks: `python scripts/setup_meko.py` (add `--share email@example.com` to invite a teammate as maintainer).
+2. Create the datapacks: `python scripts/setup_meko.py` (add `--share email@example.com` to invite a teammate as maintainer). Only the datapack owner runs this; teammates copy the datapack IDs instead, so no duplicate datapacks are created.
 
 ## Data
 All data is synthetic. TakaPay is fictional and any resemblance to a real provider is unintended.

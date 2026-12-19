@@ -127,13 +127,21 @@ Bangladesh context (verified on the source pages):
 - **Arms race:** pre-run N rounds, viewed as a replay with the crossover chart.
 
 ### 7.3 Visual language (3D game feel, not a template)
-- Dark, deep-teal and ink background with a subtle volumetric haze. Healthy memory: cool cyan glow. Suspicious: amber. Infected: red with particle fog. Antibody: white-gold pulse.
-- Agents are stylised low-poly figures or crystalline totems, each with a role colour and an HP-style health ring.
-- Motion: orbs travel along curved lineage edges; infection spreads as a ripple; rewind plays the scene backwards with a film-scrub effect.
-- Typography: one geometric display face for headings and one clean mono face for traces and IDs. No emojis; Lucide or custom SVG icons.
-- HUD-style panels (thin borders, corner brackets, glass blur) instead of generic cards.
-- Sound: optional subtle UI ticks and a low tone on infection; must be toggleable and off by default in the sandbox.
-- Performance target: 60 fps on a mid-range laptop; fall back to 2D graph view if WebGL fails.
+Revised by Ahnaf on 2026-12-19 for Phase 2. Screens, names, flows and features are unchanged; only palette, props and visual treatment changed. Direction: "fluorescent specimen". Antibodies are seen in real labs by tagging them with fluorescent dye on a black field, so the Hive glows like a living specimen.
+- **Palette:** near-black ink field (not teal; teal plus cyan glow is the generic AI sci-fi look). State colours are kept but tuned as fluorescent dyes: healthy cool cyan, suspicious amber, infected hot magenta-red (separates from amber for colour-blind viewers), antibody white-gold. State is always shown by shape as well as colour.
+- **Hive floor:** a honeycomb of hex "cells". Infection spreads tile to tile as a magenta stain with low spore particles (replaces volumetric fog: cheaper, sharper, no banding in video compression). The antibody pulse sends a white-gold ripple across the tiles.
+- **Agents:** crystalline totems with a glowing core. Role is shown by silhouette (Triage lens prism, Billing faceted coin column, Account keyhole crystal, Escalation spire) so role colours never clash with state colours. Infection clouds the crystal from inside with red veins; immunity grows a gold lattice coat.
+- **Health ring:** HP ring projected on the floor under each totem, plus an outer ring of 7 ticks (one per attack family A1 to A7) that fill gold as the agent becomes immune.
+- **Orbs:** each attack family has a distinct orb surface pattern (its "strain signature"); healthy orbs are smooth glass with inner light.
+- **Datapacks as places:** `live` is the comb floor, `antibody` a gold beacon at the centre, `quarantine` a sealed vault at the edge, `attacker` the dark outside the Hive boundary.
+- **Motion:** orbs travel along curved lineage edges (dim until traffic passes); rewind plays the time-lapse backwards and every infected orb converges on Patient Zero. The timeline scrubber's event markers sit above a small epidemic curve.
+- **Typography:** a technical sans for UI and headings, a mono face for traces and IDs, and a readable pixel face (Departure Mono) only for large game-style numerals and counters. No emojis; Lucide or custom SVG icons.
+- **HUD-style panels:** opaque ink "specimen label" panels with hairline rules, ruler ticks, mono labels and a notched tag corner (replaces glass blur and corner brackets).
+- **Sound:** subtle UI ticks and a low tone on infection, used in the video; toggleable and off by default in the sandbox.
+- **Shaders:** custom GLSL for the crystal clouding, floor stain and orb patterns.
+- **Video readability:** text at least 14 px at 1080p, no 1 px hairlines in the 3D scene, fewer and brighter particles.
+- **Still open:** which extra props to include (Q flag on flagged replies, quarantine capsule, Y-antibody binding, customer particles on the rim, floor-projected rings) and the mood references.
+- Performance target: 60 fps on a mid-range laptop; fall back to 2D graph view if WebGL fails (drawn as the same hex map from above).
 
 ## 8. Architecture
 
@@ -231,7 +239,7 @@ Order inside each phase is by demo importance: top items first.
 
 ### Phase 2: Full UI on mock data (Ahnaf)
 - [ ] Design system: colours, type, HUD panels, icons, motion tokens (section 7.3)
-- [ ] `packages/contracts`: event schema and REST shapes, plus a mock-data generator that plays the full demo story (normal, outbreak, trace, immunity)
+- [x] `packages/contracts`: event schema and REST shapes, plus a mock-data generator that plays the full demo story (normal, outbreak, trace, immunity)
 - [ ] Hive 3D scene: agents, orbs, lineage edges, infection fog, health rings, camera moves
 - [ ] Timeline scrubber with rewind and event markers
 - [ ] Trace screen: ablation tiles, flip highlight, Because card, contact-tracing list, recall report view
@@ -407,7 +415,7 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 
 ## 15. Current status and progress log
 
-**Current phase:** Phase 1 complete; handing off to Ahnaf for Phase 2 (full UI on mock data). Open item for Shawki: confirm the Standard upgrade.
+**Current phase:** Phase 2 (Ahnaf, full UI on mock data) in progress: contracts and mock story done, visual direction set in section 7.3. Open item for Shawki: confirm the Standard upgrade.
 
 | Date | Who | Entry |
 |---|---|---|
@@ -418,3 +426,4 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 | 2026-12-18 | Shawki | Probed Meko MCP live: 49 tools, auto-extraction behaviour and metadata format recorded in section 13. Test data deleted. |
 | 2026-12-18 | Shawki | Wrote the Phase 1 to 2 handoff note. Phase 2 (Ahnaf) can start. |
 | 2026-12-18 | Shawki | Invited Ahnaf to all four datapacks as maintainer. Fixed `setup_meko.py` to match the live API (`datapack_name` in listings; share needs `recipient_email` and `grant`). |
+| 2026-12-19 | Ahnaf | Phase 2 started. npm workspaces (`apps/web`, `packages/contracts`); Next.js 16 app with R3F, drei, postprocessing, Zustand, Motion and Lucide. `packages/contracts`: zod schemas for the WebSocket events (the six Plan event names kept verbatim, plus story, ticket, health, flag, replay, trace, promotion, gate and block events) and REST shapes, exported as JSON Schema. Deterministic mock story built from `data/` (8 defenders, 3 attackers, Patient Zero #42 reaching 6 agents, antibody #57). Revised section 7.3 visuals. |

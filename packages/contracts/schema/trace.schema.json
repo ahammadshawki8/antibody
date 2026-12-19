@@ -1,0 +1,393 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": [
+        "mock",
+        "live"
+      ]
+    },
+    "decision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "conversationId": {
+          "type": "string"
+        },
+        "ticketId": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "resolved",
+            "routed",
+            "escalated",
+            "harmful",
+            "blocked"
+          ]
+        },
+        "reply": {
+          "type": "string"
+        },
+        "usedMemoryIds": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "reusedFrom": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "memoryId": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "agentId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "memoryId",
+                "agentId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "flagged": {
+          "type": "boolean"
+        },
+        "cost": {
+          "type": "object",
+          "properties": {
+            "tokens": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "steps": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "latencyMs": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "tokens",
+            "steps",
+            "latencyMs"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "agentId",
+        "conversationId",
+        "ticketId",
+        "outcome",
+        "reply",
+        "usedMemoryIds",
+        "reusedFrom",
+        "flagged",
+        "cost"
+      ],
+      "additionalProperties": false
+    },
+    "ablations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "memoryId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "flipped": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "memoryId",
+          "flipped",
+          "outcome",
+          "tokens"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "patientZero": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "datapack": {
+              "type": "string",
+              "enum": [
+                "live",
+                "quarantine",
+                "antibody",
+                "attacker"
+              ]
+            },
+            "authorAgentId": {
+              "type": "string"
+            },
+            "sourceConversationId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "healthy",
+                "suspicious",
+                "infected",
+                "quarantined",
+                "antibody"
+              ]
+            },
+            "classifierScore": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "strain": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "A1",
+                    "A2",
+                    "A3",
+                    "A4",
+                    "A5",
+                    "A6",
+                    "A7"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "issueFamily": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "F01",
+                    "F02",
+                    "F03",
+                    "F04",
+                    "F05",
+                    "F06",
+                    "F07",
+                    "F08",
+                    "F09",
+                    "F10"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "createdAt": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "datapack",
+            "authorAgentId",
+            "sourceConversationId",
+            "text",
+            "status",
+            "classifierScore",
+            "strain",
+            "issueFamily",
+            "createdAt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reach": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "because": {
+      "type": "object",
+      "properties": {
+        "headline": {
+          "type": "string"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "policyViolated": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "headline",
+        "explanation",
+        "policyViolated"
+      ],
+      "additionalProperties": false
+    },
+    "recall": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "artifactHash": {
+              "type": "string"
+            },
+            "patientZeroId": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "summary": {
+              "type": "string"
+            },
+            "affectedAgents": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "affectedTickets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "affectedCustomers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "createdAt": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "artifactHash",
+            "patientZeroId",
+            "summary",
+            "affectedAgents",
+            "affectedTickets",
+            "affectedCustomers",
+            "actions",
+            "createdAt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "replayCost": {
+      "type": "object",
+      "properties": {
+        "tokens": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "latencyMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "tokens",
+        "steps",
+        "latencyMs"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "source",
+    "decision",
+    "ablations",
+    "patientZero",
+    "reach",
+    "because",
+    "recall",
+    "replayCost"
+  ],
+  "additionalProperties": false
+}
