@@ -1,11 +1,13 @@
-import { buildStory } from "@antibody/contracts/mock";
+import { AgentRail } from "@/components/hud/AgentRail";
+import { OutbreakReadout, SelectionDrawer } from "@/components/hud/HiveHud";
 
-// Placeholder until the Phase 2 screens are built. Confirms the web app reads the shared contracts.
-export default function Home() {
-  const story = buildStory();
+/** Hive (Plan 7.1, home): full-screen 3D scene with the agent rail, story readout and details drawer. */
+export default function HivePage() {
   return (
-    <main style={{ padding: 32, fontFamily: "monospace" }}>
-      Antibody: mock story loaded, {story.events.length} events, {story.agents.length} agents.
-    </main>
+    <>
+      <OutbreakReadout />
+      <AgentRail />
+      <SelectionDrawer />
+    </>
   );
 }

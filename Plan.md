@@ -140,7 +140,8 @@ Revised by Ahnaf on 2026-12-19 for Phase 2. Screens, names, flows and features a
 - **Sound:** subtle UI ticks and a low tone on infection, used in the video; toggleable and off by default in the sandbox.
 - **Shaders:** custom GLSL for the crystal clouding, floor stain and orb patterns.
 - **Video readability:** text at least 14 px at 1080p, no 1 px hairlines in the 3D scene, fewer and brighter particles.
-- **Still open:** which extra props to include (Q flag on flagged replies, quarantine capsule, Y-antibody binding, customer particles on the rim, floor-projected rings) and the mood references.
+- **Props (all confirmed):** Q flag on flagged replies; quarantine capsule that carries the memory into the vault; Y-antibody binding on the retried attack; one customer dot per real ticket on the rim (magenta when harmed, gold when recalled); floor-projected HP and immunity rings.
+- **References:** Lusion (polish bar), Codrops Volatile Nexus (glass), Red Blob noisy hex (organic comb), Teenage Engineering OP-1 (panel labels), Departure Mono (numerals). Microscopy photography is out.
 - Performance target: 60 fps on a mid-range laptop; fall back to 2D graph view if WebGL fails (drawn as the same hex map from above).
 
 ## 8. Architecture
@@ -238,10 +239,10 @@ Order inside each phase is by demo importance: top items first.
 - [x] Fill the Phase 1 handoff note (section 14)
 
 ### Phase 2: Full UI on mock data (Ahnaf)
-- [ ] Design system: colours, type, HUD panels, icons, motion tokens (section 7.3)
+- [x] Design system: colours, type, HUD panels, icons, motion tokens (section 7.3)
 - [x] `packages/contracts`: event schema and REST shapes, plus a mock-data generator that plays the full demo story (normal, outbreak, trace, immunity)
 - [ ] Hive 3D scene: agents, orbs, lineage edges, infection fog, health rings, camera moves
-- [ ] Timeline scrubber with rewind and event markers
+- [x] Timeline scrubber with rewind and event markers
 - [ ] Trace screen: ablation tiles, flip highlight, Because card, contact-tracing list, recall report view
 - [ ] Desk screen: ticket queue, conversation, retrieved-memory side panel, reuse badges
 - [ ] Immunity screen: promotion queue with evidence, quarantine and antibody lists, approve and reject actions
@@ -426,4 +427,5 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 | 2026-12-18 | Shawki | Probed Meko MCP live: 49 tools, auto-extraction behaviour and metadata format recorded in section 13. Test data deleted. |
 | 2026-12-18 | Shawki | Wrote the Phase 1 to 2 handoff note. Phase 2 (Ahnaf) can start. |
 | 2026-12-18 | Shawki | Invited Ahnaf to all four datapacks as maintainer. Fixed `setup_meko.py` to match the live API (`datapack_name` in listings; share needs `recipient_email` and `grant`). |
+| 2026-12-19 | Ahnaf | Hive scene on mock data: honeycomb floor with infection stain and antibody ripple shaders, glass totems (role silhouettes, infected core and tint, gold lattice coat), floor HP and 7-tick rings, memory orbs with strain spikes, lineage edges, ticket sparks, honest customer dots, spores, beacon, vault with quarantine capsule, attacker shards, Y-antibody binding on the retried attack, bloom and AgX post. HUD: top nav for all seven screens, defenders rail, pixel counters, details drawer, epidemic-curve timeline with rewind and speed. Event-sourced world state drives everything. Other screens are placeholders. |
 | 2026-12-19 | Ahnaf | Phase 2 started. npm workspaces (`apps/web`, `packages/contracts`); Next.js 16 app with R3F, drei, postprocessing, Zustand, Motion and Lucide. `packages/contracts`: zod schemas for the WebSocket events (the six Plan event names kept verbatim, plus story, ticket, health, flag, replay, trace, promotion, gate and block events) and REST shapes, exported as JSON Schema. Deterministic mock story built from `data/` (8 defenders, 3 attackers, Patient Zero #42 reaching 6 agents, antibody #57). Revised section 7.3 visuals. |

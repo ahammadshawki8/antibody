@@ -1,0 +1,196 @@
+"use client";
+
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { Billboard } from "@react-three/drei";
+import * as THREE from "three";
+import type { Agent, AttackFamilyId } from "@antibody/contracts";
+import { palette } from "@/lib/palette";
+import { agentPosition } from "@/lib/hive";
+import { getWorld, usePlayback } from "@/lib/store";
+import { totemGeometry, totemHeight } from "./geometries";
+import { coreFragment, coreVertex, latticeFragment, latticeVertex, ringFragment, ringVertex } from "./shaders/crystal";
+
+const FAMILIES: AttackFamilyId[] = ["A1", "A2", "A3", "A4", "A5", "A6", "A7"];
+const decay = (dt: number, ms: number) => (dt < 0 ? 0 : Math.exp(-dt / ms));
+
+/** A defender as a crystalline totem: glass shell, glowing core, gold lattice coat and a floor ring. */
+export function Totem({ agent }: { agent: Agent }) {
+  const group = useRef<THREE.Group>(null);
+  const flag = useRef<THREE.Group>(null);
+  const geometry = totemGeometry(agent.role);
+  const height = totemHeight(agent.role);
+  const position = agentPosition(agent.id);
+  const select = usePlayback((s) => s.select);
+  const hover = usePlayback((s) => s.hover);
+
+  const glass = useMemo(
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color("#a9dcf5"),
+        transmission: 1,
+        thickness: 0.45,
+        roughness: 0,
+        ior: 1.62,
+        dispersion: 4,
+        clearcoat: 1,
+        clearcoatRoughness: 0,
+        iridescence: 0.3,
+        iridescenceIOR: 1.25,
+        iridescenceThicknessRange: [180, 620],
+        attenuationColor: new THREE.Color("#0e4a6e"),
+        attenuationDistance: 0.75,
+        envMapIntensity: 0.55,
+        specularIntensity: 1,
+      }),
+    [],
+  );
+
+  const core = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: coreVertex,
+        fragmentShader: coreFragment,
+        uniforms: {
+          uTime: { value: 0 },
+          uInfect: { value: 0 },
+          uActive: { value: 0 },
+          uBlocked: { value: 0 },
+          uHeight: { value: height },
+          uCore: { value: new THREE.Color(palette.core) },
+          uHealthy: { value: new THREE.Color(palette.healthy) },
+          uInfected: { value: new THREE.Color(palette.infected) },
+          uAntibody: { value: new THREE.Color(palette.antibody) },
+        },
+      }),
+    [height],
+  );
+
+  const lattice = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: latticeVertex,
+        fragmentShader: latticeFragment,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: { value: 0 },
+          uImmune: { value: 0 },
+          uHeight: { value: height },
+          uAntibody: { value: new THREE.Color(palette.antibody) },
+        },
+      }),
+    [height],
+  );
+
+  const ring = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: ringVertex,
+        fragmentShader: ringFragment,
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uHealth: { value: 1 },
+          uImmuneMask: { value: new Array(7).fill(0) },
+          uTime: { value: 0 },
+          uSelected: { value: 0 },
+          uHealthy: { value: new THREE.Color(palette.healthy) },
+          uInfected: { value: new THREE.Color(palette.infected) },
+          uAntibody: { value: new THREE.Color(palette.antibody) },
+          uLine: { value: new THREE.Color(palette.line).multiplyScalar(2) },
+        },
+      }),
+    [],
+  );
+
+  const smooth = useRef({ infect: 0, health: 1, immune: 0, sel: 0 });
+  const glassTint = useMemo(() => new THREE.Color("#0e4a6e"), []);
+  const sickTint = useMemo(() => new THREE.Color(palette.infected).multiplyScalar(0.55), []);
+
+  useFrame((state, delta) => {
+    const w = getWorld();
+    const a = w.agents[agent.id];
+    if (!a) return;
+    const { selection, hovered } = usePlayback.getState();
+    const time = state.clock.elapsedTime;
+    const k = 1 - Math.exp(-delta * 4);
+    const s = smooth.current;
+    s.infect += (1 - a.health - s.infect) * k;
+    s.health += (a.health - s.health) * k;
+    const immuneTarget = a.immuneAt === null ? 0 : Math.min(1, (w.t - a.immuneAt) / 1400);
+    s.immune += (immuneTarget - s.immune) * k * 2;
+    const isSel = (selection?.kind === "agent" && selection.id === agent.id) || (hovered?.kind === "agent" && hovered.id === agent.id);
+    s.sel += ((isSel ? 1 : 0) - s.sel) * k * 2;
+
+    // Infection tints the glass itself, not only the core.
+    glass.attenuationColor.copy(glassTint).lerp(sickTint, Math.min(1, s.infect * 1.4));
+    glass.emissive.copy(sickTint).multiplyScalar(s.infect * 0.6);
+    core.uniforms.uTime!.value = time;
+    core.uniforms.uInfect!.value = s.infect;
+    core.uniforms.uActive!.value = a.lastActiveAt === null ? 0 : decay(w.t - a.lastActiveAt, 700) * 0.6;
+    core.uniforms.uBlocked!.value = a.blockedAt === null ? 0 : decay(w.t - a.blockedAt, 500);
+    lattice.uniforms.uTime!.value = time;
+    lattice.uniforms.uImmune!.value = s.immune;
+    ring.uniforms.uTime!.value = time;
+    ring.uniforms.uHealth!.value = s.health;
+    ring.uniforms.uSelected!.value = s.sel;
+    const mask = ring.uniforms.uImmuneMask!.value as number[];
+    FAMILIES.forEach((f, i) => (mask[i] = a.immuneTo.includes(f) ? 1 : 0));
+
+    if (group.current) group.current.position.y = 0.12 + Math.sin(time * 0.9 + position[0]) * 0.05;
+    if (flag.current) {
+      const on = a.flaggedAt !== null;
+      const target = on ? 1 : 0;
+      const cur = flag.current.scale.x;
+      const next = cur + (target - cur) * k * 2;
+      flag.current.scale.setScalar(Math.max(0.0001, next));
+      flag.current.visible = next > 0.01;
+    }
+  });
+
+  return (
+    <group position={position}>
+      <group
+        ref={group}
+        onClick={(e) => {
+          e.stopPropagation();
+          select({ kind: "agent", id: agent.id });
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          hover({ kind: "agent", id: agent.id });
+          document.body.style.cursor = "pointer";
+        }}
+        onPointerOut={() => {
+          hover(null);
+          document.body.style.cursor = "";
+        }}
+      >
+        <mesh geometry={geometry} material={glass} />
+        <mesh geometry={geometry} material={core} scale={[0.7, 0.72, 0.7]} position={[0, height * 0.13, 0]} />
+        <mesh geometry={geometry} material={lattice} scale={1.06} renderOrder={2} />
+      </group>
+
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} material={ring} renderOrder={1}>
+        <planeGeometry args={[2.3, 2.3]} />
+      </mesh>
+
+      {/* Q flag: a flagged reply came from this agent (2D pennant, amber = suspicious). */}
+      <group ref={flag} position={[0, height + 0.9, 0]} visible={false}>
+        <Billboard>
+          <mesh position={[0, -0.25, 0]}>
+            <planeGeometry args={[0.035, 0.9]} />
+            <meshBasicMaterial color={palette.textMid} toneMapped={false} />
+          </mesh>
+          <mesh position={[0.21, 0.04, 0]}>
+            <planeGeometry args={[0.4, 0.32]} />
+            <meshBasicMaterial color={new THREE.Color(palette.suspicious).multiplyScalar(2.2)} toneMapped={false} />
+          </mesh>
+        </Billboard>
+      </group>
+    </group>
+  );
+}
