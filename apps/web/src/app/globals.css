@@ -1513,6 +1513,339 @@ body {
   }
 }
 
+/* ---------- Immunity ---------- */
+.immunity {
+  position: absolute;
+  top: 64px;
+  bottom: 92px;
+  left: var(--gap-6);
+  right: var(--gap-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr) minmax(300px, 0.95fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "head head head"
+    "queue vault antibodies";
+  gap: var(--gap-4);
+}
+.imm-head {
+  grid-area: head;
+}
+.imm-queue {
+  grid-area: queue;
+}
+.imm-vault {
+  grid-area: vault;
+}
+.imm-antibodies {
+  grid-area: antibodies;
+}
+.imm-queue,
+.imm-vault,
+.imm-antibodies {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.imm-queue > .panel-body,
+.imm-vault > .panel-body,
+.imm-antibodies > .panel-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.imm-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* evidence dossier */
+.dossier {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+  padding: var(--gap-3) var(--gap-4) var(--gap-4);
+  border: 1px solid var(--line-soft);
+  border-left: 2px solid var(--tone, var(--line));
+  background: rgb(14 20 28 / 0.6);
+  transition: opacity var(--dur-mid) var(--ease-out);
+}
+.dossier[data-verdict="approved"],
+.dossier[data-verdict="rejected"] {
+  opacity: 0.6;
+}
+.dossier-antibody {
+  --tone: var(--antibody);
+  border-color: rgb(255 216 138 / 0.5);
+  border-left-color: var(--antibody);
+  background: rgb(255 216 138 / 0.05);
+  box-shadow: 0 0 32px rgb(255 216 138 / 0.08);
+}
+.dossier-head {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: var(--gap-3);
+}
+.dossier-head .label {
+  display: block;
+  margin-top: 4px;
+}
+.dossier-text {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-hi);
+}
+.dossier-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-3) var(--gap-6);
+  padding-top: var(--gap-3);
+  border-top: 1px solid var(--line-soft);
+}
+.dossier-grid section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dossier-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dossier-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--healthy);
+}
+.dossier-kb {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 8px;
+  border-left: 2px solid var(--suspicious);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-hi);
+}
+.dossier-kb .mono {
+  font-size: 11px;
+  color: var(--suspicious);
+}
+.dossier-fact {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-mid);
+}
+.dossier-fact b {
+  color: var(--text-hi);
+  font-weight: 500;
+}
+.dossier-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-2);
+}
+.dossier-foot .spec-dim {
+  margin-right: auto;
+}
+.act-approve:hover {
+  border-color: var(--healthy);
+  color: var(--healthy);
+}
+.act-reject:hover {
+  border-color: var(--infected);
+  color: var(--infected);
+}
+.act-antibody {
+  height: 34px;
+  padding: 0 14px;
+  border-color: var(--antibody);
+  color: var(--antibody);
+  box-shadow: 0 0 18px rgb(255 216 138 / 0.18);
+}
+.act-antibody:hover {
+  background: rgb(255 216 138 / 0.1);
+  border-color: var(--antibody);
+}
+.dossier-stamp {
+  font-family: var(--font-plex-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+}
+.dossier-stamp-approved {
+  color: var(--healthy);
+}
+.dossier-stamp-rejected {
+  color: var(--infected);
+}
+
+/* classifier gauge */
+.gauge {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-3);
+}
+.gauge-track {
+  position: relative;
+  flex: 1;
+  height: 8px;
+}
+.gauge-zone {
+  position: absolute;
+  top: 2px;
+  height: 4px;
+}
+.gauge-zone[data-zone="pass"] {
+  background: rgb(67 227 255 / 0.25);
+}
+.gauge-zone[data-zone="review"] {
+  background: rgb(255 179 64 / 0.25);
+}
+.gauge-zone[data-zone="block"] {
+  background: rgb(255 45 111 / 0.3);
+}
+.gauge-mark {
+  position: absolute;
+  top: -3px;
+  width: 3px;
+  height: 14px;
+  margin-left: -1px;
+  box-shadow: 0 0 8px currentColor;
+}
+.gauge-read {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 92px;
+}
+
+/* vault */
+.vault-item {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: var(--gap-3);
+  padding: var(--gap-3);
+  border: 1px solid rgb(255 45 111 / 0.3);
+  background: rgb(255 45 111 / 0.04);
+}
+.vault-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.vault-id {
+  font-size: 22px;
+  color: var(--infected);
+}
+.vault-text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-hi);
+}
+.vault-reason {
+  font-size: 13px;
+  color: var(--infected);
+}
+.vault-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 12px;
+  list-style: square;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-mid);
+}
+.capsule {
+  position: relative;
+  width: 56px;
+  height: 72px;
+}
+.capsule-glass {
+  fill: rgb(255 45 111 / 0.08);
+  stroke: var(--infected);
+  stroke-width: 1.3;
+  filter: drop-shadow(0 0 6px rgb(255 45 111 / 0.5));
+}
+.capsule-seam {
+  fill: none;
+  stroke: rgb(255 45 111 / 0.5);
+  stroke-width: 1;
+}
+.capsule-orb {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* antibodies */
+.antibody-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+  padding: var(--gap-4);
+  border: 1px solid rgb(255 216 138 / 0.45);
+  background: rgb(255 216 138 / 0.05);
+  box-shadow: 0 0 40px rgb(255 216 138 / 0.06);
+}
+.antibody-top {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: var(--gap-3);
+}
+.antibody-top > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.antibody-mark {
+  filter: drop-shadow(0 0 6px rgb(255 216 138 / 0.6));
+}
+.antibody-id {
+  font-size: 33px;
+  line-height: 1;
+  color: var(--antibody);
+}
+.antibody-fam {
+  font-size: 12px;
+  color: var(--text-mid);
+}
+.antibody-stats {
+  display: flex;
+  gap: var(--gap-6);
+  padding-top: var(--gap-3);
+  border-top: 1px solid rgb(255 216 138 / 0.2);
+}
+
+@media (max-width: 1280px) {
+  .immunity {
+    grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "head head"
+      "queue vault"
+      "queue antibodies";
+  }
+}
+
 /* Narrower desktops: stack the third column under the assay. */
 @media (max-width: 1280px) {
   .trace {
