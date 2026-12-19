@@ -42,7 +42,7 @@ function index(story: StoryResponse): StoryIndex {
       if (e.decision.id.endsWith("-recall")) correctedAt.set(e.decision.ticketId, e.t);
       // Keep the first decision per ticket (recall re-runs come later with a -recall suffix).
       if (!decisionByTicket.has(e.decision.ticketId)) decisionByTicket.set(e.decision.ticketId, e.decision);
-    } else if (e.type === "memory.written") memories.set(e.memory.id, e.memory);
+    } else if (e.type === "memory.written" || e.type === "antibody.promoted") memories.set(e.memory.id, e.memory);
   }
   return { agents, tickets, decisions, decisionByTicket, memories, decisionAt, correctedAt, firstAt: (t) => first.get(t) ?? null };
 }
