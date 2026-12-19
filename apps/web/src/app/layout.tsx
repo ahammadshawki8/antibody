@@ -1,18 +1,30 @@
 import type { Metadata } from "next";
-import { Archivo, IBM_Plex_Mono } from "next/font/google";
+import { Funnel_Display, Funnel_Sans, Martian_Mono } from "next/font/google";
 import { AppShell } from "@/components/shell/AppShell";
 import "./globals.css";
 
-const archivo = Archivo({
-  variable: "--font-archivo",
-  subsets: ["latin"],
-  axes: ["wdth"],
-});
-
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
+/*
+ * Type system: Funnel Display for titles, Funnel Sans for reading and UI text,
+ * Martian Mono for identifiers, labels and measured values, Departure Mono (globals.css) for big numerals.
+ * All self-hosted by next/font at build time: no runtime font requests.
+ */
+const display = Funnel_Display({
+  variable: "--font-display-face",
   subsets: ["latin"],
   weight: ["400", "500", "600"],
+});
+
+const sans = Funnel_Sans({
+  variable: "--font-sans-face",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+});
+
+const mono = Martian_Mono({
+  variable: "--font-mono-face",
+  subsets: ["latin"],
+  axes: ["wdth"],
 });
 
 export const metadata: Metadata = {
@@ -22,7 +34,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${archivo.variable} ${plexMono.variable}`}>
+    <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
       <body>
         <AppShell>{children}</AppShell>
       </body>

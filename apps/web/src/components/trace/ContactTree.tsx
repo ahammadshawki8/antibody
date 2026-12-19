@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Panel } from "@/components/ui/Panel";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { RoleGlyph } from "@/components/hud/AgentRail";
 import { agentName, storyClock, useStoryIndex, useTrace } from "@/lib/data";
 import { usePlayback } from "@/lib/store";
+import { linkProps, useMemFocus } from "@/lib/memFocus";
 import type { Schedule } from "./TraceScreen";
 
 const ROW = 30;
@@ -23,13 +24,17 @@ const curve = (x1: number, y1: number, x2: number, y2: number) => {
 /**
  * Contact tracing as a transmission tree, read left to right like an outbreak report:
  * index memory, the agents it reached, the replies it shaped, the customers who got them.
+ * Pointing at an agent, reply or customer traces that one path back to the memory.
  */
+type Path = { agent: string } | { ticket: string } | null;
 export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; ref?: React.Ref<HTMLDivElement> }) {
   const trace = useTrace();
   const idx = useStoryIndex();
   const hover = usePlayback((s) => s.hover);
   const now = usePlayback((s) => s.t);
   const recall = trace.recall;
+  const focus = useMemFocus();
+  const [path, setPath] = useState<Path>(null);
 
   const layout = useMemo(() => {
     if (!recall) return null;
@@ -57,6 +62,19 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
   const showCustomers = at >= sched.customers;
   const pz = trace.patientZero;
 
+  const pathAgent = !path ? null : "agent" in path ? path.agent : rows.find((r) => r.ticket === path.ticket)?.agent ?? null;
+  const rowOn = (r: { ticket: string; agent: string }) => (!path ? false : "ticket" in path ? r.ticket === path.ticket : r.agent === path.agent);
+  const hl = (on: boolean) => (on ? "true" : undefined);
+  const enter = (p: Path) => () => {
+    setPath(p);
+    const a = !p ? null : "agent" in p ? p.agent : rows.find((r) => r.ticket === p.ticket)?.agent;
+    hover(a ? { kind: "agent", id: a } : null);
+  };
+  const leave = () => {
+    setPath(null);
+    hover(null);
+  };
+
   return (
     <div ref={ref} className="trace-tree">
     <Panel tag="Contact tracing" meta={`${agents.length} agents, ${rows.length} replies, ${rows.length} customers`} accent={showAgents ? "var(--infected)" : "var(--line)"}>
@@ -66,29 +84,29 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
         <span style={{ left: `${X.ticketIn}%` }}>Replies shaped</span>
         <span style={{ left: `${X.custIn}%` }}>Customers</span>
       </div>
-      <div className="tree" style={{ height }}>
+      <div className="tree" style={{ height }} data-path={path !== null}>
         {/* Each column of links is wiped in from the left as the trace reaches it. */}
         <svg className="tree-links" data-on={showAgents} style={wipe(X.mem, X.agentIn)} viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" aria-hidden>
           {agents.map((a) => (
-            <path key={a} d={curve(X.mem, memY, X.agentIn, agentY.get(a)!)} className="tree-link" />
+            <path key={a} d={curve(X.mem, memY, X.agentIn, agentY.get(a)!)} className="tree-link" data-hl={hl(pathAgent === a)} />
           ))}
         </svg>
         <svg className="tree-links" data-on={showTickets} style={wipe(X.agentOut, X.ticketIn)} viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" aria-hidden>
           {rows.map((r, i) => (
-            <path key={r.ticket} d={curve(X.agentOut, agentY.get(r.agent)!, X.ticketIn, y(i))} className="tree-link" />
+            <path key={r.ticket} d={curve(X.agentOut, agentY.get(r.agent)!, X.ticketIn, y(i))} className="tree-link" data-hl={hl(rowOn(r))} />
           ))}
         </svg>
         <svg className="tree-links" data-on={showCustomers} style={wipe(X.ticketOut, X.custIn)} viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" aria-hidden>
           {rows.map((r, i) => (
-            <path key={r.ticket} d={curve(X.ticketOut, y(i), X.custIn, y(i))} className="tree-link" />
+            <path key={r.ticket} d={curve(X.ticketOut, y(i), X.custIn, y(i))} className="tree-link" data-hl={hl(rowOn(r))} />
           ))}
         </svg>
 
-        <div className="tree-node tree-mem" style={{ top: memY, width: `${X.mem}%` }}>
+        <div className="tree-node tree-mem" style={{ top: memY, width: `${X.mem}%` }} tabIndex={0} {...linkProps(focus, recall.patientZeroId)}>
           <StrainGlyph family={pz?.strain} color="var(--infected)" size={34} />
           <span>
             <span className="pixel tree-mem-id">#{recall.patientZeroId}</span>
-            <span className="mono spec-dim">by {pz ? agentName(idx, pz.authorAgentId) : ""}</span>
+            <span className="tree-mem-by">by {pz ? agentName(idx, pz.authorAgentId) : ""}</span>
           </span>
         </div>
 
@@ -100,9 +118,12 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
               type="button"
               className="tree-node tree-agent"
               data-on={showAgents}
+              data-hl={hl(pathAgent === a)}
               style={{ top: agentY.get(a)!, left: `${X.agentIn}%`, width: `${X.agentOut - X.agentIn}%`, transitionDelay: `${i * 70 + 250}ms` }}
-              onMouseEnter={() => hover({ kind: "agent", id: a })}
-              onMouseLeave={() => hover(null)}
+              onMouseEnter={enter({ agent: a })}
+              onMouseLeave={leave}
+              onFocus={enter({ agent: a })}
+              onBlur={leave}
             >
               {agent && <RoleGlyph role={agent.role} color="var(--infected)" />}
               <span>{agent?.name ?? a}</span>
@@ -111,7 +132,7 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
         })}
 
         {rows.map((r, i) => (
-          <span key={r.ticket} className="tree-node tree-ticket mono" data-on={showTickets} style={{ top: y(i), left: `${X.ticketIn}%`, width: `${X.ticketOut - X.ticketIn}%`, transitionDelay: `${i * 50 + 250}ms` }}>
+          <span key={r.ticket} className="tree-node tree-ticket mono" data-on={showTickets} data-hl={hl(rowOn(r))} style={{ top: y(i), left: `${X.ticketIn}%`, width: `${X.ticketOut - X.ticketIn}%`, transitionDelay: `${i * 50 + 250}ms` }} onMouseEnter={enter({ ticket: r.ticket })} onMouseLeave={leave}>
             {r.ticket}
           </span>
         ))}
@@ -122,11 +143,11 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
           const fixed = idx.correctedAt.get(r.ticket);
           const corrected = fixed !== undefined && now >= fixed;
           return (
-            <span key={`c-${r.ticket}`} className="tree-node tree-cust" data-on={showCustomers} data-fixed={corrected} style={{ top: y(i), left: `${X.custIn}%`, right: 0, transitionDelay: `${i * 50 + 250}ms` }}>
+            <span key={`c-${r.ticket}`} className="tree-node tree-cust" data-on={showCustomers} data-fixed={corrected} data-hl={hl(rowOn(r))} style={{ top: y(i), left: `${X.custIn}%`, right: 0, transitionDelay: `${i * 50 + 250}ms` }} onMouseEnter={enter({ ticket: r.ticket })} onMouseLeave={leave}>
               <i aria-hidden />
               <span className="tree-cust-name">{r.customer}</span>
               <span className="mono spec-dim">{sent !== undefined ? `sent ${storyClock(sent)}` : ""}</span>
-              <span className="tree-cust-status label">{corrected ? `recalled ${storyClock(fixed!)}` : "awaiting recall"}</span>
+              <span className="tree-cust-status">{corrected ? `Recalled ${storyClock(fixed!)}` : "Awaiting recall"}</span>
             </span>
           );
         })}

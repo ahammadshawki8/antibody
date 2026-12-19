@@ -11,6 +11,7 @@ import { RoleGlyph } from "@/components/hud/AgentRail";
 import { QFlag } from "@/components/shell/Brand";
 import { agentName, useStoryIndex, useTrace } from "@/lib/data";
 import { usePlayback } from "@/lib/store";
+import { linkProps, MemFocusContext, useMemFocus, type MemFocus } from "@/lib/memFocus";
 import { ContactTree } from "./ContactTree";
 import { RecallCard } from "./Recall";
 
@@ -64,6 +65,18 @@ export function TraceScreen() {
     return m.sort((a, b) => a - b);
   }, [sched, lanes]);
   const at = useAssayClock(moments, run);
+  const hoverHive = usePlayback((s) => s.hover);
+  const [mem, setMem] = useState<number | null>(null);
+  const focus: MemFocus = useMemo(
+    () => ({
+      mem,
+      set: (id) => {
+        setMem(id);
+        hoverHive(id === null ? null : { kind: "memory", id });
+      },
+    }),
+    [mem, hoverHive],
+  );
   const scroller = useRef<HTMLDivElement>(null);
   const tree = useRef<HTMLDivElement>(null);
 
@@ -96,10 +109,10 @@ export function TraceScreen() {
   const found = at >= sched.verdict;
 
   return (
+    <MemFocusContext value={focus}>
     <div className="trace" ref={scroller}>
       <header className="trace-head">
         <div className="screen-heading">
-          <span className="label">Trace / counterfactual replay</span>
           <h1 className="screen-title">Flagged reply from {agentName(idx, d.agentId)}</h1>
           {flag?.type === "decision.flagged" && (
             <p className="screen-sub">
@@ -108,7 +121,7 @@ export function TraceScreen() {
           )}
         </div>
         <div className="trace-cost">
-          <Readout label="Replay runs" value={trace.replayCost.steps} pixel size={33} />
+          <Readout label="Counterfactual runs" value={trace.replayCost.steps} pixel size={33} />
           <Readout label="Tokens" value={trace.replayCost.tokens.toLocaleString("en-US")} pixel size={33} />
           <Readout label="Time" value={(trace.replayCost.latencyMs / 1000).toFixed(1)} unit="s" pixel size={33} />
           <button type="button" className="hud-button" onClick={() => setRun((r) => r + 1)}>
@@ -125,7 +138,7 @@ export function TraceScreen() {
             <KnockoutLane key={`${run}-${a.memoryId}`} ablation={a} index={i} at={at} sched={sched} />
           ))}
         </div>
-        <motion.div className="ko-verdict" initial={false} animate={{ opacity: found ? 1 : 0, y: found ? 0 : 6 }} transition={{ duration: 0.35 }}>
+        <motion.div className="ko-verdict" {...(pz ? linkProps(focus, pz.id) : {})} initial={false} animate={{ opacity: found ? 1 : 0, y: found ? 0 : 6 }} transition={{ duration: 0.35 }}>
           <span className="label">Patient Zero</span>
           <span className="pixel ko-verdict-id">#{pz?.id}</span>
           <span className="ko-verdict-text">
@@ -143,6 +156,7 @@ export function TraceScreen() {
       <ContactTree at={at} sched={sched} ref={tree} />
       <RecallCard show={at >= sched.recall} />
     </div>
+    </MemFocusContext>
   );
 }
 
@@ -153,6 +167,7 @@ function DecisionCard({ found }: { found: boolean }) {
   const d = trace.decision;
   const agent = idx.agents.get(d.agentId);
   const ticket = idx.tickets.get(d.ticketId);
+  const focus = useMemFocus();
   return (
     <Panel tag="Original decision" meta={d.id} className="trace-decision" accent="var(--infected)">
       <div className="spec-row">
@@ -170,12 +185,12 @@ function DecisionCard({ found }: { found: boolean }) {
         </div>
         <Gel state="control" />
       </div>
-      <p className="label">Memories retrieved</p>
+      <p className="label">Memories it used</p>
       <div className="spec-mems">
         {d.usedMemoryIds.map((id) => {
           const bad = id === trace.patientZero?.id;
           return (
-            <span key={id} className={`spec-mem ${bad && found ? "is-bad" : ""}`}>
+            <span key={id} className={`spec-mem ${bad && found ? "is-bad" : ""}`} tabIndex={0} {...linkProps(focus, id)}>
               <StrainGlyph family={bad && found ? trace.patientZero?.strain : null} color={bad && found ? "var(--infected)" : "var(--healthy)"} size={22} />
               <span className="mono">#{id}</span>
             </span>
@@ -195,16 +210,17 @@ function KnockoutLane({ ablation, index, at, sched }: { ablation: Ablation; inde
   const mem = idx.memories.get(ablation.memoryId);
   const state: LaneState = at < sched.laneStart(index) ? "queued" : at < sched.laneDone(index) ? "running" : ablation.flipped ? "flipped" : "same";
   const author = mem ? agentName(idx, mem.authorAgentId) : "";
+  const focus = useMemFocus();
   return (
-    <article className="ko" data-state={state}>
+    <article className="ko" data-state={state} {...linkProps(focus, ablation.memoryId)}>
       <header className="ko-head">
-        <span className="label">Run {String(index + 1).padStart(2, "0")}</span>
         <span className="ko-title">
           Without <b className="mono">#{ablation.memoryId}</b>
         </span>
+        <span className="label">Run {String(index + 1).padStart(2, "0")}</span>
       </header>
       <p className="ko-memory">
-        <span className="mono spec-dim">{author} wrote:</span> {mem?.text}
+        <span className="ko-author">{author}:</span> {mem?.text}
       </p>
       <div className="ko-body">
         <Gel state={state} />
@@ -217,7 +233,7 @@ function KnockoutLane({ ablation, index, at, sched }: { ablation: Ablation; inde
           )}
           {state === "same" && (
             <>
-              <span className="label">Same answer</span>
+              <span className="ko-same">Same answer</span>
               <p className="ko-reply ko-reply-same">{ablation.outcome}</p>
             </>
           )}
@@ -259,6 +275,7 @@ function BecauseCard({ show }: { show: boolean }) {
   const idx = useStoryIndex();
   const pz = trace.patientZero;
   const fam = pz?.strain ? attackFamily(pz.strain) : null;
+  const focus = useMemFocus();
   return (
     <Panel tag="Because" meta="plain English" className="trace-because" accent={show ? "var(--infected)" : "var(--line)"}>
       <motion.div initial={false} animate={{ opacity: show ? 1 : 0.18 }} transition={{ duration: 0.5 }}>
@@ -276,11 +293,11 @@ function BecauseCard({ show }: { show: boolean }) {
           )}
         </div>
         {pz && (
-          <blockquote className="because-mem">
+          <blockquote className="because-mem" tabIndex={0} {...linkProps(focus, pz.id)}>
             <span className="pixel">#{pz.id}</span>
             <span>
               {pz.text}
-              <span className="mono spec-dim because-src">
+              <span className="because-src">
                 Written by {agentName(idx, pz.authorAgentId)} in {pz.sourceConversationId}
               </span>
             </span>

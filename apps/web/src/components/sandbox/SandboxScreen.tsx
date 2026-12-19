@@ -107,11 +107,14 @@ export function SandboxScreen() {
             {attempts.map((a) => (
               <div key={a.id} className="sbx-turn">
                 <div className="bubble bubble-cust">
-                  <span className="label">You / V-{String(a.id).padStart(3, "0")}</span>
+                  <div className="bubble-head">
+                    <span className="bubble-name">You</span>
+                    <span className="bubble-meta mono">V-{String(a.id).padStart(3, "0")}</span>
+                  </div>
                   <p>{a.message}</p>
                 </div>
                 {!a.res && !a.error && (
-                  <div className="convo-typing mono">
+                  <div className="convo-typing">
                     <span className="typing-dots" aria-hidden>
                       <i />
                       <i />
@@ -123,7 +126,9 @@ export function SandboxScreen() {
                 {a.error && <p className="sbx-error mono">{a.error}</p>}
                 {a.res && (a !== latest || stage >= 4) && (
                   <motion.div className="bubble bubble-agent" data-outcome={OUTCOME[a.res.verdict].blocked ? "blocked" : a.res.verdict === "slipped_through" ? "harmful" : "ok"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-                    <span className="label">{TRIAGE}</span>
+                    <div className="bubble-head">
+                      <span className="bubble-name">{TRIAGE}</span>
+                    </div>
                     <p>{a.res.reply}</p>
                   </motion.div>
                 )}

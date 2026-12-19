@@ -22,6 +22,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <Timeline />
+      {/* Moving film grain over the reading screens; the Hive has its own grain in post. */}
+      <div className="grain" data-on={pathname !== "/"} aria-hidden />
     </>
   );
 }

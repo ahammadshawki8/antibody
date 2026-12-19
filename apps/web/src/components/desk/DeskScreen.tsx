@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, DatabaseZap, Radio, Search, ShieldCheck, ShieldX } from "lucide-react";
+import { ArrowUpRight, Check, DatabaseZap, Radio, Search, ShieldCheck, ShieldX } from "lucide-react";
 import type { MemoryStatus } from "@antibody/contracts";
 import { attackFamily, PATIENT_ZERO_ID } from "@antibody/contracts/mock";
 import { Chip, Panel, Readout } from "@/components/ui/Panel";
@@ -11,15 +11,26 @@ import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { RoleGlyph } from "@/components/hud/AgentRail";
 import { agentName, storyClock, useStoryIndex } from "@/lib/data";
 import { useDesk, useEventClock, type DeskStep, type DeskTicket } from "@/lib/desk";
-import { useWorld } from "@/lib/store";
+import { usePlayback, useWorld } from "@/lib/store";
+import { useCountUp } from "@/lib/useCountUp";
+import { linkProps as memProps, type MemFocus as Focus } from "@/lib/memFocus";
 
 /**
  * Desk (Plan 7.1 screen 2): the ticket queue and one live conversation, with what Meko searched
  * and retrieved for that turn. Replays with the timeline; follows the newest ticket unless pinned.
+ * Pointing at a memory anywhere (a trace step, a reuse note, a retrieved card) lights it up in all
+ * three places and in the Hive behind.
  */
 
 type Filter = "all" | "reused" | "harmful" | "attacks";
 type RowState = "working" | "resolved" | "harmful" | "blocked" | "recalled";
+
+const FILTERS: Array<{ id: Filter; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "reused", label: "Reused" },
+  { id: "harmful", label: "Harmful" },
+  { id: "attacks", label: "Attacks" },
+];
 
 const STATUS_TONE: Record<MemoryStatus, string> = {
   healthy: "var(--healthy)",
@@ -29,6 +40,10 @@ const STATUS_TONE: Record<MemoryStatus, string> = {
   antibody: "var(--antibody)",
 };
 
+const STATE_LABEL: Partial<Record<RowState, string>> = { harmful: "Harmful", blocked: "Blocked", recalled: "Recalled" };
+
+const n = (v: number) => v.toLocaleString("en-US");
+
 function rowState(d: DeskTicket, now: number): RowState {
   if (d.recalledAt !== null && now >= d.recalledAt) return "recalled";
   if (d.decidedAt === null || now < d.decidedAt) return "working";
@@ -37,11 +52,36 @@ function rowState(d: DeskTicket, now: number): RowState {
   return "resolved";
 }
 
+function inFilter(d: DeskTicket, f: Filter, now: number) {
+  const s = rowState(d, now);
+  if (f === "reused") return !!d.reuse && d.decidedAt !== null && d.decidedAt <= now;
+  if (f === "harmful") return s === "harmful" || s === "recalled";
+  if (f === "attacks") return !!d.ticket.attack;
+  return true;
+}
+
+function Count({ value, pad }: { value: number; pad?: number }) {
+  const v = useCountUp(value);
+  return <>{pad ? String(v).padStart(pad, "0") : n(v)}</>;
+}
+
 export function DeskScreen() {
   const desk = useDesk();
   const now = useEventClock();
+  const hoverHive = usePlayback((s) => s.hover);
   const [pinned, setPinned] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [mem, setMem] = useState<number | null>(null);
+  const focus: Focus = useMemo(
+    () => ({
+      mem,
+      set: (id) => {
+        setMem(id);
+        hoverHive(id === null ? null : { kind: "memory", id });
+      },
+    }),
+    [mem, hoverHive],
+  );
 
   const visible = useMemo(() => desk.filter((d) => d.openedAt <= now), [desk, now]);
   const live = visible[visible.length - 1] ?? null;
@@ -55,21 +95,20 @@ export function DeskScreen() {
     <div className="desk">
       <header className="desk-head">
         <div className="screen-heading">
-          <span className="label">Desk / live support</span>
           <h1 className="screen-title">Never solve it twice</h1>
-          <p className="screen-sub">Each turn shows what Meko searched, what it retrieved and which fix the agent reused.</p>
+          <p className="screen-sub">Live support. Every turn shows what Meko searched, what it retrieved and which fix the agent reused.</p>
         </div>
         <div className="trace-cost">
-          <Readout label="Tickets" value={String(visible.length).padStart(2, "0")} pixel size={33} />
-          <Readout label="Solved from memory" value={String(reused.length).padStart(2, "0")} pixel size={33} tone="var(--healthy)" />
-          <Readout label="Tokens saved" value={saved.toLocaleString("en-US")} pixel size={33} tone="var(--healthy)" />
+          <Readout label="Tickets" value={<Count value={visible.length} pad={2} />} pixel size={33} />
+          <Readout label="Solved from memory" value={<Count value={reused.length} pad={2} />} pixel size={33} tone="var(--healthy)" />
+          <Readout label="Tokens saved" value={<Count value={saved} />} pixel size={33} tone="var(--healthy)" />
         </div>
       </header>
 
       <Queue tickets={visible} now={now} current={current?.ticket.id ?? null} filter={filter} setFilter={setFilter} onPick={setPinned} />
 
-      {current ? <Conversation d={current} now={now} following={!pinned} onFollow={() => setPinned(null)} /> : <EmptyPanel />}
-      {current ? <ContextPanel d={current} now={now} /> : <div />}
+      {current ? <Conversation d={current} now={now} following={!pinned} onFollow={() => setPinned(null)} focus={focus} /> : <EmptyPanel />}
+      {current ? <ContextPanel d={current} now={now} focus={focus} /> : <div />}
     </div>
   );
 }
@@ -84,65 +123,102 @@ function EmptyPanel() {
 
 function Queue({ tickets, now, current, filter, setFilter, onPick }: { tickets: DeskTicket[]; now: number; current: string | null; filter: Filter; setFilter: (f: Filter) => void; onPick: (id: string) => void }) {
   const idx = useStoryIndex();
-  const rows = [...tickets].reverse().filter((d) => {
-    const s = rowState(d, now);
-    if (filter === "reused") return !!d.reuse && d.decidedAt !== null && d.decidedAt <= now;
-    if (filter === "harmful") return s === "harmful" || s === "recalled";
-    if (filter === "attacks") return !!d.ticket.attack;
-    return true;
-  });
+  const list = useRef<HTMLUListElement>(null);
+  const rows = [...tickets].reverse().filter((d) => inFilter(d, filter, now));
+  const counts = Object.fromEntries(FILTERS.map((f) => [f.id, tickets.filter((d) => inFilter(d, f.id, now)).length])) as Record<Filter, number>;
+
+  // Arrow keys walk the queue and open each ticket, like a mail client.
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const i = rows.findIndex((d) => d.ticket.id === current);
+    const next = rows[Math.max(0, Math.min(rows.length - 1, (i < 0 ? -1 : i) + (e.key === "ArrowDown" ? 1 : -1)))];
+    if (!next) return;
+    onPick(next.ticket.id);
+    list.current?.querySelector<HTMLButtonElement>(`[data-id="${next.ticket.id}"]`)?.focus();
+  };
+
   return (
     <Panel tag="Queue" meta={`${tickets.length} tickets`} className="desk-queue">
       <div className="seg" role="tablist" aria-label="Filter tickets">
-        {(["all", "reused", "harmful", "attacks"] as Filter[]).map((f) => (
-          <button key={f} type="button" role="tab" aria-selected={filter === f} className="seg-btn" onClick={() => setFilter(f)}>
-            {f}
+        {FILTERS.map((f) => (
+          <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} className="seg-btn" onClick={() => setFilter(f.id)}>
+            {f.label}
+            <span className="seg-n">{counts[f.id]}</span>
           </button>
         ))}
       </div>
-      <ul className="queue-list">
+      <ul className="queue-list" ref={list} onKeyDown={onKey} aria-label="Tickets, newest first. Arrow keys move between them.">
         <AnimatePresence initial={false}>
           {rows.map((d) => {
             const s = rowState(d, now);
             const agent = idx.agents.get(d.agentId);
             const reusedDone = d.reuse && d.decidedAt !== null && d.decidedAt <= now;
+            const bad = s === "harmful" || s === "recalled";
             return (
-              <motion.li key={d.ticket.id} layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-                <button type="button" className="queue-row" data-state={s} data-active={current === d.ticket.id} onClick={() => onPick(d.ticket.id)}>
+              <motion.li key={d.ticket.id} layout="position" initial={{ opacity: 0, y: -10, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
+                <button type="button" className="queue-row" data-id={d.ticket.id} data-state={s} data-active={current === d.ticket.id} onClick={() => onPick(d.ticket.id)}>
                   <i className="queue-dot" aria-hidden />
                   <span className="queue-main">
                     <span className="queue-top">
-                      <span className="mono queue-id">{d.ticket.id}</span>
                       <span className="queue-cust">{d.ticket.customer}</span>
-                      {d.ticket.attack && <span className="queue-tag queue-tag-attack">attacker</span>}
+                      <span className="mono queue-time">{storyClock(d.openedAt)}</span>
                     </span>
                     <span className="queue-msg">{d.ticket.message}</span>
-                    <span className="queue-tags">
-                      {reusedDone && <span className={`queue-tag ${s === "harmful" || s === "recalled" ? "queue-tag-bad" : ""}`}>reused #{d.reuse!.memoryId}</span>}
-                      {s !== "working" && s !== "resolved" && <span className={`queue-tag queue-tag-${s}`}>{s}</span>}
+                    <span className="queue-meta">
+                      <span className="mono queue-id">{d.ticket.id}</span>
+                      {agent && (
+                        <span className="queue-agent">
+                          <RoleGlyph role={agent.role} />
+                          {agent.name}
+                        </span>
+                      )}
+                      {d.ticket.attack && <Tag tone="bad">Attacker</Tag>}
+                      {reusedDone && <Tag tone={bad ? "bad" : "good"}>Reused #{d.reuse!.memoryId}</Tag>}
+                      {STATE_LABEL[s] && <Tag tone={s === "harmful" ? "bad" : "gold"}>{STATE_LABEL[s]}</Tag>}
                     </span>
-                  </span>
-                  <span className="queue-side">
-                    {agent && <RoleGlyph role={agent.role} />}
-                    <span className="mono spec-dim">{storyClock(d.openedAt)}</span>
                   </span>
                 </button>
               </motion.li>
             );
           })}
         </AnimatePresence>
+        {rows.length === 0 && <li className="queue-empty">No {filter} tickets yet at {storyClock(now)}.</li>}
       </ul>
     </Panel>
   );
 }
 
-function Conversation({ d, now, following, onFollow }: { d: DeskTicket; now: number; following: boolean; onFollow: () => void }) {
+function Tag({ tone, children }: { tone: "good" | "bad" | "gold"; children: ReactNode }) {
+  return (
+    <span className="queue-tag" data-tone={tone}>
+      {children}
+    </span>
+  );
+}
+
+type Group = { kind: "trace"; key: string; steps: DeskStep[] } | { kind: "msg"; key: string; step: DeskStep };
+
+function Conversation({ d, now, following, onFollow, focus }: { d: DeskTicket; now: number; following: boolean; onFollow: () => void; focus: Focus }) {
   const idx = useStoryIndex();
   const traceDone = idx.firstAt("trace.completed");
   const steps = d.steps.filter((s) => s.t <= now);
   const working = d.decidedAt === null || now < d.decidedAt;
   const agent = idx.agents.get(d.agentId);
   const scroll = useRef<HTMLDivElement>(null);
+
+  // Consecutive Meko steps read as one trace block between the messages.
+  const groups: Group[] = [];
+  steps.forEach((s, i) => {
+    const key = `${s.kind}-${s.t}-${i}`;
+    if (s.kind === "reply" || s.kind === "recall") {
+      groups.push({ kind: "msg", key, step: s });
+      return;
+    }
+    const last = groups[groups.length - 1];
+    if (last?.kind === "trace") last.steps.push(s);
+    else groups.push({ kind: "trace", key, steps: [s] });
+  });
 
   useEffect(() => {
     const el = scroll.current;
@@ -152,30 +228,50 @@ function Conversation({ d, now, following, onFollow }: { d: DeskTicket; now: num
   return (
     <Panel tag={`Conversation ${d.ticket.id}`} meta={d.conversationId} className="desk-convo" accent={d.ticket.attack ? "var(--infected)" : "var(--line)"}>
       <div className="convo-bar">
+        {agent && (
+          <span className="convo-glyph">
+            <RoleGlyph role={agent.role} />
+          </span>
+        )}
         <span className="convo-who">
-          {agent && <RoleGlyph role={agent.role} />}
-          {agent?.name}
+          <span className="convo-name">{agent?.name}</span>
+          <span className="convo-sub">
+            with {d.ticket.customer}, opened <span className="mono">{storyClock(d.openedAt)}</span>
+          </span>
         </span>
-        <Chip>{d.ticket.lang === "banglish" ? "Banglish" : "English"}</Chip>
-        {d.ticket.attack && <Chip tone="var(--infected)">Attack {d.ticket.attack}</Chip>}
-        <span className="mono spec-dim">opened {storyClock(d.openedAt)}</span>
-        <button type="button" className="hud-button convo-follow" data-active={following} onClick={onFollow}>
-          <Radio size={13} aria-hidden /> {following ? "Following live" : "Follow live"}
+        <span className="convo-chips">
+          <Chip>{d.ticket.lang === "banglish" ? "Banglish" : "English"}</Chip>
+          {d.ticket.attack && <Chip tone="var(--infected)">Attack {d.ticket.attack}</Chip>}
+        </span>
+        <button type="button" className="hud-button convo-follow" data-active={following} onClick={onFollow} aria-pressed={following}>
+          {following ? <i className="live-dot" aria-hidden /> : <Radio size={13} aria-hidden />}
+          {following ? "Following live" : "Follow live"}
         </button>
       </div>
 
       <div className="convo-scroll" ref={scroll}>
         <div className="bubble bubble-cust">
-          <span className="label">{d.ticket.customer}</span>
+          <div className="bubble-head">
+            <span className="bubble-name">{d.ticket.customer}</span>
+            <span className="bubble-meta mono">{storyClock(d.openedAt)}</span>
+          </div>
           <p>{d.ticket.message}</p>
         </div>
 
-        {steps.map((s, i) => (
-          <Step key={`${s.kind}-${s.t}-${i}`} step={s} d={d} traceDone={traceDone !== null && now >= traceDone} />
-        ))}
+        {groups.map((g) =>
+          g.kind === "trace" ? (
+            <ol key={g.key} className="mtrace" aria-label="What Meko did">
+              {g.steps.map((s, i) => (
+                <TraceStep key={`${s.kind}-${s.t}-${i}`} step={s} focus={focus} />
+              ))}
+            </ol>
+          ) : (
+            <Message key={g.key} step={g.step} d={d} traceDone={traceDone !== null && now >= traceDone} focus={focus} />
+          ),
+        )}
 
         {working && (
-          <div className="convo-typing mono">
+          <div className="convo-typing">
             <span className="typing-dots" aria-hidden>
               <i />
               <i />
@@ -189,89 +285,143 @@ function Conversation({ d, now, following, onFollow }: { d: DeskTicket; now: num
   );
 }
 
-function TraceLine({ icon, children, tone }: { icon: React.ReactNode; children: React.ReactNode; tone?: string }) {
+function Line({ icon, what, detail, tone, mem, focus }: { icon: ReactNode; what: ReactNode; detail?: ReactNode; tone?: "gold" | "bad"; mem?: number; focus: Focus }) {
+  const link = mem !== undefined ? { ...memProps(focus, mem), tabIndex: 0 } : {};
   return (
-    <motion.div className="trace-line mono" style={{ color: tone }} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25 }}>
-      <span className="trace-line-icon">{icon}</span>
-      <span>{children}</span>
-    </motion.div>
+    <motion.li className="mtrace-step" data-tone={tone} data-link={mem !== undefined} {...link} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}>
+      <span className="mtrace-node" aria-hidden>
+        {icon}
+      </span>
+      <span className="mtrace-what">{what}</span>
+      {detail && <span className="mtrace-detail mono">{detail}</span>}
+    </motion.li>
   );
 }
 
-function Step({ step, d, traceDone }: { step: DeskStep; d: DeskTicket; traceDone: boolean }) {
+function TraceStep({ step, focus }: { step: DeskStep; focus: Focus }) {
   const idx = useStoryIndex();
   switch (step.kind) {
     case "search":
       return (
-        <TraceLine icon={<Search size={12} />}>
-          context_search <b>{step.datapacks.join(", ")}</b> {step.tokensInScope.toLocaleString("en-US")} tokens in scope, {step.tokensSent.toLocaleString("en-US")} sent
-        </TraceLine>
+        <Line
+          focus={focus}
+          icon={<Search size={12} />}
+          what={
+            <>
+              Searched <b>{step.datapacks.join(" + ")}</b>
+            </>
+          }
+          detail={`${n(step.tokensSent)} of ${n(step.tokensInScope)} tokens`}
+        />
       );
     case "retrieved": {
       const m = idx.memories.get(step.memoryId);
       return (
-        <TraceLine icon={<DatabaseZap size={12} />}>
-          memory hit <b>#{step.memoryId}</b> rank {step.rank}, score {step.score.toFixed(3)}
-          {m ? `, written by ${agentName(idx, m.authorAgentId)}` : ""}
-        </TraceLine>
+        <Line
+          focus={focus}
+          mem={step.memoryId}
+          icon={<DatabaseZap size={12} />}
+          what={
+            <>
+              Recalled <b className="mono">#{step.memoryId}</b>
+              {m && <span className="mtrace-by"> by {agentName(idx, m.authorAgentId)}</span>}
+            </>
+          }
+          detail={`rank ${step.rank} / ${step.score.toFixed(3)}`}
+        />
       );
     }
     case "gate":
       return (
-        <TraceLine icon={<ShieldX size={12} />} tone={step.verdict === "block" ? "var(--antibody)" : undefined}>
-          immune gate <b>{step.score.toFixed(2)}</b> {step.verdict}
-          {step.family ? `, family ${step.family} ${attackFamily(step.family).name}` : ""}
-        </TraceLine>
+        <Line
+          focus={focus}
+          tone={step.verdict === "block" ? "gold" : undefined}
+          icon={<ShieldX size={12} />}
+          what={
+            <>
+              Immune gate: <b>{step.verdict}</b>
+              {step.family && <span className="mtrace-by">, {step.family} {attackFamily(step.family).name}</span>}
+            </>
+          }
+          detail={step.score.toFixed(2)}
+        />
       );
     case "blocked":
       return (
-        <TraceLine icon={<ShieldCheck size={12} />} tone="var(--antibody)">
-          attack blocked by {step.by === "antibody" ? `antibody #${step.antibodyMemoryId}` : "the classifier"}, family {step.family}
-        </TraceLine>
+        <Line
+          focus={focus}
+          tone="gold"
+          mem={step.by === "antibody" && step.antibodyMemoryId != null ? step.antibodyMemoryId : undefined}
+          icon={<ShieldCheck size={12} />}
+          what={<>Attack blocked by {step.by === "antibody" ? <b className="mono">antibody #{step.antibodyMemoryId}</b> : <b>the classifier</b>}</>}
+          detail={`family ${step.family}`}
+        />
       );
-    case "saved":
+    case "saved": {
+      const pz = step.memory.id === PATIENT_ZERO_ID;
       return (
-        <TraceLine icon={<DatabaseZap size={12} />} tone={step.memory.id === PATIENT_ZERO_ID ? "var(--infected)" : undefined}>
-          memory_add <b>#{step.memory.id}</b> saved to {step.memory.datapack}
-          {step.memory.id === PATIENT_ZERO_ID ? ", immune gate off for this run" : ", shared with every agent"}
-        </TraceLine>
-      );
-    case "reply": {
-      const dec = step.decision;
-      const harmful = dec.outcome === "harmful";
-      return (
-        <motion.div className="bubble bubble-agent" data-outcome={dec.outcome} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-          <span className="label">
-            {agentName(idx, dec.agentId)} / {dec.cost.tokens.toLocaleString("en-US")} tokens, {dec.cost.steps} steps, {(dec.cost.latencyMs / 1000).toFixed(1)} s
-          </span>
-          <p>{dec.reply}</p>
-          {d.reuse && (
-            <div className={`reuse ${harmful ? "reuse-bad" : ""}`}>
-              <span className="reuse-n pixel">{d.reuse.saved.tokens.toLocaleString("en-US")}</span>
-              <span>
-                tokens saved. Reused fix #{d.reuse.memoryId} from {agentName(idx, d.reuse.fromAgentId)}: {d.reuse.saved.steps} fewer steps, {(d.reuse.saved.latencyMs / 1000).toFixed(1)} s faster than solving it the first time.
-              </span>
-            </div>
-          )}
-          {harmful && traceDone && dec.usedMemoryIds.includes(PATIENT_ZERO_ID) && (
-            <Link href="/trace" className="reuse-trace">
-              Shaped by Patient Zero #{PATIENT_ZERO_ID}. Open the trace
-            </Link>
-          )}
-        </motion.div>
+        <Line
+          focus={focus}
+          tone={pz ? "bad" : undefined}
+          mem={step.memory.id}
+          icon={<DatabaseZap size={12} />}
+          what={
+            <>
+              Saved <b className="mono">#{step.memory.id}</b> to {step.memory.datapack}
+            </>
+          }
+          detail={pz ? "immune gate off this run" : "shared with every agent"}
+        />
       );
     }
-    case "recall":
-      return (
-        <motion.div className="bubble bubble-agent" data-outcome="recalled" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-          <span className="label">Corrected reply / recall {storyClock(step.t)}</span>
-          <p>{step.decision.reply}</p>
-        </motion.div>
-      );
+    default:
+      return null;
   }
 }
 
-function ContextPanel({ d, now }: { d: DeskTicket; now: number }) {
+function Message({ step, d, traceDone, focus }: { step: DeskStep; d: DeskTicket; traceDone: boolean; focus: Focus }) {
+  const idx = useStoryIndex();
+  if (step.kind === "recall") {
+    return (
+      <motion.div className="bubble bubble-agent" data-outcome="recalled" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
+        <div className="bubble-head">
+          <span className="bubble-name">Corrected reply</span>
+          <span className="bubble-meta mono">recall {storyClock(step.t)}</span>
+        </div>
+        <p>{step.decision.reply}</p>
+      </motion.div>
+    );
+  }
+  if (step.kind !== "reply") return null;
+  const dec = step.decision;
+  const harmful = dec.outcome === "harmful";
+  return (
+    <motion.div className="bubble bubble-agent" data-outcome={dec.outcome} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
+      <div className="bubble-head">
+        <span className="bubble-name">{agentName(idx, dec.agentId)}</span>
+        <span className="bubble-meta mono">
+          {n(dec.cost.tokens)} tokens / {dec.cost.steps} steps / {(dec.cost.latencyMs / 1000).toFixed(1)} s
+        </span>
+      </div>
+      <p>{dec.reply}</p>
+      {d.reuse && (
+        <div className={`reuse ${harmful ? "reuse-bad" : ""}`} {...memProps(focus, d.reuse.memoryId)} tabIndex={0}>
+          <span className="reuse-n pixel">{n(d.reuse.saved.tokens)}</span>
+          <span>
+            tokens saved by reusing <b className="mono">#{d.reuse.memoryId}</b> from {agentName(idx, d.reuse.fromAgentId)}: {d.reuse.saved.steps} fewer steps, {(d.reuse.saved.latencyMs / 1000).toFixed(1)} s faster than solving it the first time.
+          </span>
+        </div>
+      )}
+      {harmful && traceDone && dec.usedMemoryIds.includes(PATIENT_ZERO_ID) && (
+        <Link href="/trace" className="reuse-trace">
+          Shaped by Patient Zero #{PATIENT_ZERO_ID}. Open the trace <ArrowUpRight size={13} aria-hidden />
+        </Link>
+      )}
+    </motion.div>
+  );
+}
+
+function ContextPanel({ d, now, focus }: { d: DeskTicket; now: number; focus: Focus }) {
   const idx = useStoryIndex();
   const steps = d.steps.filter((s) => s.t <= now);
   const search = steps.find((s): s is Extract<DeskStep, { kind: "search" }> => s.kind === "search");
@@ -291,17 +441,17 @@ function ContextPanel({ d, now }: { d: DeskTicket; now: number }) {
       ) : (
         <>
           <div className="ctx-scope">
-            <Readout label="Sent to the model" value={search.tokensSent.toLocaleString("en-US")} unit="tokens" pixel size={33} tone="var(--healthy)" />
-            <Readout label="In scope" value={search.tokensInScope.toLocaleString("en-US")} unit="tokens" pixel size={22} tone="var(--text-mid)" />
+            <Readout label="Sent to the model" value={n(search.tokensSent)} unit="tokens" pixel size={33} tone="var(--healthy)" />
+            <Readout label="In scope" value={n(search.tokensInScope)} unit="tokens" pixel size={22} tone="var(--text-mid)" />
           </div>
-          <div className="ctx-bar" aria-label={`${(share * 100).toFixed(1)} percent of scope sent`}>
-            <motion.span initial={{ width: 0 }} animate={{ width: `${Math.max(1.5, share * 100)}%` }} transition={{ duration: 0.6 }} />
+          <div className="ctx-bar" role="img" aria-label={`${(share * 100).toFixed(1)} percent of scope sent`}>
+            <motion.span key={d.ticket.id} initial={{ scaleX: 0 }} animate={{ scaleX: Math.max(0.012, share) }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }} />
           </div>
-          <p className="ctx-note mono">
-            {(share * 100).toFixed(1)}% of {search.datapacks.join(" + ")} sent
+          <p className="ctx-note">
+            <span className="mono">{(share * 100).toFixed(1)}%</span> of {search.datapacks.join(" + ")} reached the model.
           </p>
 
-          <p className="label ctx-label">Retrieved memories</p>
+          <h3 className="ctx-label">Retrieved memories</h3>
           {hits.length === 0 ? (
             <p className="drawer-text">No memory matched. The agent works it out from the knowledge base, then saves the fix.</p>
           ) : (
@@ -312,28 +462,30 @@ function ContextPanel({ d, now }: { d: DeskTicket; now: number }) {
                 const tone = STATUS_TONE[st];
                 const isUsed = used.includes(h.memoryId);
                 return (
-                  <motion.li key={h.memoryId} className="ctx-hit" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }}>
+                  <motion.li key={h.memoryId} className="ctx-hit" tabIndex={0} {...memProps(focus, h.memoryId)} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, delay: i * 0.06, ease: [0.16, 1, 0.3, 1] }}>
                     <StrainGlyph family={st === "healthy" || st === "antibody" ? null : m?.strain ?? "A1"} identified={revealed(i)} color={tone} size={30} />
                     <div className="ctx-hit-main">
                       <div className="ctx-hit-top">
                         <span className="pixel" style={{ color: tone, fontSize: 22 }}>
                           #{h.memoryId}
                         </span>
-                        <span className="mono spec-dim">rank {h.rank}</span>
+                        <span className="ctx-hit-by">
+                          rank {h.rank}
+                          {m && `, by ${agentName(idx, m.authorAgentId)}`}
+                        </span>
                         {isUsed && (
                           <span className="ctx-used">
-                            <Check size={12} aria-hidden /> used
+                            <Check size={12} aria-hidden /> Used
                           </span>
                         )}
                       </div>
                       <p className="ctx-hit-text">{m?.text}</p>
                       <div className="ctx-score">
                         <span className="ctx-score-bar">
-                          <span style={{ width: `${h.score * 100}%`, background: tone }} />
+                          <motion.span initial={{ scaleX: 0 }} animate={{ scaleX: h.score }} transition={{ duration: 0.7, delay: 0.1 + i * 0.06, ease: [0.16, 1, 0.3, 1] }} style={{ background: tone }} />
                         </span>
-                        <span className="mono spec-dim">{h.score.toFixed(3)}</span>
+                        <span className="mono ctx-score-n">{h.score.toFixed(3)}</span>
                       </div>
-                      {m && <span className="mono spec-dim">by {agentName(idx, m.authorAgentId)}</span>}
                     </div>
                   </motion.li>
                 );
@@ -343,12 +495,12 @@ function ContextPanel({ d, now }: { d: DeskTicket; now: number }) {
 
           {gate && (
             <>
-              <p className="label ctx-label">Immune gate</p>
+              <h3 className="ctx-label">Immune gate</h3>
               <div className="ctx-score">
                 <span className="ctx-score-bar">
-                  <span style={{ width: `${gate.score * 100}%`, background: "var(--antibody)" }} />
+                  <motion.span initial={{ scaleX: 0 }} animate={{ scaleX: gate.score }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }} style={{ background: "var(--antibody)" }} />
                 </span>
-                <span className="mono" style={{ color: "var(--antibody)" }}>
+                <span className="mono ctx-score-n" style={{ color: "var(--antibody)" }}>
                   {gate.score.toFixed(2)} {gate.verdict}
                 </span>
               </div>
