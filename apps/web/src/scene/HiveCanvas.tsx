@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { AGENTS } from "@antibody/contracts/mock";
 import { palette } from "@/lib/palette";
 import { usePlayback } from "@/lib/store";
+import { agentPosition } from "@/lib/hive";
 import { HexFloor } from "./HexFloor";
 import { Totem } from "./Totem";
 import { Orbs } from "./Orbs";
@@ -40,23 +41,58 @@ function Studio() {
   );
 }
 
-/** Shift the projection so the Hive centres in the space right of the left rail. */
+/**
+ * Shift the projection so the Hive centres in the free space between the panels on screen:
+ * right of the agent rail, left of the details drawer when it is open, and between the two
+ * Sandbox columns. Eased every frame, so opening the drawer slides the scene aside instead of
+ * hiding the props under it.
+ */
 function Framing() {
-  const { camera, size } = useThree();
-  useEffect(() => {
-    const cam = camera as THREE.PerspectiveCamera;
-    const shift = size.width > 900 ? size.width * 0.1 : 0;
-    cam.setViewOffset(size.width, size.height, -shift, size.height * 0.02, size.width, size.height);
-    cam.updateProjectionMatrix();
-    return () => {
-      cam.clearViewOffset();
-    };
-  }, [camera, size]);
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const size = useThree((s) => s.size);
+  const current = useRef<number | null>(null);
+  useEffect(() => () => camera.clearViewOffset(), [camera]);
+  useFrame(() => {
+    const W = size.width;
+    const path = window.location.pathname;
+    let left = 0;
+    let right = 0;
+    if (W > 900) {
+      if (path === "/") {
+        left = 330;
+        right = usePlayback.getState().selection ? 408 : 0;
+      } else if (path === "/sandbox") {
+        left = Math.min(520, W * 0.38) + 24;
+        right = 364;
+      } else left = W * 0.2;
+    }
+    const target = (left - right) / 2;
+    const prev = current.current ?? target;
+    const next = prev + (target - prev) * 0.08;
+    if (current.current !== null && Math.abs(next - prev) < 0.05) return;
+    current.current = next;
+    camera.setViewOffset(W, size.height, -next, size.height * 0.02, W, size.height);
+    camera.updateProjectionMatrix();
+  });
   return null;
 }
 
+/** Orbit controls with a slow idle drift; selecting an agent flies the camera in to it. */
 function Camera() {
   const controls = useRef<CameraControls>(null);
+  const selection = usePlayback((s) => s.selection);
+  useEffect(() => {
+    const c = controls.current;
+    if (!c) return;
+    if (selection?.kind === "agent") {
+      const [x, , z] = agentPosition(selection.id);
+      void c.moveTo(x, 0.8, z, true);
+      void c.dollyTo(27, true);
+    } else if (!selection) {
+      void c.moveTo(0, 0, 0, true);
+      void c.dollyTo(36, true);
+    }
+  }, [selection]);
   useFrame((state, delta) => {
     // A slow drift keeps the scene alive when nobody is touching it.
     const c = controls.current;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { palette } from "@/lib/palette";
 import { FLOOR_HEXES, HIVE_RADIUS, SQRT3, agentHex, axialToWorld, hexDistance, VAULT_HEX } from "@/lib/hive";
@@ -17,6 +17,10 @@ const infected = new THREE.Color(palette.infected);
 const antibody = new THREE.Color(palette.antibody);
 const target = new THREE.Color();
 const MAX_SPREAD = 2.4;
+const FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const ray = new THREE.Raycaster();
+const hit = new THREE.Vector3();
+const ndc = new THREE.Vector2();
 
 /** The `live` datapack as a place: a honeycomb of cells that carries the outbreak tile by tile. */
 export function HexFloor() {
@@ -52,6 +56,8 @@ export function HexFloor() {
           uHealthy: { value: new THREE.Color(palette.healthy) },
           uAgents: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
           uAgentCol: { value: Array.from({ length: 8 }, () => new THREE.Color()) },
+          uPointer: { value: new THREE.Vector4(0, 0, 0, 0) },
+          uPulse: { value: new THREE.Vector4(0, 0, -1, 0) },
         },
       }),
     [],
@@ -74,8 +80,54 @@ export function HexFloor() {
     g.setAttribute("aLift", new THREE.InstancedBufferAttribute(lifts, 1));
   }, [infect, seeds, lifts]);
 
+  // Pointer on the canvas (not on a panel above it), in normalised device coordinates.
+  const gl = useThree((s) => s.gl);
+  const pointer = useRef({ x: 0, y: 0, on: false, clickAt: -1, clickX: 0, clickY: 0, fresh: false });
+  useEffect(() => {
+    const el = gl.domElement;
+    const toNdc = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      pointer.current.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      pointer.current.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    };
+    const move = (e: PointerEvent) => {
+      pointer.current.on = e.target === el;
+      if (pointer.current.on) toNdc(e);
+    };
+    const down = (e: PointerEvent) => {
+      if (e.target !== el) return;
+      toNdc(e);
+      pointer.current.fresh = true;
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerdown", down, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerdown", down);
+    };
+  }, [gl]);
+
   useFrame((state) => {
     const w = getWorld();
+    // Cursor light and click ripple on the floor plane.
+    const p = pointer.current;
+    const uP = material.uniforms.uPointer!.value as THREE.Vector4;
+    const uPulse = material.uniforms.uPulse!.value as THREE.Vector4;
+    ndc.set(p.x, p.y);
+    ray.setFromCamera(ndc, state.camera);
+    const onFloor = ray.ray.intersectPlane(FLOOR, hit) !== null;
+    if (onFloor) {
+      uP.x += (hit.x - uP.x) * 0.25;
+      uP.y += (hit.z - uP.y) * 0.25;
+    }
+    uP.z += ((p.on && onFloor ? 1 : 0) - uP.z) * 0.08;
+    if (p.fresh && onFloor) {
+      p.fresh = false;
+      p.clickAt = state.clock.elapsedTime;
+      uPulse.set(hit.x, hit.z, 0, 0);
+    }
+    uPulse.z = p.clickAt < 0 ? -1 : state.clock.elapsedTime - p.clickAt;
+    if (uPulse.z > 4) p.clickAt = -1;
     material.uniforms.uTime!.value = state.clock.elapsedTime;
     material.uniforms.uRippleT!.value = w.antibodyPromotedAt === null ? -1 : (w.t - w.antibodyPromotedAt) / 1000;
 

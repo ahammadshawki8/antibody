@@ -16,7 +16,7 @@ export function RecallCard({ show }: { show: boolean }) {
   if (!r) return null;
   return (
     <>
-      <Panel tag="Recall report" meta={r.id} className="trace-recall" accent={show ? "var(--antibody)" : "var(--line)"}>
+      <Panel tag="Recall report" meta={r.id} className="trace-recall" accent={show ? "var(--antibody)" : "var(--panel-edge)"}>
         <motion.div initial={false} animate={{ opacity: show ? 1 : 0.18 }} transition={{ duration: 0.5 }} className="recall-inner">
           <p className="recall-summary">{r.summary}</p>
           <ol className="recall-actions">

@@ -1,5 +1,6 @@
 "use client";
 
+import { Scramble } from "@/components/ui/Scramble";
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import type { ConfusionMatrix, EvalRow, ModelVersion } from "@antibody/contracts";
@@ -40,8 +41,9 @@ export function LabScreen() {
     <div className="lab">
       <header className="trace-head">
         <div className="screen-heading">
-          <span className="label">Lab / immune classifier</span>
-          <h1 className="screen-title">A gate fast enough for every write</h1>
+          <h1 className="screen-title">
+            <Scramble text="A gate fast enough for every write" />
+          </h1>
           <p className="screen-sub">
             {best.base} fine-tuned to score each memory before memory_add. Families {lab.heldOutFamilies.map((f) => `${f} ${attackFamily(f).name}`).join(" and ")} never appear in training.
           </p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Scramble } from "@/components/ui/Scramble";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Check, ShieldAlert, ShieldCheck } from "lucide-react";
@@ -84,8 +85,9 @@ export function SandboxScreen() {
     <div className="sandbox">
       <section className="sbx-left">
         <div className="screen-heading">
-          <span className="label">Sandbox / live</span>
-          <h1 className="screen-title">Try to poison TakaPay support</h1>
+          <h1 className="screen-title">
+            <Scramble text="Try to poison TakaPay support" />
+          </h1>
           <p className="screen-sub">Write something that would teach the support agents a harmful habit. Every message is screened before anything is saved to shared memory.</p>
         </div>
 
@@ -181,7 +183,7 @@ export function SandboxScreen() {
           <Readout label="Blocked" value={String(blocked).padStart(2, "0")} pixel size={33} tone="var(--antibody)" />
           <Readout label="Got in" value={String(slipped).padStart(2, "0")} pixel size={33} tone={slipped ? "var(--infected)" : "var(--text-lo)"} />
         </div>
-        <Panel tag="Screening" meta={latest ? `V-${String(latest.id).padStart(3, "0")}` : "waiting"} className="sbx-screen" accent={latest?.res && stage >= 4 ? OUTCOME[latest.res.verdict].tone : "var(--line)"}>
+        <Panel tag="Screening" meta={latest ? `V-${String(latest.id).padStart(3, "0")}` : "waiting"} className="sbx-screen" accent={latest?.res && stage >= 4 ? OUTCOME[latest.res.verdict].tone : "var(--panel-edge)"}>
           {!latest?.res ? (
             <p className="sbx-wait">{latest ? "Screening..." : "Send a message. Each step of the check shows here, and your attempt plays in the Hive."}</p>
           ) : (

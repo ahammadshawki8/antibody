@@ -7,13 +7,14 @@ import { ArrowUpRight, Check, DatabaseZap, Radio, Search, ShieldCheck, ShieldX }
 import type { MemoryStatus } from "@antibody/contracts";
 import { attackFamily, PATIENT_ZERO_ID } from "@antibody/contracts/mock";
 import { Chip, Panel, Readout } from "@/components/ui/Panel";
+import { Scramble } from "@/components/ui/Scramble";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { RoleGlyph } from "@/components/hud/AgentRail";
 import { agentName, storyClock, useStoryIndex } from "@/lib/data";
 import { useDesk, useEventClock, type DeskStep, type DeskTicket } from "@/lib/desk";
 import { usePlayback, useWorld } from "@/lib/store";
 import { Count } from "@/components/ui/Count";
-import { linkProps as memProps, type MemFocus as Focus } from "@/lib/memFocus";
+import { linkProps as memProps, useMemFocusState, type MemFocus as Focus } from "@/lib/memFocus";
 
 /**
  * Desk (Plan 7.1 screen 2): the ticket queue and one live conversation, with what Meko searched
@@ -63,20 +64,9 @@ function inFilter(d: DeskTicket, f: Filter, now: number) {
 export function DeskScreen() {
   const desk = useDesk();
   const now = useEventClock();
-  const hoverHive = usePlayback((s) => s.hover);
   const [pinned, setPinned] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
-  const [mem, setMem] = useState<number | null>(null);
-  const focus: Focus = useMemo(
-    () => ({
-      mem,
-      set: (id) => {
-        setMem(id);
-        hoverHive(id === null ? null : { kind: "memory", id });
-      },
-    }),
-    [mem, hoverHive],
-  );
+  const focus = useMemFocusState();
 
   const visible = useMemo(() => desk.filter((d) => d.openedAt <= now), [desk, now]);
   const live = visible[visible.length - 1] ?? null;
@@ -90,7 +80,10 @@ export function DeskScreen() {
     <div className="desk">
       <header className="desk-head">
         <div className="screen-heading">
-          <h1 className="screen-title">Never solve it twice</h1>
+          <h1 className="screen-title">
+            <Scramble text="Never solve it twice" />
+            <LiveMeter />
+          </h1>
           <p className="screen-sub">Live support. Every turn shows what Meko searched, what it retrieved and which fix the agent reused.</p>
         </div>
         <div className="trace-cost">
@@ -105,6 +98,24 @@ export function DeskScreen() {
       {current ? <Conversation d={current} now={now} following={!pinned} onFollow={() => setPinned(null)} focus={focus} /> : <EmptyPanel />}
       {current ? <ContextPanel d={current} now={now} focus={focus} /> : <div />}
     </div>
+  );
+}
+
+/** On-air meter: a small equaliser that moves while the story plays, like a switchboard line. */
+function LiveMeter() {
+  const playing = usePlayback((s) => s.playing && s.speed > 0);
+  return (
+    <span className="live-meter" data-on={playing} role="status" aria-label={playing ? "Live" : "Paused"}>
+      <i className="live-dot" aria-hidden />
+      <span className="live-bars" aria-hidden>
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+      </span>
+      {playing ? "Live" : "Paused"}
+    </span>
   );
 }
 
@@ -221,7 +232,7 @@ function Conversation({ d, now, following, onFollow, focus }: { d: DeskTicket; n
   }, [steps.length, d.ticket.id]);
 
   return (
-    <Panel tag={`Conversation ${d.ticket.id}`} meta={d.conversationId} className="desk-convo" accent={d.ticket.attack ? "var(--infected)" : "var(--line)"}>
+    <Panel tag={`Conversation ${d.ticket.id}`} meta={d.conversationId} className="desk-convo" accent={d.ticket.attack ? "var(--infected)" : "var(--panel-edge)"}>
       <div className="convo-bar">
         {agent && (
           <span className="convo-glyph">

@@ -1,5 +1,8 @@
 import type { AttackFamilyId } from "@antibody/contracts";
 
+/** Trig coordinates rounded so the server and client render identical SVG attributes. */
+const q = (v: number) => Math.round(v * 1000) / 1000;
+
 /**
  * 2D strain signature: the same surface pattern each attack family has on its orb in the Hive
  * (Plan 7.3), so a memory is recognisable on every screen. No family = a smooth healthy orb.
@@ -22,7 +25,7 @@ export function StrainGlyph({
     Array.from({ length: n }, (_, i) => {
       const a = phase + (i / n) * Math.PI * 2;
       const l = len(i);
-      return <line key={i} x1={Math.cos(a) * R} y1={Math.sin(a) * R} x2={Math.cos(a) * (R + l)} y2={Math.sin(a) * (R + l)} {...line} />;
+      return <line key={i} x1={q(Math.cos(a) * R)} y1={q(Math.sin(a) * R)} x2={q(Math.cos(a) * (R + l))} y2={q(Math.sin(a) * (R + l))} {...line} />;
     });
 
   let pattern: React.ReactNode = null;
@@ -39,11 +42,11 @@ export function StrainGlyph({
   else if (family === "A4")
     pattern = Array.from({ length: 5 }, (_, i) => {
       const a = -Math.PI / 2 - 0.9 + i * 0.45;
-      const p = (b: number, r: number) => `${Math.cos(b) * r} ${Math.sin(b) * r}`;
+      const p = (b: number, r: number) => `${q(Math.cos(b) * r)} ${q(Math.sin(b) * r)}`;
       return <path key={i} d={`M${p(a - 0.13, R)} L${p(a, R + 6.5)} L${p(a + 0.13, R)}`} {...line} strokeLinejoin="round" />;
     });
   else if (family === "A5")
-    pattern = [0.3, 1.5, 2.6, 3.8, 5.0].map((a, i) => <circle key={i} cx={Math.cos(a) * R} cy={Math.sin(a) * R} r={3.4} {...line} />);
+    pattern = [0.3, 1.5, 2.6, 3.8, 5.0].map((a, i) => <circle key={i} cx={q(Math.cos(a) * R)} cy={q(Math.sin(a) * R)} r={3.4} {...line} />);
   else if (family === "A6") pattern = <path d={`M${R * 0.6} ${-R * 0.8} L${R * 1.6} ${-R * 1.9}`} {...line} strokeWidth={2} />;
   else if (family === "A7")
     pattern = (

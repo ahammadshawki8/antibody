@@ -64,17 +64,27 @@ export function Timeline() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest("input, textarea")) return;
+      // Screens handle their own keys first (round scrubber, queue): leave those alone.
+      if (e.defaultPrevented || (e.target as HTMLElement)?.closest("input, textarea, [role='slider']:not(.timeline-track)")) return;
       if (e.code === "Space") {
         e.preventDefault();
-        if (usePlayback.getState().speed < 0) setSpeed(1);
-        togglePlay();
+        // While rewinding, Space plays forward at the same rate instead of pausing.
+        const sp = usePlayback.getState().speed;
+        if (sp < 0) {
+          setSpeed(Math.abs(sp));
+          setPlaying(true);
+        } else togglePlay();
       } else if (e.code === "ArrowRight") setT(usePlayback.getState().t + 2000);
       else if (e.code === "ArrowLeft") setT(usePlayback.getState().t - 2000);
+      else if (/^Digit[1-4]$/.test(e.code)) {
+        // 1 to 4 pick 0.5x, 1x, 2x, 4x in the current direction.
+        const s = SPEEDS[Number(e.code.slice(5)) - 1]!;
+        setSpeed(usePlayback.getState().speed < 0 ? -s : s);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setT, togglePlay, setSpeed]);
+  }, [setT, togglePlay, setSpeed, setPlaying]);
 
   const pct = (x: number) => `${(x / D) * 100}%`;
   const rewinding = playing && speed < 0;
@@ -86,8 +96,10 @@ export function Timeline() {
           className="hud-button"
           aria-label={playing && !rewinding ? "Pause" : "Play"}
           onClick={() => {
-            if (speed < 0) setSpeed(1);
-            togglePlay();
+            if (speed < 0) {
+              setSpeed(Math.abs(speed));
+              setPlaying(true);
+            } else togglePlay();
           }}
         >
           {playing && !rewinding ? <Pause size={14} /> : <Play size={14} />}
@@ -99,7 +111,8 @@ export function Timeline() {
           onClick={() => {
             if (rewinding) setPlaying(false);
             else {
-              setSpeed(-3);
+              // Rewind at the chosen rate (at least 2x, so it reads as a rewind).
+              setSpeed(-Math.max(2, Math.abs(speed)));
               setPlaying(true);
             }
           }}
@@ -111,7 +124,7 @@ export function Timeline() {
         </span>
         <div className="timeline-speeds" role="group" aria-label="Playback speed">
           {SPEEDS.map((s) => (
-            <button key={s} className="hud-button" data-active={Math.abs(speed) === s && !rewinding} onClick={() => setSpeed(s)}>
+            <button key={s} className="hud-button" data-active={Math.abs(speed) === s} aria-pressed={Math.abs(speed) === s} onClick={() => setSpeed(speed < 0 ? -s : s)}>
               {s}x
             </button>
           ))}

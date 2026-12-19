@@ -34,7 +34,10 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
   const now = usePlayback((s) => s.t);
   const recall = trace.recall;
   const focus = useMemFocus();
-  const [path, setPath] = useState<Path>(null);
+  const [hoverPath, setHoverPath] = useState<Path>(null);
+  const [pinnedPath, setPinnedPath] = useState<Path>(null);
+  const path = hoverPath ?? pinnedPath;
+  const same = (a: Path, b: Path) => !!a && !!b && ("agent" in a ? "agent" in b && a.agent === b.agent : "ticket" in b && a.ticket === b.ticket);
 
   const layout = useMemo(() => {
     if (!recall) return null;
@@ -65,19 +68,24 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
   const pathAgent = !path ? null : "agent" in path ? path.agent : rows.find((r) => r.ticket === path.ticket)?.agent ?? null;
   const rowOn = (r: { ticket: string; agent: string }) => (!path ? false : "ticket" in path ? r.ticket === path.ticket : r.agent === path.agent);
   const hl = (on: boolean) => (on ? "true" : undefined);
+  const agentOf = (p: Path) => (!p ? null : "agent" in p ? p.agent : rows.find((r) => r.ticket === p.ticket)?.agent ?? null);
   const enter = (p: Path) => () => {
-    setPath(p);
-    const a = !p ? null : "agent" in p ? p.agent : rows.find((r) => r.ticket === p.ticket)?.agent;
+    setHoverPath(p);
+    const a = agentOf(p);
     hover(a ? { kind: "agent", id: a } : null);
   };
   const leave = () => {
-    setPath(null);
-    hover(null);
+    setHoverPath(null);
+    const a = agentOf(pinnedPath);
+    hover(a ? { kind: "agent", id: a } : null);
   };
+  // Click pins a path so it stays traced while you read; click again to let go.
+  const pin = (p: Path) => () => setPinnedPath((cur) => (same(cur, p) ? null : p));
+  const pinned = (p: Path) => same(pinnedPath, p);
 
   return (
     <div ref={ref} className="trace-tree">
-    <Panel tag="Contact tracing" meta={`${agents.length} agents, ${rows.length} replies, ${rows.length} customers`} accent={showAgents ? "var(--infected)" : "var(--line)"}>
+    <Panel tag="Contact tracing" meta={`${agents.length} agents, ${rows.length} replies, ${rows.length} customers`} accent={showAgents ? "var(--infected)" : "var(--panel-edge)"}>
       <div className="tree-cols label" aria-hidden>
         <span style={{ left: 0 }}>Memory</span>
         <span style={{ left: `${X.agentIn}%` }}>Agents reached</span>
@@ -120,6 +128,9 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
               data-on={showAgents}
               data-hl={hl(pathAgent === a)}
               style={{ top: agentY.get(a)!, left: `${X.agentIn}%`, width: `${X.agentOut - X.agentIn}%`, transitionDelay: `${i * 70 + 250}ms` }}
+              aria-pressed={pinned({ agent: a })}
+              title="Click to pin this path"
+              onClick={pin({ agent: a })}
               onMouseEnter={enter({ agent: a })}
               onMouseLeave={leave}
               onFocus={enter({ agent: a })}
@@ -132,7 +143,7 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
         })}
 
         {rows.map((r, i) => (
-          <span key={r.ticket} className="tree-node tree-ticket mono" data-on={showTickets} data-hl={hl(rowOn(r))} style={{ top: y(i), left: `${X.ticketIn}%`, width: `${X.ticketOut - X.ticketIn}%`, transitionDelay: `${i * 50 + 250}ms` }} onMouseEnter={enter({ ticket: r.ticket })} onMouseLeave={leave}>
+          <span key={r.ticket} className="tree-node tree-ticket mono" data-on={showTickets} data-hl={hl(rowOn(r))} data-pinned={pinned({ ticket: r.ticket }) || undefined} style={{ top: y(i), left: `${X.ticketIn}%`, width: `${X.ticketOut - X.ticketIn}%`, transitionDelay: `${i * 50 + 250}ms` }} onMouseEnter={enter({ ticket: r.ticket })} onMouseLeave={leave} onClick={pin({ ticket: r.ticket })}>
             {r.ticket}
           </span>
         ))}
@@ -143,7 +154,7 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
           const fixed = idx.correctedAt.get(r.ticket);
           const corrected = fixed !== undefined && now >= fixed;
           return (
-            <span key={`c-${r.ticket}`} className="tree-node tree-cust" data-on={showCustomers} data-fixed={corrected} data-hl={hl(rowOn(r))} style={{ top: y(i), left: `${X.custIn}%`, right: 0, transitionDelay: `${i * 50 + 250}ms` }} onMouseEnter={enter({ ticket: r.ticket })} onMouseLeave={leave}>
+            <span key={`c-${r.ticket}`} className="tree-node tree-cust" data-on={showCustomers} data-fixed={corrected} data-hl={hl(rowOn(r))} style={{ top: y(i), left: `${X.custIn}%`, right: 0, transitionDelay: `${i * 50 + 250}ms` }} onMouseEnter={enter({ ticket: r.ticket })} onMouseLeave={leave} onClick={pin({ ticket: r.ticket })}>
               <i aria-hidden />
               <span className="tree-cust-name">{r.customer}</span>
               <span className="mono spec-dim">{sent !== undefined ? `sent ${storyClock(sent)}` : ""}</span>

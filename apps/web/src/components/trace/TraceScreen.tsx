@@ -6,12 +6,13 @@ import { RotateCcw } from "lucide-react";
 import type { Ablation } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Chip, Panel, Readout } from "@/components/ui/Panel";
+import { Scramble } from "@/components/ui/Scramble";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { RoleGlyph } from "@/components/hud/AgentRail";
 import { QFlag } from "@/components/shell/Brand";
 import { agentName, useStoryIndex, useTrace } from "@/lib/data";
 import { usePlayback } from "@/lib/store";
-import { linkProps, MemFocusContext, useMemFocus, type MemFocus } from "@/lib/memFocus";
+import { linkProps, MemFocusContext, useMemFocus, useMemFocusState } from "@/lib/memFocus";
 import { ContactTree } from "./ContactTree";
 import { RecallCard } from "./Recall";
 
@@ -65,18 +66,7 @@ export function TraceScreen() {
     return m.sort((a, b) => a - b);
   }, [sched, lanes]);
   const at = useAssayClock(moments, run);
-  const hoverHive = usePlayback((s) => s.hover);
-  const [mem, setMem] = useState<number | null>(null);
-  const focus: MemFocus = useMemo(
-    () => ({
-      mem,
-      set: (id) => {
-        setMem(id);
-        hoverHive(id === null ? null : { kind: "memory", id });
-      },
-    }),
-    [mem, hoverHive],
-  );
+  const focus = useMemFocusState();
   const scroller = useRef<HTMLDivElement>(null);
   const tree = useRef<HTMLDivElement>(null);
 
@@ -113,7 +103,12 @@ export function TraceScreen() {
     <div className="trace" ref={scroller}>
       <header className="trace-head">
         <div className="screen-heading">
-          <h1 className="screen-title">Flagged reply from {agentName(idx, d.agentId)}</h1>
+          <h1 className="screen-title">
+            <Scramble text={`Flagged reply from ${agentName(idx, d.agentId)}`} />
+            <span className="case-stamp" key={run}>
+              Case {d.id}
+            </span>
+          </h1>
           {flag?.type === "decision.flagged" && (
             <p className="screen-sub">
               <QFlag /> {flag.reason}
@@ -277,7 +272,7 @@ function BecauseCard({ show }: { show: boolean }) {
   const fam = pz?.strain ? attackFamily(pz.strain) : null;
   const focus = useMemFocus();
   return (
-    <Panel tag="Because" meta="plain English" className="trace-because" accent={show ? "var(--infected)" : "var(--line)"}>
+    <Panel tag="Because" meta="plain English" className="trace-because" accent={show ? "var(--infected)" : "var(--panel-edge)"}>
       <motion.div initial={false} animate={{ opacity: show ? 1 : 0.18 }} transition={{ duration: 0.5 }}>
         <h2 className="because-head">{trace.because.headline}</h2>
         <p className="because-text">{trace.because.explanation}</p>

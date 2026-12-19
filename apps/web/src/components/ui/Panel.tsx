@@ -20,7 +20,7 @@ export function Panel({
   accent?: string;
 }) {
   return (
-    <section className={`panel ${className}`} style={{ ...style, ["--accent" as string]: accent ?? "var(--line)" }}>
+    <section className={`panel ${className}`} style={{ ...style, ["--accent" as string]: accent ?? "var(--panel-edge)" }}>
       {(tag || meta) && (
         <header className="panel-head">
           {tag && <span className="panel-tag">{tag}</span>}

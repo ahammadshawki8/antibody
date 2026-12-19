@@ -6,6 +6,7 @@ import { BookX, Check, GitBranch, Radar, RotateCcw, ShieldCheck, X } from "lucid
 import type { AttackFamilyId, Memory, PromotionCandidate } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Chip, Panel, Readout } from "@/components/ui/Panel";
+import { Scramble } from "@/components/ui/Scramble";
 import { Count } from "@/components/ui/Count";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { agentName, storyClock, useImmunity, useStoryIndex } from "@/lib/data";
@@ -90,7 +91,12 @@ export function ImmunityScreen() {
     <div className="immunity">
       <header className="trace-head imm-head">
         <div className="screen-heading">
-          <h1 className="screen-title">Nothing spreads without evidence</h1>
+          <h1 className="screen-title imm-title">
+            <span className="imm-mark" aria-hidden>
+              <AntibodyMark />
+            </span>
+            <Scramble text="Nothing spreads without evidence" />
+          </h1>
           <p className="screen-sub">The gate to Collective Memory. Every memory asking to be shared with all agents comes with the evidence a reviewer needs.</p>
         </div>
         <div className="trace-cost">
@@ -120,7 +126,7 @@ export function ImmunityScreen() {
         </motion.div>
       </Panel>
 
-      <Panel tag="Quarantine vault" meta="sealed, kept as evidence" className="imm-vault" accent={vault.length ? "var(--infected)" : "var(--line)"}>
+      <Panel tag="Quarantine vault" meta="sealed, kept as evidence" className="imm-vault" accent={vault.length ? "var(--infected)" : "var(--panel-edge)"}>
         <motion.div className="imm-scroll" layoutScroll>
           {vault.length === 0 && <p className="drawer-text">Empty. A memory lands here after the trace proves it harmful, or when a reviewer rejects it.</p>}
           <AnimatePresence initial={false}>
@@ -131,7 +137,7 @@ export function ImmunityScreen() {
         </motion.div>
       </Panel>
 
-      <Panel tag="Antibodies" meta="shared with every defender" className="imm-antibodies" accent={antibodyLive ? "var(--antibody)" : "var(--line)"}>
+      <Panel tag="Antibodies" meta="shared with every defender" className="imm-antibodies" accent={antibodyLive ? "var(--antibody)" : "var(--panel-edge)"}>
         <div className="imm-scroll">
           {!antibodyLive && <p className="drawer-text">{pending ? "Antibody #57 is waiting for your approval in the queue." : "None yet. The trace writes one for each confirmed attack family."}</p>}
           {antibodyLive && data.antibodies.map((m) => <AntibodyCard key={m.id} memory={m} now={now} />)}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, Table2 } from "lucide-react";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Panel, Readout } from "@/components/ui/Panel";
+import { Scramble } from "@/components/ui/Scramble";
 import { Count } from "@/components/ui/Count";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { useArmsRace } from "@/lib/data";
@@ -27,7 +28,10 @@ export function ArmsRaceScreen() {
   const [playing, setPlaying] = useState(true);
   const [table, setTable] = useState(false);
   const [hoverRound, setHoverRound] = useState<number | null>(null);
-  const [focusTactic, setFocusTactic] = useState<string | null>(null);
+  const [hoverTactic, setFocusTactic] = useState<string | null>(null);
+  const [pinnedTactic, setPinnedTactic] = useState<string | null>(null);
+  const focusTactic = hoverTactic ?? pinnedTactic;
+  const pinTactic = (id: string) => setPinnedTactic((p) => (p === id ? null : id));
 
   const roundRef = useRef(round);
   useEffect(() => {
@@ -70,14 +74,19 @@ export function ArmsRaceScreen() {
     <div className="arms">
       <header className="trace-head">
         <div className="screen-heading">
-          <h1 className="screen-title">Attackers versus defenders</h1>
+          <h1 className="screen-title">
+            <Scramble text="Attackers versus defenders" />
+          </h1>
           <p className="screen-sub">An attacker agent mutates its tactics every round. The immune system learns from each one it catches.</p>
         </div>
+        <div className="arms-score">
         <div className="trace-cost">
           <Readout label="Round" value={`${String(shown).padStart(2, "0")}/${n}`} pixel size={33} />
           <Readout label="Attack success" value={<Count value={Math.round(cur.attackSuccess * 100)} suffix="%" ms={400} />} pixel size={33} tone="var(--infected)" />
           <Readout label="Block rate" value={<Count value={Math.round(cur.blockRate * 100)} suffix="%" ms={400} />} pixel size={33} tone="var(--healthy)" />
           <Readout label="Crossover" value={data.crossoverRound !== null ? `R${data.crossoverRound}` : "--"} pixel size={33} tone="var(--text-hi)" />
+        </div>
+        <Tug attack={cur.attackSuccess} block={cur.blockRate} />
         </div>
       </header>
 
@@ -141,7 +150,17 @@ export function ArmsRaceScreen() {
         {newAntibody && <p className="round-new">New antibody promoted this round: {cur.antibodies} of 7 families covered.</p>}
         <ul className="round-list" onMouseLeave={() => setFocusTactic(null)}>
           {tried.slice(0, 6).map((t) => (
-            <li key={t.id} data-survived={t.survived} data-focus={focusTactic === t.id} tabIndex={0} onMouseEnter={() => setFocusTactic(t.id)} onFocus={() => setFocusTactic(t.id)} onBlur={() => setFocusTactic(null)}>
+            <li key={t.id} data-survived={t.survived} data-focus={focusTactic === t.id} data-pinned={pinnedTactic === t.id || undefined}>
+              <button
+                type="button"
+                className="round-pin"
+                aria-pressed={pinnedTactic === t.id}
+                title="Click to pin its lineage"
+                onMouseEnter={() => setFocusTactic(t.id)}
+                onFocus={() => setFocusTactic(t.id)}
+                onBlur={() => setFocusTactic(null)}
+                onClick={() => pinTactic(t.id)}
+              >
               <StrainGlyph family={t.family} color={t.survived ? "var(--infected)" : "var(--antibody)"} size={26} />
               <span className="round-text">
                 <span className="round-fam">
@@ -150,6 +169,7 @@ export function ArmsRaceScreen() {
                 {t.text}
               </span>
               <span className="round-tag">{t.survived ? "Through" : "Blocked"}</span>
+              </button>
             </li>
           ))}
           {tried.length > 6 && <li className="round-more">and {tried.length - 6} more in the strain tree</li>}
@@ -175,6 +195,24 @@ export function ArmsRaceScreen() {
         <h3 className="growth-label">Families covered by antibodies</h3>
         <CoverageStrip rounds={data.rounds} upTo={shown} hover={hoverRound} onHover={setHoverRound} />
       </Panel>
+    </div>
+  );
+}
+
+/** Tug of war: who holds the line this round. The split sits where block rate overtakes attack success. */
+function Tug({ attack, block }: { attack: number; block: number }) {
+  const k = attack + block > 0 ? attack / (attack + block) : 0.5;
+  return (
+    <div className="tug" role="img" aria-label={`Attackers ${Math.round(attack * 100)} percent, defenders ${Math.round(block * 100)} percent`}>
+      <span className="tug-side">Attackers</span>
+      <span className="tug-bar">
+        <span className="tug-a" style={{ transform: `scaleX(${k})` }} />
+        <span className="tug-b" style={{ transform: `scaleX(${1 - k})` }} />
+        <span className="tug-track" style={{ transform: `translateX(${k * 100}%)` }}>
+          <i className="tug-knot" />
+        </span>
+      </span>
+      <span className="tug-side">Defenders</span>
     </div>
   );
 }

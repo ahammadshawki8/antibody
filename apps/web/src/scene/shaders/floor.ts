@@ -9,6 +9,7 @@ export const floorVertex = /* glsl */ `
 attribute float aInfect;
 attribute float aSeed;
 attribute float aLift;
+uniform vec4 uPointer;     // xz = cursor on the floor, z = strength
 varying vec3 vLocal;
 varying vec3 vWorld;
 varying vec3 vNormalW;
@@ -20,6 +21,10 @@ void main() {
   vSeed = aSeed;
   vec3 p = position;
   p.y += aLift;
+  // Cells rise a little under the cursor, one whole cell at a time, like a pressure-sensitive comb.
+  vec2 cellC = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+  vec2 pd = cellC - uPointer.xy;
+  p.y += 0.16 * uPointer.z * exp(-dot(pd, pd) * 0.16);
   vec4 world = modelMatrix * instanceMatrix * vec4(p, 1.0);
   vWorld = world.xyz;
   vNormalW = normalize(mat3(modelMatrix * instanceMatrix) * normal);
@@ -38,6 +43,8 @@ uniform vec3 uAntibody;
 uniform vec3 uHealthy;
 uniform vec4 uAgents[8];   // xz = position, z = light power, w = unused
 uniform vec3 uAgentCol[8];
+uniform vec4 uPointer;     // xz = cursor on the floor, z = strength
+uniform vec4 uPulse;       // xz = click point, z = seconds since click (<0 = none)
 varying vec3 vLocal;
 varying vec3 vWorld;
 varying vec3 vNormalW;
@@ -101,6 +108,20 @@ void main() {
       vec2 d = vWorld.xz - uAgents[i].xy;
       float fall = exp(-dot(d, d) * 0.55) * uAgents[i].z;
       col += uAgentCol[i] * fall * (0.022 + 0.3 * bevel * fres + 0.08 * line) * (1.0 - 0.6 * vInfect);
+    }
+
+    // Cursor: a cool scanning light that catches the cell walls and chamfers around the pointer.
+    if (uPointer.z > 0.001) {
+      vec2 dp = vWorld.xz - uPointer.xy;
+      float pg = exp(-dot(dp, dp) * 0.09) * uPointer.z;
+      col += uHealthy * pg * (0.025 + line * edgeVar * 0.55 + bevel * fres * 0.5);
+    }
+    // Click: a ring of light runs out through the comb from where you clicked.
+    if (uPulse.z >= 0.0) {
+      float front = uPulse.z * 9.0;
+      float dr = (length(vWorld.xz - uPulse.xy) - front) / 0.8;
+      float ring = exp(-dr * dr) * exp(-uPulse.z * 1.4);
+      col += uHealthy * ring * (0.08 + line * 1.4 + bevel * 0.4);
     }
 
     // Infection stain: ink-in-water. Patchy fill, glowing cell walls, slow drift.

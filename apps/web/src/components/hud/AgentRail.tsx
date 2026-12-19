@@ -64,7 +64,7 @@ export function AgentRail() {
   const sick = rows.filter((r) => r.infected).length;
 
   return (
-    <Panel tag="Defenders" meta={`${rows.length - sick} / ${rows.length} healthy`} className="rail" accent={sick ? "var(--infected)" : "var(--line)"}>
+    <Panel tag="Defenders" meta={`${rows.length - sick} / ${rows.length} healthy`} className="rail" accent={sick ? "var(--infected)" : "var(--panel-edge)"}>
       <ul className="rail-list">
         {rows.map((r) => {
           const tone = r.infected ? "var(--infected)" : r.immune ? "var(--antibody)" : "var(--healthy)";

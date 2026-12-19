@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { ANTIBODY_ID, attackFamily } from "@antibody/contracts/mock";
@@ -52,6 +53,15 @@ export function SelectionDrawer() {
   const selection = usePlayback((s) => s.selection);
   const select = usePlayback((s) => s.select);
   const key = selection ? `${selection.kind}:${selection.id}` : "none";
+  // Escape closes the drawer and lets the camera drift back out.
+  useEffect(() => {
+    if (!selection) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) select(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selection, select]);
   return (
     <AnimatePresence>
       {selection && (

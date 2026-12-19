@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "motion/react";
 import { usePlayback } from "@/lib/store";
 import { Chip } from "@/components/ui/Panel";
 import { BrandMark } from "./Brand";
@@ -28,8 +29,9 @@ export function TopBar() {
       </Link>
       <nav className="nav" aria-label="Screens">
         {SCREENS.map((s) => (
-          <Link key={s.href} href={s.href} className="nav-link" data-active={path === s.href}>
+          <Link key={s.href} href={s.href} className="nav-link" data-active={path === s.href} aria-current={path === s.href ? "page" : undefined}>
             {s.label}
+            {path === s.href && <motion.span layoutId="nav-ink" className="nav-ink" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
           </Link>
         ))}
       </nav>

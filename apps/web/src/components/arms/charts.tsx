@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import type { ArmsRaceRound, AttackFamilyId, Tactic } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 
+/** Round SVG coordinates to 1/100 px so server and client render identical attributes. */
+const px = (v: number) => Math.round(v * 100) / 100;
+
 /**
  * Arms Race charts, hand-rolled SVG on the design system's state dyes:
  * attack = infected magenta, defence = healthy cyan, antibody = gold. Text stays in text inks.
@@ -57,8 +60,8 @@ export function CrossoverChart({ rounds, crossover, upTo, onPick, hover, onHover
   const n = rounds.length;
   const w = Math.max(0, width - pad.l - pad.r);
   const h = H - pad.t - pad.b;
-  const x = (r: number) => pad.l + ((r - 1) / (n - 1)) * w;
-  const y = (v: number) => pad.t + (1 - v) * h;
+  const x = (r: number) => px(pad.l + ((r - 1) / (n - 1)) * w);
+  const y = (v: number) => px(pad.t + (1 - v) * h);
   const shown = rounds.filter((r) => r.round <= upTo);
   const path = (key: "attackSuccess" | "blockRate", list: ArmsRaceRound[]) => list.map((r, i) => `${i ? "L" : "M"}${x(r.round).toFixed(1)} ${y(r[key]).toFixed(1)}`).join("");
   const last = shown[shown.length - 1];
@@ -173,7 +176,7 @@ export function MemoryBars({ rounds, upTo, hover, onHover }: { rounds: ArmsRaceR
   const max = Math.ceil(Math.max(...rounds.map((r) => r.attackerMemories)) / 10) * 10;
   const slot = w / n;
   const bw = Math.max(2, slot - 2);
-  const y = (v: number) => pad.t + (1 - v / max) * h;
+  const y = (v: number) => px(pad.t + (1 - v / max) * h);
   const hovered = hover !== null ? rounds.find((r) => r.round === hover) : undefined;
   return (
     <div ref={wrap} className="chart" style={{ height: H }}>
@@ -264,7 +267,7 @@ export function StrainTree({ tactics, upTo, rounds, focus, hoverRound }: { tacti
   const H = FAMILIES.length * band + 28;
   const pad = { l: 40, r: 12, t: 6 };
   const w = Math.max(0, width - pad.l - pad.r);
-  const x = (round: number) => pad.l + (round / rounds) * w;
+  const x = (round: number) => px(pad.l + (round / rounds) * w);
 
   // Spread the nodes of each (family, round) cell across the family band.
   const pos = new Map<string, { x: number; y: number }>();
