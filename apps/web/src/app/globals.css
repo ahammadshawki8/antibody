@@ -186,6 +186,13 @@ body {
   letter-spacing: 0.08em;
   color: var(--text-lo);
   white-space: nowrap;
+  /* Long notes give way before they reach the cut corner. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel-tag {
+  flex-shrink: 0;
 }
 .panel-body {
   padding: var(--gap-3) var(--gap-4) var(--gap-4);
@@ -409,11 +416,41 @@ body {
   border-left: 1px dashed var(--line);
   pointer-events: none;
 }
-.timeline-beat .label {
+.timeline-chapter {
   position: absolute;
-  top: 0;
-  left: 6px;
+  top: -3px;
+  left: 2px;
+  padding: 2px 4px;
   white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+/* Near the right edge the label sits on the inside of its line so it never leaves the screen. */
+.timeline-beat[data-end="true"] .timeline-chapter {
+  left: auto;
+  right: 2px;
+}
+.timeline-chapter:hover {
+  color: var(--text-hi);
+}
+.timeline-beat[data-current="true"] .timeline-chapter {
+  color: var(--sig);
+}
+.timeline-peek {
+  position: absolute;
+  top: 12px;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  font-size: 11px;
+  color: var(--text-hi);
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.timeline-peek[data-end="true"] {
+  transform: translateX(-100%);
 }
 .timeline-mark {
   position: absolute;
@@ -455,6 +492,20 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+/* Long screens scroll between the top bar and the timeline: content fades out at both edges
+   instead of being sliced off, and the scrollbar is a quiet hairline in the screen's dye. */
+:is(.trace, .arms, .lab) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sig) 35%, var(--line)) transparent;
+  mask-image: linear-gradient(to bottom, transparent 0, black 14px, black calc(100% - 22px), transparent 100%);
+  scroll-padding-block: 24px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen-page *,
+  .screen-scan {
+    animation: none !important;
+  }
 }
 .screen-page > * {
   pointer-events: auto;
@@ -506,6 +557,23 @@ body {
     transform: none;
     filter: none;
   }
+}
+h1[tabindex="-1"]:focus {
+  outline: none;
+}
+.scramble {
+  position: relative;
+  display: inline-block;
+}
+/* Transparent rather than hidden, so the real title stays in the accessibility tree. */
+.scramble[data-busy="true"] .scramble-final {
+  color: transparent;
+}
+.scramble-live {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  white-space: inherit;
 }
 .scramble-tail {
   color: var(--sig);
@@ -2584,6 +2652,9 @@ body {
   font-family: var(--font-text);
   font-size: 13px;
   font-weight: 500;
+}
+.chart-end-quiet {
+  fill: var(--text-lo);
 }
 .chart-end-n {
   font-family: var(--font-data);

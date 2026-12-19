@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play, Rewind } from "lucide-react";
 import type { StoryBeat } from "@antibody/contracts";
 import { usePlayback } from "@/lib/store";
@@ -32,6 +32,7 @@ export function Timeline() {
   const { setT, togglePlay, setSpeed, setPlaying } = usePlayback.getState();
   const track = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
+  const [peek, setPeek] = useState<number | null>(null);
   const D = story.durationMs;
 
   const { harm, work, beats, marks, peak } = useMemo(() => {
@@ -88,6 +89,12 @@ export function Timeline() {
 
   const pct = (x: number) => `${(x / D) * 100}%`;
   const rewinding = playing && speed < 0;
+  const timeAt = (clientX: number) => {
+    const r = track.current?.getBoundingClientRect();
+    return r ? Math.max(0, Math.min(D, ((clientX - r.left) / r.width) * D)) : 0;
+  };
+  // The chapter the playhead is in.
+  const current = beats.reduce<StoryBeat | null>((cur, b) => (t >= b.t ? b.beat : cur), null);
 
   return (
     <div className="timeline">
@@ -145,7 +152,11 @@ export function Timeline() {
           (e.target as HTMLElement).setPointerCapture(e.pointerId);
           scrubTo(e.clientX);
         }}
-        onPointerMove={(e) => dragging.current && scrubTo(e.clientX)}
+        onPointerMove={(e) => {
+          setPeek(timeAt(e.clientX));
+          if (dragging.current) scrubTo(e.clientX);
+        }}
+        onPointerLeave={() => setPeek(null)}
         onPointerUp={() => (dragging.current = false)}
       >
         <svg className="timeline-curve" viewBox={`0 0 ${BUCKETS} 30`} preserveAspectRatio="none" aria-hidden>
@@ -154,14 +165,28 @@ export function Timeline() {
         </svg>
         <div className="timeline-progress" style={{ width: pct(t) }} />
         {beats.map((b) => (
-          <div key={b.beat} className="timeline-beat" style={{ left: pct(b.t) }}>
-            <span className="label">{BEAT_LABEL[b.beat]}</span>
+          <div key={b.beat} className="timeline-beat" style={{ left: pct(b.t) }} data-end={b.t / D > 0.86} data-current={current === b.beat}>
+            {/* Chapter labels jump to the start of their chapter. */}
+            <button
+              type="button"
+              className="label timeline-chapter"
+              aria-label={`Jump to ${BEAT_LABEL[b.beat]}, ${fmt(b.t)}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setT(b.t)}
+            >
+              {BEAT_LABEL[b.beat]}
+            </button>
           </div>
         ))}
         {marks.map((m, i) => (
-          <span key={i} className={`timeline-mark mark-${m.kind}`} style={{ left: pct(m.t) }} title={m.kind} />
+          <span key={i} className={`timeline-mark mark-${m.kind}`} style={{ left: pct(m.t) }} aria-hidden />
         ))}
         <div className="timeline-head" style={{ left: pct(t) }} />
+        {peek !== null && (
+          <span className="timeline-peek pixel" style={{ left: pct(peek) }} data-end={peek / D > 0.94} aria-hidden>
+            {fmt(peek)}
+          </span>
+        )}
       </div>
     </div>
   );

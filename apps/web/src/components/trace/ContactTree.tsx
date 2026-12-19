@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/lib/plural";
 import { useMemo, useState } from "react";
 import { Panel } from "@/components/ui/Panel";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
@@ -85,7 +86,7 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
 
   return (
     <div ref={ref} className="trace-tree">
-    <Panel tag="Contact tracing" meta={`${agents.length} agents, ${rows.length} replies, ${rows.length} customers`} accent={showAgents ? "var(--infected)" : "var(--panel-edge)"}>
+    <Panel tag="Contact tracing" meta={`${count(agents.length, "agent")}, ${count(rows.length, "reply", "replies")}, ${count(rows.length, "customer")}`} accent={showAgents ? "var(--infected)" : "var(--panel-edge)"}>
       <div className="tree-cols label" aria-hidden>
         <span style={{ left: 0 }}>Memory</span>
         <span style={{ left: `${X.agentIn}%` }}>Agents reached</span>

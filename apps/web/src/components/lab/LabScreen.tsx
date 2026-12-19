@@ -188,21 +188,25 @@ function SpeedQuality({ evals }: { evals: EvalRow[] }) {
   const [wrap, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<string | null>(null);
   const pts = evals.filter((e) => e.split === "held_out" && e.latencyMs > 0);
-  const H = 220;
+  const H = 300;
   const pad = { l: 40, r: 24, t: 14, b: 30 };
+  // Scatter, so the F1 axis needn't start at zero: zoom to where the methods are, so the
+  // self-learning steps (v1 to v3) are readable instead of stacked in a few pixels.
+  const F_LO = 0.3;
+  const F_HI = 0.9;
   const w = Math.max(0, width - pad.l - pad.r);
   const h = H - pad.t - pad.b;
   const lo = -1;
   const hi = 4;
   const x = (msv: number) => pad.l + ((Math.log10(msv) - lo) / (hi - lo)) * w;
-  const y = (f: number) => pad.t + (1 - f) * h;
+  const y = (f: number) => pad.t + (1 - (f - F_LO) / (F_HI - F_LO)) * h;
   const latest = pts.filter((p) => p.kind === "model").at(-1);
   const models = pts.filter((p) => p.kind === "model");
   return (
     <div ref={wrap} className="chart" style={{ height: H }}>
       {width > 0 && (
         <svg width={width} height={H} role="img" aria-label="Held-out F1 against latency per check">
-          {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+          {[0.3, 0.45, 0.6, 0.75, 0.9].map((f) => (
             <g key={f}>
               <line x1={pad.l} x2={pad.l + w} y1={y(f)} y2={y(f)} className="chart-grid" />
               <text x={pad.l - 8} y={y(f) + 4} className="chart-axis" textAnchor="end">
@@ -224,9 +228,14 @@ function SpeedQuality({ evals }: { evals: EvalRow[] }) {
               <g key={p.name} onPointerEnter={() => setHover(p.name)} onPointerLeave={() => setHover(null)} style={{ cursor: "default" }}>
                 <circle cx={x(p.latencyMs)} cy={y(p.f1)} r={14} fill="transparent" />
                 <circle cx={x(p.latencyMs)} cy={y(p.f1)} r={isLatest ? 6 : ours ? 4 : 5} fill={ours ? "var(--healthy)" : "var(--ink-1)"} stroke={ours ? "var(--ink-1)" : "var(--text-mid)"} strokeWidth={2} opacity={ours && !isLatest ? 0.55 : 1} />
-                {(isLatest || !ours || hover === p.name) && (
+                {(isLatest || !ours || hover === p.name) ? (
                   <text x={x(p.latencyMs) + 10} y={y(p.f1) + 4} className="chart-end">
                     {p.name} {f3(p.f1)}
+                  </text>
+                ) : (
+                  // Earlier versions get a short label on the other side of the trail.
+                  <text x={x(p.latencyMs) - 10} y={y(p.f1) + 4} className="chart-end chart-end-quiet" textAnchor="end">
+                    {p.name.replace(/^Immune /, "")} {f3(p.f1)}
                   </text>
                 )}
               </g>

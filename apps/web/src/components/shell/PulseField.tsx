@@ -20,6 +20,8 @@ import type { Texture } from "@/lib/screens";
 type Cell = { x: number; y: number; e: number };
 
 const RADIUS = 90;
+/** How strongly each lattice lights up. Solid shapes (lines, dots) read much brighter than outlines. */
+const STRENGTH: Record<Texture, number> = { lines: 0.32, graph: 0.8, hex: 0.85, split: 0.7, dots: 0.6 };
 const DECAY = 0.93;
 const RING_SPEED = 0.75; // px per ms
 const RING_LIFE = 900; // px
@@ -71,8 +73,8 @@ function shape(ctx: CanvasRenderingContext2D, kind: Texture, x: number, y: numbe
       ctx.strokeRect(x - 12 + 0.5, y - 12 + 0.5, 24, 24);
       return;
     case "lines": {
-      const len = 22 * (k > 0 ? 1 : 0.7);
-      ctx.fillRect(x - len / 2, y - (k > 0 ? 1.5 : 0.5), len, k > 0 ? 3 : 1);
+      const len = 22 * (k > 0 ? 0.7 + 0.3 * k : 0.7);
+      ctx.fillRect(x - len / 2, y - (k > 0 ? 1 : 0.5), len, k > 0 ? 2 : 1);
       return;
     }
     default: {
@@ -166,12 +168,14 @@ export function PulseField({ kind, color }: { kind: Texture; color: string }) {
       ctx.drawImage(base, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.lineWidth = 1;
+      const s = STRENGTH[kind];
       for (const i of lit) {
         const c = cells[i]!;
         const [r, g, b] = tint(c.x);
-        ctx.fillStyle = `rgba(${r},${g},${b},${0.32 * c.e})`;
-        ctx.strokeStyle = `rgba(${r},${g},${b},${0.85 * c.e})`;
-        if (kind === "dots" || kind === "split" || kind === "lines") ctx.fillStyle = `rgba(${r},${g},${b},${0.9 * c.e})`;
+        const e = c.e * s;
+        ctx.fillStyle = `rgba(${r},${g},${b},${0.32 * e})`;
+        ctx.strokeStyle = `rgba(${r},${g},${b},${0.85 * e})`;
+        if (kind === "dots" || kind === "split" || kind === "lines") ctx.fillStyle = `rgba(${r},${g},${b},${0.9 * e})`;
         shape(ctx, kind, c.x, c.y, c.e);
       }
     };

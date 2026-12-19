@@ -28,7 +28,7 @@ const mono = Martian_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Antibody",
+  title: { default: "Antibody", template: "%s | Antibody" },
   description: "Shared memory that heals itself.",
 };
 

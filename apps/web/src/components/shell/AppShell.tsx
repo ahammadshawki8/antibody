@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { IDENTITY, screenOf } from "@/lib/screens";
 import { TopBar } from "./TopBar";
@@ -25,6 +25,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.screen = id;
   }, [id]);
+
+  // After moving between screens, put focus on the new screen's heading so keyboard and screen
+  // reader users start at the top of what changed (not on the first load).
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const h = document.querySelector<HTMLElement>(".screen-page h1");
+    if (!h) return;
+    h.tabIndex = -1;
+    h.focus({ preventScroll: true });
+  }, [pathname]);
 
   return (
     <>

@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/lib/plural";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
@@ -145,7 +146,7 @@ function Queue({ tickets, now, current, filter, setFilter, onPick }: { tickets: 
   };
 
   return (
-    <Panel tag="Queue" meta={`${tickets.length} tickets`} className="desk-queue">
+    <Panel tag="Queue" meta={count(tickets.length, "ticket")} className="desk-queue">
       <div className="seg" role="tablist" aria-label="Filter tickets">
         {FILTERS.map((f) => (
           <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} className="seg-btn" onClick={() => setFilter(f.id)}>
