@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import type { Agent, ArmsRaceResponse, Decision, ImmunityResponse, Memory, StoryResponse, Ticket, TraceResponse } from "@antibody/contracts";
-import { mockArmsRace, mockImmunity, mockTrace } from "@antibody/contracts/mock";
+import type { Agent, ArmsRaceResponse, Decision, ImmunityResponse, LabResponse, Memory, StoryResponse, Ticket, TraceResponse } from "@antibody/contracts";
+import { mockArmsRace, mockImmunity, mockLab, mockTrace } from "@antibody/contracts/mock";
 import { usePlayback } from "./store";
 
 /**
@@ -65,6 +65,11 @@ export function useImmunity(): ImmunityResponse {
 const armsRace = mockArmsRace();
 export function useArmsRace(): ArmsRaceResponse {
   return armsRace;
+}
+
+const lab = mockLab();
+export function useLab(): LabResponse {
+  return lab;
 }
 
 export const agentName = (idx: StoryIndex, id: string) => idx.agents.get(id)?.name ?? id;
