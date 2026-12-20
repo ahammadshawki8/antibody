@@ -12,8 +12,8 @@ import type { StoryResponse } from "@antibody/contracts";
 export type MomentId = "flag" | "culprit" | "seal" | "approve";
 /** boot: scene loading. cold: the outbreak teaser. title: what this is. done: the story. */
 export type Intro = "boot" | "cold" | "title" | "done";
-/** Labels in the scene that teach one gesture each, and leave once it has been used. */
-export type HintId = "memory" | "agent" | "orbit";
+/** The harmful reply the judge caught themselves, and how many customers it had reached by then. */
+export type Spotted = { agentId: string; decisionId: string; at: number; affected: number };
 /** The camera rushing into a place in the Hive, which opens the screen behind it. */
 export type Dive = { href: string; at: [number, number, number] };
 
@@ -26,6 +26,9 @@ export type ShiftState = {
   sealed: boolean;
   approved: boolean;
   skipped: Partial<Record<MomentId, true>>;
+  spotted: Spotted | null;
+  /** Replies the judge reported that turned out to be fine. */
+  cleared: string[];
   /** Memories pulled out of the flagged reply on Trace, in the order tried. */
   runs: number[];
   /** Wall clock (ms) when the report reached the judge, and how long until #42 was sealed. */
@@ -33,7 +36,6 @@ export type ShiftState = {
   containedMs: number | null;
   /** The judge's forecast on Arms Race: attack success per round, 0 to 1. */
   sketch: number[] | null;
-  used: Partial<Record<HintId, true>>;
   dive: Dive | null;
   reportOpen: boolean;
   /** The case report opens by itself once, when the story ends. */
@@ -48,6 +50,8 @@ const FRESH = {
   sealed: false,
   approved: false,
   skipped: {},
+  spotted: null,
+  cleared: [],
   runs: [],
   reportedAt: null,
   containedMs: null,
@@ -57,14 +61,9 @@ const FRESH = {
   deskTicket: null,
 } satisfies Partial<ShiftState>;
 
-export const useShift = create<ShiftState>(() => ({ intro: "boot", ready: false, used: {}, dive: null, ...FRESH }));
+export const useShift = create<ShiftState>(() => ({ intro: "boot", ready: false, dive: null, ...FRESH }));
 
 export const resetShift = () => useShift.setState(FRESH);
-
-export const markUsed = (id: HintId) => {
-  const { used } = useShift.getState();
-  if (!used[id]) useShift.setState({ used: { ...used, [id]: true } });
-};
 
 export type Gate = { id: MomentId; t: number };
 export type CaseTimes = {

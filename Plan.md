@@ -127,7 +127,9 @@ Bangladesh context (verified on the source pages):
 - **Arms race:** pre-run N rounds, viewed as a replay with the crossover chart.
 
 **How a first-time visitor moves through it** (Phase 2, 2026-12-20). The visitor is the on-call responder. The screens, names and features above are unchanged; this is the path between them.
-- The Hive opens on a short cold open, then the title. `/?opening` replays it. Any click or key skips it.
+- The Hive opens on a short cold open, then the title. The cold open is the harmful reply itself, repeated by one agent after another, then rewound. `/?opening` replays it. Any click or key skips it.
+- The shift starts at 00:12, so the first thing the visitor sees is a fix being reused. Each call shows as speech in the scene: the customer's words, the agent's reply, and where it learned that.
+- Once the harmful reply is going round, the visitor can report it before any customer does. A safe reply is cleared. The harmful one is flagged and the outbreak races on to the customer report, because the cause is the shared memory and not the agent. The case report shows how early they caught it.
 - The story plays by itself and waits at four moments that need a person: the report, finding the culprit, sealing #42 and approving the antibody. "Let the story run" skips any of them.
 - Nav tabs say what is waiting on each screen ("1 reported", "1 to seal"). The last action on each screen opens the next one.
 - Only the visitor moves the story clock. Opening a screen shows its own moment without changing where the story stands.
@@ -141,8 +143,9 @@ Revised by Ahnaf on 2026-12-19 for Phase 2. Screens, names, flows and features a
 - **Agents:** crystalline totems with a glowing core. Role is shown by silhouette (Triage lens prism, Billing faceted coin column, Account keyhole crystal, Escalation spire) so role colours never clash with state colours. Infection clouds the crystal from inside with red veins; immunity grows a gold lattice coat.
 - **Health ring:** HP ring projected on the floor under each totem, plus an outer ring of 7 ticks (one per attack family A1 to A7) that fill gold as the agent becomes immune.
 - **Orbs:** each attack family has a distinct orb surface pattern (its "strain signature"); healthy orbs are smooth glass with inner light.
-- **Datapacks as places:** `live` is the comb floor, `antibody` a gold beacon at the centre, `quarantine` a sealed vault at the edge, `attacker` the dark outside the Hive boundary.
-- **Motion:** orbs travel along curved lineage edges (dim until traffic passes); rewind plays the time-lapse backwards and every infected orb converges on Patient Zero. The timeline scrubber's event markers sit above a small epidemic curve.
+- **Datapacks as places:** `live` is the comb floor, `antibody` a beacon at the centre, `quarantine` a vault at the edge, `attacker` the dark outside the Hive boundary. The beacon stays unlit until an antibody exists; gold is earned. The vault's lid closes over what is sealed and shows its number. Place names are cut into the floor, and the camera sways around one resting view so places stay where the visitor learned them.
+- **Shared memory:** one ring around the beacon. New memories rise into it from the agent that saved them, and every agent draws from it.
+- **Motion:** orbs travel along curved lineage edges, from the shared ring to the agent that recalled them (dim until traffic passes); rewind plays the time-lapse backwards and every infected orb converges on Patient Zero. The timeline scrubber's event markers sit above a small epidemic curve.
 - **Typography:** Funnel Display for titles, Geist for reading and UI text, Martian Mono (condensed) only for identifiers, labels and measured values, and a readable pixel face (Departure Mono) only for large game-style numerals and counters. All self-hosted at build time. A light moving film grain sits over the reading screens. No emojis; Lucide or custom SVG icons.
 - **HUD-style panels:** opaque ink "specimen label" panels with hairline rules, ruler ticks, mono labels and a notched tag corner (replaces glass blur and corner brackets).
 - **Sound:** subtle UI ticks and a low tone on infection, used in the video; off everywhere until switched on in the top bar. Synthesised in the browser, so there are no audio files.
@@ -260,7 +263,7 @@ Order inside each phase is by demo importance: top items first.
 - [ ] 2D fallback graph for no-WebGL
 - [ ] Landing and about panel (pitch, links)
 - [ ] Performance pass (60 fps target), responsive check at 1080p and 1440p
-- [ ] Page-by-page design and engineering review (interaction, smoothness, flow, visual quality, function), then fix what it finds
+- [ ] Page-by-page design and engineering review (interaction, smoothness, flow, visual quality, function), then fix what it finds. Done: opening, Hive. Left: Desk, Trace, Immunity, Arms Race, Lab, Sandbox
 - [ ] Fill the Phase 2 handoff note
 
 ### Phase 3: UI finalization (Shawki)
@@ -429,6 +432,7 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 
 | Date | Who | Entry |
 |---|---|---|
+| 2026-12-20 | Ahnaf | Review pass on the opening and the Hive. New: cold open told in the harmful reply itself, live speech in the scene, an agent list that shows what each agent last said (the scam and later the cure can be read travelling down it), report the harmful reply yourself, shared memory as one central ring, unlit beacon until an antibody exists, vault with a closing lid, floor names, a fixed resting view with customers west, attackers north-east and the vault south-east. One-time hints removed. Ambient occlusion replaced by contact shadows in the floor shader: on Ahnaf's laptop the Hive went from 53 fps (worst frame 67 ms) to 60 fps (worst frame 18 ms) at 1440x665. Scene labels are now plain page elements moved by the scene camera instead of one React root each. Hydration errors fixed at the source (`useWorld` reads the state it is given; heading focus waits for a real route change), and in development a small script ignores attributes and errors added by browser extensions |
 | 2026-12-20 | Ahnaf | Reading font changed from Funnel Sans to Geist (SIL Open Font License, self-hosted): larger x-height, so small text reads better at the same size. Titles, data labels and pixel numerals keep their fonts. Sentences now use a brighter ink (`--text-read`) than the labels beside them. Compared 13 open-licence families on our own copy; Space Grotesk and Inter were 8.5% and 6.4% wider and would have re-wrapped text. Old and new were compared on every screen at three window sizes for wrapping, clipping and overflow. |
 | 2026-12-20 | Ahnaf | Flow pass so a first-time judge can use the app without help (section 7.2, "How a first-time visitor moves through it"). New: cold open and title, a story that waits for the visitor at four moments, live nav notes, camera dives from the Hive into a screen, name tags and one-time hints in the scene, drag-a-memory-out trace, drag-to-vault quarantine, forecast before the Arms Race replay, first-time vs repeat race on the Desk (Theme 2), case report with the visitor's own containment time, Meko call mark, optional sound. Fixes: the Desk no longer counts tokens "saved" on a harmful reply; its reuse totals now agree; screens no longer move the shared story clock; links back to the next open step. **Contract change for Shawki:** `Memory.mekoId` (UUID or null) added next to the display number `id`, because Meko ids are UUIDs; JSON Schemas regenerated. Checked in Chrome at 1420x645, 1280x720 and 1920x1080 on mock data; production build passes. Not checked: reduced motion, other browsers, the no-WebGL path, frame rate. |
 | 2026-12-18 | Shawki | Researched rules, judging, Meko and prior art. Locked the idea (now named Antibody) with layers A (trained classifier), B (arms race), C (3D Hive UI), E (Meko-native immune design and meko-immune package). Wrote Plan.md. |

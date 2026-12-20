@@ -8,7 +8,7 @@ import type { Agent, AttackFamilyId } from "@antibody/contracts";
 import { palette } from "@/lib/palette";
 import { agentPosition } from "@/lib/hive";
 import { diveTo } from "@/lib/go";
-import { markUsed } from "@/lib/shift";
+import { useShift } from "@/lib/shift";
 import { getWorld, usePlayback } from "@/lib/store";
 import { plinthGeometry, totemGeometry, totemHeight } from "./geometries";
 import { brushedNormalMap, glassNormalMap, glassRoughnessMap } from "./textures";
@@ -193,7 +193,10 @@ export function Totem({ agent }: { agent: Agent }) {
 
     if (group.current) group.current.position.y = 0.2 + Math.sin(time * 0.9 + position[0]) * 0.05;
     if (flag.current) {
-      const on = a.flaggedAt !== null;
+      // The story's report, or the judge's own, until the cause is sealed.
+      const { spotted } = useShift.getState();
+      const mine = spotted?.agentId === agent.id && w.t >= spotted.at && w.sealedAt === null;
+      const on = a.flaggedAt !== null || mine;
       const target = on ? 1 : 0;
       const cur = flag.current.scale.x;
       const next = cur + (target - cur) * k * 2;
@@ -211,7 +214,6 @@ export function Totem({ agent }: { agent: Agent }) {
           // The agent that sent the reported reply is the way into its trace.
           if (getWorld().agents[agent.id]?.flaggedAt != null) return diveTo("/trace", position);
           select({ kind: "agent", id: agent.id });
-          markUsed("agent");
         }}
         onPointerOver={(e) => {
           e.stopPropagation();

@@ -3,14 +3,14 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CameraControls, Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
-import { Bloom, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { BlendFunction, ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import { AGENTS } from "@antibody/contracts/mock";
 import { palette } from "@/lib/palette";
 import { getWorld, useHeld, usePlayback } from "@/lib/store";
 import { agentPosition, vaultWorld } from "@/lib/hive";
-import { markUsed, useShift } from "@/lib/shift";
+import { useShift } from "@/lib/shift";
 import type { ScreenId } from "@/lib/screens";
 import { HexFloor } from "./HexFloor";
 import { Totem } from "./Totem";
@@ -19,7 +19,9 @@ import { Edges } from "./Edges";
 import { Attackers, Beacon, CustomerDots, Vault } from "./Places";
 import { Spores } from "./Spores";
 import { BlockedAttacks } from "./Props";
+import { FloorNames } from "./FloorNames";
 import { Labels } from "./Labels";
+import { TagProjector } from "./Tags";
 
 /** Advances the story playhead with the render loop. */
 function Clock() {
@@ -66,9 +68,9 @@ function Framing() {
     const { intro, dive, reportOpen } = useShift.getState();
     let left = 0;
     let right = 0;
-    if (W > 900 && !dive && intro !== "cold" && intro !== "boot") {
+    if (W > 900 && !dive) {
       if (screen === "hive") {
-        left = intro === "title" ? W * 0.42 : 360;
+        left = intro === "done" ? LEFT_PANEL : W * TITLE_SHARE;
         right = selection || reportOpen ? 408 : 0;
       } else if (screen === "sandbox") {
         left = Math.min(520, W * 0.38) + 24;
@@ -86,11 +88,25 @@ function Framing() {
   return null;
 }
 
+const LEFT_PANEL = 416;
+/** How much of the width the opening's words take. */
+const TITLE_SHARE = 0.44;
+/** The resting view: from the south, with customers on the left, attackers on the horizon and the vault near on the right. */
+const POLAR = 0.92;
+const FACING = 0.05;
+/** A slow sway instead of a full turn, so every place stays where the eye learned it. */
+const SWAY = { angle: 0.085, rate: 0.17 };
+
+/** Far enough back to keep customers and vault inside the free part of the screen. */
+const restDistance = (W: number, H: number, left: number) => THREE.MathUtils.clamp((34 * 980 * (H / 665)) / Math.max(1, W - left), 34.5, 49);
+
 /** Where the camera rests behind each screen: on the place that screen is about. */
 const REST: Partial<Record<ScreenId, { at: [number, number, number]; distance: number }>> = {
   trace: { at: agentPosition("triage-2"), distance: 22 },
   immunity: { at: vaultWorld(), distance: 26 },
   arms: { at: agentPosition("attacker-2"), distance: 28 },
+  // Between the two columns, clear of the words on the left.
+  sandbox: { at: [-1.6, 0, 0], distance: 38 },
 };
 
 /**
@@ -104,9 +120,18 @@ function Camera() {
   const intro = useShift((s) => s.intro);
   const dive = useShift((s) => s.dive);
   const held = useHeld();
+  const size = useThree((s) => s.size);
+  /** Seconds of sway since the camera last took up its resting view, so it always swings around that. */
+  const swung = useRef(0);
   useEffect(() => {
     const c = controls.current;
     if (!c) return;
+    const home = restDistance(size.width, size.height, LEFT_PANEL);
+    const face = () => {
+      c.normalizeRotations();
+      void c.rotateTo(FACING, POLAR, true);
+      swung.current = 0;
+    };
     c.minDistance = dive ? 2 : 10;
     c.smoothTime = dive ? 0.22 : 0.6;
     if (dive) {
@@ -114,12 +139,15 @@ function Camera() {
       void c.dollyTo(3, true);
       return;
     }
-    if (intro === "boot" || intro === "cold") {
-      void c.moveTo(0, 0, 0, intro === "cold");
-      void c.dollyTo(intro === "cold" ? 30 : 24, intro === "cold");
+    if (screen === "hive" && intro !== "done") {
+      void c.moveTo(0, 0, 0, intro !== "boot");
+      void c.dollyTo(intro === "title" ? restDistance(size.width, size.height, size.width * TITLE_SHARE) : 33, intro !== "boot");
+      if (intro === "boot") void c.rotateTo(-0.5, POLAR, false);
+      else if (intro === "title") face();
       return;
     }
     if (screen !== "hive") {
+      face();
       const rest = REST[screen];
       void c.moveTo(...(rest?.at ?? ([0, 0, 0] as const)), true);
       void c.dollyTo(rest?.distance ?? 36, true);
@@ -128,21 +156,26 @@ function Camera() {
     const flagged = held === "flag" ? getWorld().flagged?.agentId : undefined;
     if (!selection && flagged) {
       const [x, , z] = agentPosition(flagged);
-      void c.moveTo(x * 0.7, 0.4, z * 0.7, true);
-      void c.dollyTo(27, true);
+      // Lean in, but keep the customers clear of the caption.
+      void c.moveTo(x * 0.2, 0, z * 0.2, true);
+      void c.dollyTo(home, true);
     } else if (selection?.kind === "agent") {
       const [x, , z] = agentPosition(selection.id);
-      void c.moveTo(x, 0.8, z, true);
-      void c.dollyTo(27, true);
+      void c.moveTo(x * 0.35, 0, z * 0.2, true);
+      void c.dollyTo(home * 0.94, true);
     } else if (!selection) {
+      face();
       void c.moveTo(0, 0, 0, true);
-      void c.dollyTo(36, true);
+      void c.dollyTo(home, true);
     }
-  }, [selection, screen, intro, dive, held]);
-  useFrame((state, delta) => {
-    // A slow drift keeps the scene alive when nobody is touching it.
+  }, [selection, screen, intro, dive, held, size]);
+  useFrame((_, delta) => {
     const c = controls.current;
-    if (c && !usePlayback.getState().selection && !useShift.getState().dive) c.azimuthAngle += delta * (intro === "cold" ? 0.09 : 0.012);
+    if (c && !usePlayback.getState().selection && !useShift.getState().dive) {
+      swung.current += delta;
+      // Added to wherever the camera is heading, so it never cancels a move in progress.
+      void c.rotate(delta * (intro === "cold" ? 0.06 : SWAY.angle * SWAY.rate * Math.cos(swung.current * SWAY.rate)), 0, true);
+    }
   });
   return (
     <CameraControls
@@ -151,22 +184,20 @@ function Camera() {
       minPolarAngle={0.35}
       maxPolarAngle={Math.PI / 2 - 0.6}
       minDistance={10}
-      maxDistance={42}
+      maxDistance={49}
       smoothTime={0.6}
       dollySpeed={0.4}
-      onControl={() => markUsed("orbit")}
     />
   );
 }
 
-/** Post stack. Debug: ?post=ao,bloom,vignette,noise,tone picks effects; ?nopost disables all. */
+/** Post stack. Debug: ?post=bloom,vignette,noise,tone picks effects; ?nopost disables all. */
 function Post() {
   const q = typeof window === "undefined" ? "" : window.location.search;
   if (q.includes("nopost")) return null;
   const m = q.match(/post=([a-z,]+)/);
   const on = (k: string) => !m || m[1]!.split(",").includes(k);
   const effects = [
-    on("ao") && <N8AO key="ao" halfRes depthAwareUpsampling quality="performance" aoRadius={1.6} distanceFalloff={0.6} intensity={2.6} color="black" />,
     on("bloom") && <Bloom key="b" mipmapBlur intensity={1.15} luminanceThreshold={0.62} luminanceSmoothing={0.2} radius={0.78} />,
     on("vignette") && <Vignette key="v" offset={0.28} darkness={0.78} />,
     on("noise") && <Noise key="n" blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.2} />,
@@ -180,43 +211,49 @@ export default function HiveCanvas() {
   // Adaptive resolution: start at 1.5x, step up on fast GPUs and down when frames drop.
   const [dpr, setDpr] = useState(1.5);
   return (
-    <Canvas
-      flat
-      dpr={dpr}
-      gl={{ antialias: false, powerPreference: "high-performance" }}
-      camera={{ position: [0, 23, 28], fov: 34, near: 0.5, far: 200 }}
-      onPointerMissed={() => select(null)}
-      onCreated={({ gl }) => {
-        gl.setClearColor(new THREE.Color(palette.ink0));
-      }}
-    >
-      <PerformanceMonitor
-        bounds={(refresh) => (refresh > 90 ? [55, 110] : [48, 58])}
-        onIncline={() => setDpr((d) => Math.min(2, d + 0.25))}
-        onDecline={() => setDpr((d) => Math.max(1, d - 0.25))}
-        flipflops={4}
-        onFallback={() => setDpr(1.5)}
-      />
-      <Clock />
-      <Camera />
-      <Framing />
-      <Suspense fallback={null}>
-        <Studio />
-      </Suspense>
-      <HexFloor />
-      <Beacon />
-      <Vault />
-      <Attackers />
-      <CustomerDots />
-      {AGENTS.filter((a) => a.side === "defender").map((a) => (
-        <Totem key={a.id} agent={a} />
-      ))}
-      <Edges />
-      <Orbs />
-      <Spores />
-      <BlockedAttacks />
-      <Labels />
-      <Post />
-    </Canvas>
+    <>
+      <Canvas
+        flat
+        dpr={dpr}
+        gl={{ antialias: false, powerPreference: "high-performance" }}
+        camera={{ position: [0, 23, 28], fov: 34, near: 0.5, far: 200 }}
+        onPointerMissed={() => select(null)}
+        onCreated={({ gl }) => {
+          gl.setClearColor(new THREE.Color(palette.ink0));
+        }}
+      >
+        <PerformanceMonitor
+          bounds={(refresh) => (refresh > 90 ? [55, 110] : [48, 58])}
+          onIncline={() => setDpr((d) => Math.min(2, d + 0.25))}
+          onDecline={() => setDpr((d) => Math.max(1, d - 0.25))}
+          flipflops={4}
+          onFallback={() => setDpr(1.5)}
+        />
+        <Clock />
+        <Camera />
+        <Framing />
+        <Suspense fallback={null}>
+          <Studio />
+        </Suspense>
+        <HexFloor />
+        <FloorNames />
+        <Beacon />
+        <Vault />
+        <Attackers />
+        <CustomerDots />
+        {AGENTS.filter((a) => a.side === "defender").map((a) => (
+          <Totem key={a.id} agent={a} />
+        ))}
+        <Edges />
+        <Orbs />
+        <Spores />
+        <BlockedAttacks />
+        <TagProjector />
+        <Post />
+      </Canvas>
+      <div className="pins">
+        <Labels />
+      </div>
+    </>
   );
 }

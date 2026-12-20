@@ -29,6 +29,8 @@ type PlaybackState = {
   lens: Lens | null;
   /** Run the story clock up to this time even on a screen that normally parks it. */
   drive: number | null;
+  /** Race ahead to this time: what happens after the judge reports one reply and nothing else. */
+  rush: number | null;
   selection: Selection;
   hovered: Hovered;
   setScreen: (screen: ScreenId) => void;
@@ -52,6 +54,8 @@ const story = buildStory();
 /** The story only runs where you can watch it: the Hive and the Desk. Elsewhere it waits for you. */
 const WATCHABLE: Record<ScreenId, boolean> = { hive: true, desk: true, trace: false, immunity: false, arms: false, lab: false, sandbox: false };
 
+const RUSH_SPEED = 5;
+
 export const usePlayback = create<PlaybackState>((set, get) => ({
   story,
   endMs: story.durationMs,
@@ -61,12 +65,13 @@ export const usePlayback = create<PlaybackState>((set, get) => ({
   screen: "hive",
   lens: null,
   drive: null,
+  rush: null,
   selection: null,
   hovered: null,
   setScreen: (screen) => {
     if (get().screen !== screen) set({ screen, lens: null, selection: null, hovered: null });
   },
-  setT: (t) => set({ t: Math.max(0, Math.min(get().endMs, t)), lens: null, drive: null }),
+  setT: (t) => set({ t: Math.max(0, Math.min(get().endMs, t)), lens: null, drive: null, rush: null }),
   advance: (deltaMs) => {
     const s = get();
     if (s.lens) {
@@ -74,13 +79,14 @@ export const usePlayback = create<PlaybackState>((set, get) => ({
       return;
     }
     if (!s.playing || (s.drive === null && !WATCHABLE[s.screen])) return;
-    const speed = s.drive !== null ? 1 : s.speed;
+    if (s.rush !== null && s.t >= s.rush) set({ rush: null });
+    const speed = s.drive !== null ? 1 : s.rush !== null ? RUSH_SPEED : s.speed;
     const next = s.t + deltaMs * speed;
     if (speed > 0) {
       // Wait at the first moment that still needs the judge.
       const shift = useShift.getState();
       const gate = caseTimes(s.story).gates.find((g) => g.t > s.t && g.t <= next && !settled(g.id, shift));
-      if (gate) return set({ t: gate.t, playing: false, drive: null });
+      if (gate) return set({ t: gate.t, playing: false, drive: null, rush: null });
       if (s.drive !== null && next >= s.drive) return set({ t: s.drive, drive: null });
     }
     if (next >= s.endMs) set({ t: s.endMs, playing: false, drive: null });
@@ -89,11 +95,11 @@ export const usePlayback = create<PlaybackState>((set, get) => ({
   },
   togglePlay: () => {
     const { playing, t, endMs, speed } = get();
-    if (!playing && speed > 0 && t >= endMs) set({ t: 0, playing: true, lens: null, drive: null });
-    else set({ playing: !playing, drive: null });
+    if (!playing && speed > 0 && t >= endMs) set({ t: 0, playing: true, lens: null, drive: null, rush: null });
+    else set({ playing: !playing, drive: null, rush: null });
   },
   setPlaying: (playing) => set({ playing }),
-  setSpeed: (speed) => set({ speed }),
+  setSpeed: (speed) => set({ speed, rush: null }),
   setLens: (lens) => set({ lens }),
   select: (selection) => set({ selection }),
   hover: (hovered) => set({ hovered }),
@@ -113,8 +119,9 @@ export const viewTime = (s: Pick<PlaybackState, "t" | "lens">) => s.lens?.t ?? s
 
 // Cached derivation: recomputed only when the time shown moves. Safe to call from useFrame.
 let cache: { t: number; story: StoryResponse; known: boolean; world: World } | null = null;
-export function getWorld(): World {
-  const s = usePlayback.getState();
+export const getWorld = (): World => worldOf(usePlayback.getState());
+
+function worldOf(s: Pick<PlaybackState, "t" | "lens" | "story">): World {
   const t = viewTime(s);
   const { found, intro } = useShift.getState();
   // Until someone traces it, the poisoned memory looks like any other. The teaser may show it.
@@ -126,9 +133,11 @@ export function getWorld(): World {
 /**
  * React hook: re-renders only when the selected slice changes (compared with Object.is).
  * Return primitives, or wrap object selectors with useShallow from zustand/shallow.
+ * It reads the state it is handed, not the live one: while the page hydrates that is the first state,
+ * so parts that hydrate late still match the server even if the story is already running.
  */
 export function useWorld<T>(select: (w: World) => T): T {
-  return usePlayback(() => select(getWorld()));
+  return usePlayback((s) => select(worldOf(s)));
 }
 
 /** The moment the story is waiting at, or null while it runs. */

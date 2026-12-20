@@ -107,6 +107,8 @@ void main() {
     for (int i = 0; i < 8; i++) {
       vec2 d = vWorld.xz - uAgents[i].xy;
       float fall = exp(-dot(d, d) * 0.55) * uAgents[i].z;
+      // Contact shadow: the plinth sits on the floor instead of floating over it.
+      col *= 1.0 - 0.7 * exp(-dot(d, d) * 3.2);
       col += uAgentCol[i] * fall * (0.022 + 0.3 * bevel * fres + 0.08 * line) * (1.0 - 0.6 * vInfect);
     }
 

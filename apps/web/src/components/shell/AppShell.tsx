@@ -30,6 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const over = home ? "false" : pathname === "/sandbox" ? "side" : "true";
   const intro = useShift((s) => (home ? s.intro : "done"));
   const dive = useShift((s) => s.dive);
+  const ready = useShift((s) => s.ready);
   const held = useHeld();
   /** The screen the camera flew into: it opens out of that point instead of printing in from the top. */
   const [arrived, setArrived] = useState<string | null>(null);
@@ -58,12 +59,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // After moving between screens, put focus on the new screen's heading so keyboard and screen
   // reader users start at the top of what changed (not on the first load).
-  const first = useRef(true);
+  const last = useRef(pathname);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (last.current === pathname) return;
+    last.current = pathname;
     const h = document.querySelector<HTMLElement>(".screen-page h1");
     if (!h) return;
     h.tabIndex = -1;
@@ -72,7 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const opens = arrived === pathname;
   return (
-    <div className="shell" data-intro={intro} data-dive={dive !== null}>
+    <div className="shell" data-intro={intro} data-ready={!home || ready} data-dive={dive !== null}>
       <div className="stage" aria-hidden>
         <HiveCanvas />
       </div>

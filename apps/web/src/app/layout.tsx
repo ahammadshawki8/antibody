@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Funnel_Display, Geist, Martian_Mono } from "next/font/google";
 import { AppShell } from "@/components/shell/AppShell";
+import { DEV_GUARD } from "@/lib/devGuard";
 import "./globals.css";
 
 /*
@@ -34,6 +35,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
+      <head>{process.env.NODE_ENV === "development" && <script dangerouslySetInnerHTML={{ __html: DEV_GUARD }} />}</head>
       <body>
         <AppShell>{children}</AppShell>
       </body>

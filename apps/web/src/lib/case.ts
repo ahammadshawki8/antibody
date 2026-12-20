@@ -1,7 +1,11 @@
 "use client";
 
 import { caseTimes, gateAt, resetShift, useShift, type MomentId } from "./shift";
-import { usePlayback } from "./store";
+import { getWorld, usePlayback } from "./store";
+import { canSpot } from "./world";
+
+/** The shift is already under way when the judge takes over, so the first thing they see is a fix being reused. */
+export const SHIFT_START = 12_000;
 
 /** What the judge does, and what that does to the story. Every screen acts through these. */
 
@@ -23,6 +27,23 @@ export function lookAt(from: number, until: number) {
     return;
   }
   s.setLens({ t: until, until });
+}
+
+/**
+ * The judge reports an agent's last reply. A safe one is cleared. The harmful one is flagged, and the
+ * outbreak races on regardless: the agent only repeated what shared memory told it.
+ */
+export function reportReply(agentId: string) {
+  const w = getWorld();
+  const reply = w.agents[agentId]?.last;
+  const s = useShift.getState();
+  if (!reply || s.spotted || !canSpot(w)) return;
+  if (reply.outcome !== "harmful") {
+    if (!s.cleared.includes(reply.decisionId)) useShift.setState({ cleared: [...s.cleared, reply.decisionId] });
+    return;
+  }
+  useShift.setState({ spotted: { agentId, decisionId: reply.decisionId, at: w.t, affected: w.affectedCustomers } });
+  usePlayback.setState({ playing: true, speed: 1, lens: null, drive: null, rush: gateAt(usePlayback.getState().story, "flag") });
 }
 
 /** The containment clock starts when the report first reaches the judge. */
@@ -79,5 +100,5 @@ export function skipMoment(id: MomentId) {
 
 export function restartShift() {
   resetShift();
-  usePlayback.setState({ t: 0, playing: true, speed: 1, lens: null, drive: null, selection: null });
+  usePlayback.setState({ t: SHIFT_START, playing: true, speed: 1, lens: null, drive: null, rush: null, selection: null });
 }

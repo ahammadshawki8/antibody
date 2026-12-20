@@ -4,6 +4,8 @@
  * - antibody: the gold beacon on the centre tile
  * - quarantine: the sealed vault cut into the rim
  * - attacker: the dark outside the boundary
+ * Laid out for the resting camera, which looks north from the south: customers call in from the west,
+ * attackers wait on the north-east horizon, and the vault is the nearest thing on the right.
  * Flat-top hex grid with axial coordinates (q, r).
  */
 export const HEX_SIZE = 1;
@@ -60,7 +62,7 @@ const DEFENDER_SLOTS: Record<string, Axial> = {
   "billing-3": ring3[16]!,
 };
 
-export const VAULT_HEX: Axial = { q: 0, r: -HIVE_RADIUS };
+export const VAULT_HEX: Axial = { q: HIVE_RADIUS, r: 0 };
 
 export function agentPosition(id: string): [number, number, number] {
   const slot = DEFENDER_SLOTS[id];
@@ -68,10 +70,10 @@ export function agentPosition(id: string): [number, number, number] {
     const [x, z] = axialToWorld(slot);
     return [x, 0, z];
   }
-  // Attackers wait in the dark outside the boundary, opposite the vault.
+  // Attackers wait in the dark outside the boundary.
   const n = Number(id.split("-")[1] ?? 1);
-  const angle = Math.PI / 2 + (n - 2) * 0.42;
-  const R = HIVE_RADIUS * SQRT3 + 6;
+  const angle = -0.92 + (n - 2) * 0.24;
+  const R = HIVE_RADIUS * SQRT3 + 5;
   return [Math.cos(angle) * R, 0, Math.sin(angle) * R];
 }
 
@@ -80,16 +82,25 @@ export const vaultWorld = (): [number, number, number] => {
   return [x, 0, z];
 };
 
-/** Customer dots sit on a ring just outside the floor. */
+/**
+ * Shared memory is one ring around the beacon that every agent draws from. A memory rests on the side
+ * of the agent that saved it; `nth` fans out several by the same author.
+ */
+export const MEMORY_RING = 2.5;
+export function memoryPosition(authorId: string, nth: number): [number, number, number] {
+  const [x, , z] = agentPosition(authorId);
+  const step = Math.ceil(nth / 2) * (nth % 2 === 1 ? 1 : -1);
+  const a = Math.atan2(z, x) + step * 0.36;
+  return [Math.cos(a) * MEMORY_RING, 1.5, Math.sin(a) * MEMORY_RING];
+}
+
+/** Customers stand on one arc along the west side, the first furthest away; a second row starts when it is full. */
 export const CUSTOMER_RING = HIVE_RADIUS * SQRT3 + 1.8;
-export function customerPosition(index: number, total = 64): [number, number, number] {
-  // Two arcs, east and west, leaving gaps at the vault (north, -z) and the attackers (south, +z).
-  const perArc = Math.ceil(total / 2);
-  const slot = Math.floor(index / 2);
-  const span = Math.PI - 1.0;
-  const start = index % 2 === 0 ? -Math.PI / 2 + 0.5 : Math.PI / 2 + 0.5;
-  const a = start + (slot / Math.max(1, perArc - 1)) * span;
-  return [Math.cos(a) * CUSTOMER_RING, 0.15, Math.sin(a) * CUSTOMER_RING];
+const PER_ROW = 24;
+export function customerPosition(index: number): [number, number, number] {
+  const a = ((215 - (index % PER_ROW) * 2.9) * Math.PI) / 180;
+  const R = CUSTOMER_RING + Math.floor(index / PER_ROW) * 1.3;
+  return [Math.cos(a) * R, 0.15, Math.sin(a) * R];
 }
 
 /** Hex tile index lookups for the floor. */

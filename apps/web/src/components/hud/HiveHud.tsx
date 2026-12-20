@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, X } from "lucide-react";
 import { ANTIBODY_ID, attackFamily } from "@antibody/contracts/mock";
 import type { MemoryStatus } from "@antibody/contracts";
-import { ASKS, captionFor } from "@/lib/caption";
+import { askFor, captionFor } from "@/lib/caption";
 import { skipMoment } from "@/lib/case";
 import { clock } from "@/lib/clock";
 import { diveTo } from "@/lib/go";
@@ -33,11 +33,12 @@ const spot = (id: MomentId): [number, number, number] => (id === "seal" ? vaultW
 /** The running caption, the one thing that needs the judge, and the score of the outbreak. */
 export function OutbreakReadout() {
   const held = useHeld();
-  const title = useWorld((w) => captionFor(w).title);
-  const text = useWorld((w) => captionFor(w).text);
+  const spotted = useShift((s) => s.spotted);
+  const title = useWorld((w) => captionFor(w, spotted).title);
+  const text = useWorld((w) => captionFor(w, spotted).text);
   const ended = usePlayback((s) => s.t >= s.endMs - 1);
   const reportOpen = useShift((s) => s.reportOpen);
-  const ask = held ? ASKS[held] : null;
+  const ask = held ? askFor(held, spotted) : null;
   const shown = ask ?? { title, text };
 
   // The report opens by itself once, when the story ends.
@@ -99,7 +100,7 @@ function Scoreboard() {
       {affected === 0 ? (
         <>
           <Readout label="Tickets answered" value={two(answered)} pixel size={44} tone="var(--text-hi)" />
-          <Readout label="With a shared fix" value={two(reused)} pixel size={44} tone={reused ? "var(--healthy)" : "var(--text-lo)"} />
+          <Readout label="Fixes reused" value={two(reused)} pixel size={44} tone={reused ? "var(--healthy)" : "var(--text-lo)"} />
         </>
       ) : (
         <>

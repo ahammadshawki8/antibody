@@ -33,22 +33,24 @@ function door(id: PlaceId, href: string, at: [number, number, number]) {
   };
 }
 
-/** The `antibody` datapack as a place: a gold beacon on the centre cell that wakes when an antibody is promoted. */
+/** The `antibody` datapack as a place: a beacon on the centre cell. It is unlit smoked glass until an antibody is
+ * written, stirs while one waits for approval, and turns gold when it is promoted: gold is earned. */
 export function Beacon() {
   const crystal = useRef<THREE.Mesh>(null);
   const column = useRef<THREE.Mesh>(null);
+  const tint = useMemo(() => ({ off: new THREE.Color("#27303a"), on: new THREE.Color("#ffcf7a"), line: new THREE.Color(palette.line).multiplyScalar(2) }), []);
   const ringMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.antibody), toneMapped: false }), []);
   // A cut gold gem: facets catch the studio light, the emissive core carries the glow.
   const crystalMat = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color("#ffcf7a"),
+        color: new THREE.Color("#27303a"),
         metalness: 0.35,
         roughness: 0.08,
         clearcoat: 1,
         clearcoatRoughness: 0.02,
         emissive: new THREE.Color(palette.antibody),
-        emissiveIntensity: 0.6,
+        emissiveIntensity: 0,
         envMapIntensity: 1.4,
         flatShading: true,
       }),
@@ -91,7 +93,7 @@ export function Beacon() {
     const time = state.clock.elapsedTime;
     const promoted = w.antibodyPromotedAt !== null;
     const pending = w.promotionRequestedAt !== null && !promoted;
-    const target = promoted ? 1 : pending ? 0.45 + 0.25 * Math.sin(time * 4) : 0.22;
+    const target = promoted ? 1 : pending ? 0.4 + 0.25 * Math.sin(time * 4) : 0;
     const power = columnMat.uniforms.uPower!.value as number;
     const pulse = promoted ? decay(w.t - w.antibodyPromotedAt!, 900) * 1.5 : 0;
     columnMat.uniforms.uPower!.value = power + (target + pulse - power) * (1 - Math.exp(-delta * 5));
@@ -99,9 +101,10 @@ export function Beacon() {
     if (crystal.current) {
       crystal.current.rotation.y = time * 0.4;
       crystal.current.position.y = 2.2 + Math.sin(time) * 0.08;
-      const glow = Math.min(1.8, 0.6 + (columnMat.uniforms.uPower!.value as number) * 1.1);
-      crystalMat.emissiveIntensity = 0.5 + glow * 0.9;
-      ringMat.color.set(palette.antibody).multiplyScalar(glow);
+      const lit = Math.min(1.4, columnMat.uniforms.uPower!.value as number);
+      crystalMat.color.copy(tint.off).lerp(tint.on, Math.min(1, lit));
+      crystalMat.emissiveIntensity = lit * 1.7;
+      ringMat.color.copy(tint.line).lerp(tint.on, Math.min(1, lit)).multiplyScalar(1 + lit * 0.6);
     }
   });
 
@@ -122,25 +125,100 @@ export function Beacon() {
   );
 }
 
-/** The `quarantine` datapack as a place: a sealed vault sunk into the rim. */
+const BLADES = 6;
+/** One blade of the vault's lid: a sixth of a hexagon, its tip at the centre. */
+const bladeGeometry = (() => {
+  const half = Math.tan(Math.PI / 6) * 1.5;
+  const shape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(half, 1.5), new THREE.Vector2(-half, 1.5)]);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.09, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 });
+  g.rotateX(Math.PI / 2);
+  return g;
+})();
+const collarGeometry = (() => {
+  const shape = new THREE.Shape();
+  const hole = new THREE.Path();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    shape[i ? "lineTo" : "moveTo"](Math.cos(a) * 2.1, Math.sin(a) * 2.1);
+    hole[i ? "lineTo" : "moveTo"](Math.cos(a) * 1.74, Math.sin(a) * 1.74);
+  }
+  shape.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 });
+  g.rotateX(-Math.PI / 2);
+  return g;
+})();
+
+/** The `quarantine` datapack as a place: a pit in the rim. Its lid stands open until something is sealed inside. */
 export function Vault() {
   const [x, , z] = vaultWorld();
-  const frame = useRef<THREE.Mesh>(null);
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.line).multiplyScalar(2), transparent: true, opacity: 0.6, toneMapped: false }), []);
-  useFrame(() => {
+  const blades = useRef<Array<THREE.Mesh | null>>([]);
+  const metal = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: new THREE.Color("#20262f"), metalness: 1, roughness: 0.32, normalMap: brushedNormalMap(), normalScale: new THREE.Vector2(0.4, 0.4), envMapIntensity: 1.3 }),
+    [],
+  );
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.line).multiplyScalar(2), toneMapped: false }), []);
+  const closed = useRef(0);
+  // What is inside, written on the lid once it has shut.
+  const mark = useRef<THREE.Mesh>(null);
+  const { markMat, write } = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 128;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.anisotropy = 8;
+    let shown = -1;
+    return {
+      markMat: new THREE.MeshBasicMaterial({ map: texture, color: new THREE.Color(palette.infected), transparent: true, opacity: 0, depthWrite: false, toneMapped: false }),
+      write(id: number) {
+        if (id === shown) return;
+        shown = id;
+        const ctx = canvas.getContext("2d")!;
+        ctx.clearRect(0, 0, 256, 128);
+        ctx.font = '88px "Departure Mono", monospace';
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`#${id}`, 128, 66);
+        texture.needsUpdate = true;
+      },
+    };
+  }, []);
+  useFrame((_, delta) => {
     const w = getWorld();
     const q = Object.values(w.memories).find((m) => m.quarantinedAt !== null);
     const since = q ? w.t - q.quarantinedAt! : -1;
-    const seal = since > 2200 ? decay(since - 2200, 700) : 0;
-    mat.color.set(seal > 0.01 ? palette.infected : palette.line).multiplyScalar(seal > 0.01 ? 1 + seal * 3 : 2);
+    // The lid shuts once the capsule has dropped in, and flares as it locks.
+    const shut = since > 2300 ? 1 : 0;
+    closed.current += (shut - closed.current) * (1 - Math.exp(-delta * 7));
+    const seal = since > 2300 ? decay(since - 2300, 900) : 0;
+    mat.color.set(shut ? palette.infected : palette.textLo).multiplyScalar(shut ? 0.9 + seal * 3 : 1);
+    if (q) write(q.memory.id);
+    markMat.opacity = Math.max(0, closed.current * 2 - 1);
+    if (mark.current) mark.current.visible = markMat.opacity > 0.01;
+    blades.current.forEach((b, i) => {
+      if (!b) return;
+      const a = (i / BLADES) * Math.PI * 2 + Math.PI / 6;
+      const out = (1 - closed.current) * 1.5;
+      b.position.set(Math.cos(a) * out, 0.1 - (1 - closed.current) * 0.22, Math.sin(a) * out);
+      b.visible = closed.current > 0.02;
+    });
   });
   return (
-    <group position={[x, -0.3, z]}>
-      <mesh ref={frame} rotation={[-Math.PI / 2, 0, Math.PI / 6]} material={mat}>
-        <ringGeometry args={[1.95, 2.02, 6, 1]} />
+    <group position={[x, -0.1, z]}>
+      <mesh geometry={collarGeometry} material={metal} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.27, 0]} material={mat}>
+        <ringGeometry args={[1.78, 1.84, 6, 1]} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, Math.PI / 6]} material={mat}>
-        <ringGeometry args={[1.25, 1.29, 6, 1]} />
+      {/* The pit: nothing in it catches light. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.6, 0]}>
+        <circleGeometry args={[1.74, 6]} />
+        <meshBasicMaterial color={palette.ink0} />
+      </mesh>
+      {Array.from({ length: BLADES }, (_, i) => (
+        <mesh key={i} ref={(m) => void (blades.current[i] = m)} geometry={bladeGeometry} material={metal} rotation={[0, Math.PI / 2 - ((i / BLADES) * Math.PI * 2 + Math.PI / 6), 0]} visible={false} />
+      ))}
+      <mesh ref={mark} material={markMat} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.16, 0]} visible={false} renderOrder={2}>
+        <planeGeometry args={[2, 1]} />
       </mesh>
       <mesh visible={false} position={[0, 0.5, 0]} {...door("vault", "/immunity", [x, 0, z])}>
         <cylinderGeometry args={[2, 2, 1.6, 6]} />
@@ -155,34 +233,46 @@ export function Attackers() {
   const mat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#0a0b0f"),
-        roughness: 0.18,
-        metalness: 0.75,
+        color: new THREE.Color("#5c1228"),
+        roughness: 0.22,
+        metalness: 0.8,
+        envMapIntensity: 1.6,
         normalMap: glassNormalMap(),
         normalScale: new THREE.Vector2(0.3, 0.3),
         emissive: new THREE.Color(palette.infected),
-        emissiveIntensity: 0.05,
+        emissiveIntensity: 0.2,
         flatShading: true,
       }),
+    [],
+  );
+  // Out here there is no light to find the facets, so the cut edges carry the shape.
+  const { edges, edgeMat } = useMemo(
+    () => ({
+      edges: new THREE.EdgesGeometry(totemGeometry("attacker"), 18),
+      edgeMat: new THREE.LineBasicMaterial({ color: new THREE.Color(palette.infected), transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }),
+    }),
     [],
   );
   useFrame((state) => {
     const w = getWorld();
     const lastAttack = [...w.sparks].reverse().find((s) => s.attack);
     const flare = lastAttack ? decay(w.t - lastAttack.start, 600) : 0;
-    mat.emissiveIntensity = 0.06 + 0.04 * Math.sin(state.clock.elapsedTime * 1.3) + flare * 1.2;
+    mat.emissiveIntensity = 0.09 + 0.03 * Math.sin(state.clock.elapsedTime * 1.3) + flare * 1.2;
   });
   return (
     <group {...door("attackers", "/arms-race", agentPosition("attacker-2"))}>
       {attackers.map((a, i) => (
-        <mesh key={a.id} geometry={totemGeometry("attacker")} material={mat} position={agentPosition(a.id)} rotation={[0, i * 1.7, 0.1 * (i - 1)]} />
+        <group key={a.id} position={agentPosition(a.id)} rotation={[0, i * 1.7, 0.1 * (i - 1)]}>
+          <mesh geometry={totemGeometry("attacker")} material={mat} />
+          <lineSegments geometry={edges} material={edgeMat} />
+        </group>
       ))}
     </group>
   );
 }
 
 const MAX_CUSTOMERS = 64;
-const dotHit = new THREE.SphereGeometry(0.42, 8, 6);
+const dotHit = new THREE.SphereGeometry(0.36, 8, 6);
 /** One dot per ticket in the story (honest, not decorative). Magenta when a harmful reply reached it. */
 export function CustomerDots() {
   const mesh = useRef<THREE.InstancedMesh>(null);
@@ -197,11 +287,14 @@ export function CustomerDots() {
     const m = mesh.current;
     if (!m) return;
     const w = getWorld();
+    // The opening tells this part in words, right where the dots stand.
+    const told = ["boot", "cold"].includes(useShift.getState().intro);
     for (let i = 0; i < MAX_CUSTOMERS; i++) {
       const c = w.customers[i];
       const [x, y, z] = customerPosition(i);
       dummy.position.set(x, y, z);
-      dummy.scale.setScalar(c ? (c.harmedAt !== null && c.recalledAt === null ? 1.7 : 1.1) : 0.0001);
+      const calling = c !== undefined && w.call?.ticketId === c.ticketId && w.t - w.call.at < 4000;
+      dummy.scale.setScalar(c && !told ? (c.harmedAt !== null && c.recalledAt === null ? 1.7 : 1.1) * (calling ? 1.45 : 1) : 0.0001);
       dummy.updateMatrix();
       m.setMatrixAt(i, dummy.matrix);
       if (!c) color.copy(dim);
@@ -226,7 +319,7 @@ export function CustomerDots() {
   return (
     <>
       <instancedMesh ref={mesh} args={[undefined, undefined, MAX_CUSTOMERS]} frustumCulled={false}>
-        <sphereGeometry args={[0.08, 10, 10]} />
+        <sphereGeometry args={[0.13, 14, 14]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
       <primitive

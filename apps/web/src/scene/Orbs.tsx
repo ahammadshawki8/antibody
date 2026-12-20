@@ -5,13 +5,16 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { AttackFamilyId, MemoryStatus } from "@antibody/contracts";
 import { palette } from "@/lib/palette";
-import { agentPosition, customerPosition, vaultWorld } from "@/lib/hive";
-import { markUsed } from "@/lib/shift";
+import { agentPosition, customerPosition, memoryPosition, vaultWorld } from "@/lib/hive";
 import { getWorld, usePlayback, useWorld } from "@/lib/store";
 import { FLIGHT_MS, SPARK_MS } from "@/lib/world";
 import { orbFragment, orbVertex } from "./shaders/orb";
 
-const ORB_RADIUS = 0.27;
+const ORB_RADIUS = 0.3;
+/** How long a new memory takes to rise from its author into the shared ring. */
+const RISE_MS = 1300;
+/** The antibody's place, above the beacon. */
+export const ANTIBODY_AT: [number, number, number] = [0, 3.3, 0];
 const orbGeometry = new THREE.IcosahedronGeometry(ORB_RADIUS, 5);
 /** Bigger than the orb, so it is easy to hit while it moves. */
 const orbHit = new THREE.SphereGeometry(ORB_RADIUS * 2.1, 10, 8);
@@ -60,7 +63,7 @@ function makeOrbMaterial(color: string) {
   });
 }
 
-/** One memory orb. It orbits its author, travels to the vault when quarantined, and sits on the beacon as an antibody. */
+/** One memory orb. It rises from its author into the shared ring and rests there, travels to the vault when quarantined, and sits on the beacon as an antibody. */
 function MemoryOrb({ id }: { id: number }) {
   const mesh = useRef<THREE.Mesh>(null);
   const capsule = useRef<THREE.Group>(null);
@@ -87,16 +90,17 @@ function MemoryOrb({ id }: { id: number }) {
       const a = phase + time * 0.5;
       mesh.current.position.set(Math.cos(a) * 0.55, 3.4 + Math.sin(time * 1.2) * 0.12, Math.sin(a) * 0.55);
     } else {
-      const home = agentPosition(m.memory.authorAgentId);
-      const a = phase + time * 0.45;
-      const orbit: [number, number, number] = [home[0] + Math.cos(a) * 1.15, 1.35 + Math.sin(time * 1.4 + phase) * 0.12, home[2] + Math.sin(a) * 1.15];
+      const rest = memoryPosition(m.memory.authorAgentId, m.nth);
+      rest[1] += Math.sin(time * 1.4 + phase) * 0.1;
       if (m.quarantinedAt !== null) {
         const u = easeInOut(Math.min(1, Math.max(0, (w.t - m.quarantinedAt) / 2400)));
         const v = vaultWorld();
-        arcPoint(orbit, [v[0], 0.1, v[2]], u, 6, tmp);
+        arcPoint(rest, [v[0], -0.55, v[2]], u, 6, tmp);
         mesh.current.position.copy(tmp);
       } else {
-        mesh.current.position.set(...orbit);
+        const from = agentPosition(m.memory.authorAgentId);
+        arcPoint([from[0], 1.4, from[2]], rest, easeInOut(Math.min(1, Math.max(0, (w.t - m.writtenAt) / RISE_MS))), 3.2, tmp);
+        mesh.current.position.copy(tmp);
       }
     }
     orbPositions.set(id, mesh.current.position);
@@ -145,7 +149,6 @@ function MemoryOrb({ id }: { id: number }) {
         onClick={(e) => {
           e.stopPropagation();
           select({ kind: "memory", id });
-          markUsed("memory");
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -165,7 +168,7 @@ function MemoryOrb({ id }: { id: number }) {
 const FLIGHT_POOL = 10;
 const SPARK_POOL = 8;
 
-/** Memory copies in flight between agents, and tickets arriving from customers or from outside. */
+/** Memory copies in flight from the shared ring to an agent, and tickets arriving from customers or from outside. */
 function Travellers() {
   const flights = useRef<Array<THREE.Mesh | null>>([]);
   const sparks = useRef<Array<THREE.Mesh | null>>([]);
@@ -185,17 +188,18 @@ function Travellers() {
         continue;
       }
       const u = easeInOut(Math.min(1, (w.t - f.start) / FLIGHT_MS));
-      const a = agentPosition(f.from);
+      const m = w.memories[f.memoryId];
       const b = agentPosition(f.to);
-      arcPoint([a[0], 1.4, a[2]], [b[0], 1.4, b[2]], u, 4.2, tmp);
+      const gold = m?.status === "antibody";
+      arcPoint(gold || !m ? ANTIBODY_AT : memoryPosition(m.memory.authorAgentId, m.nth), [b[0], 1.4, b[2]], u, 3.4, tmp);
       mesh.position.copy(tmp);
       mesh.visible = true;
       const mat = flightMats[i]!;
-      (mat.uniforms.uColor!.value as THREE.Color).set(f.infected ? palette.infected : palette.healthy);
+      (mat.uniforms.uColor!.value as THREE.Color).set(f.infected ? palette.infected : gold ? palette.antibody : palette.healthy);
       mat.uniforms.uSpike!.value = f.infected ? 1 : 0;
       mat.uniforms.uTime!.value = state.clock.elapsedTime;
       mat.uniforms.uIntensity!.value = 1.6;
-      mesh.scale.setScalar(0.85);
+      mesh.scale.setScalar(0.7);
     }
     for (let i = 0; i < SPARK_POOL; i++) {
       const mesh = sparks.current[i];
@@ -222,7 +226,7 @@ function Travellers() {
       ))}
       {Array.from({ length: SPARK_POOL }, (_, i) => (
         <mesh key={`s${i}`} ref={(m) => void (sparks.current[i] = m)} visible={false}>
-          <sphereGeometry args={[0.07, 12, 12]} />
+          <sphereGeometry args={[0.1, 12, 12]} />
         </mesh>
       ))}
     </>

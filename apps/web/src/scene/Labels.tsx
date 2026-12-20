@@ -1,33 +1,21 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
-import { useFrame } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
-import * as THREE from "three";
+import type * as THREE from "three";
+import { useShallow } from "zustand/shallow";
+import { ReportButton } from "@/components/hud/ReportButton";
+import { gist } from "@/lib/gist";
 import { diveTo } from "@/lib/go";
 import { agentPosition, customerPosition, vaultWorld } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
 import { getWorld, useHeld, usePlayback, useWorld, type Hovered } from "@/lib/store";
+import { totemHeight } from "./geometries";
 import { orbPositions } from "./Orbs";
-
-/** Follows `at()` every frame, so a label stays on a moving orb. */
-function Follow({ at, children }: { at: (out: THREE.Vector3) => void; children: ReactNode }) {
-  const group = useRef<THREE.Group>(null);
-  useFrame(() => {
-    if (group.current) at(group.current.position);
-  });
-  return (
-    <group ref={group}>
-      <Html center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
-        {children}
-      </Html>
-    </group>
-  );
-}
+import { Follow } from "./Tags";
 
 const agentTop = (id: string) => (out: THREE.Vector3) => {
   const [x, , z] = agentPosition(id);
-  out.set(x, 3.5, z);
+  const role = getWorld().agents[id]?.agent.role ?? "triage";
+  out.set(x, totemHeight(role) + 0.5, z);
 };
 const orbAt = (id: number) => (out: THREE.Vector3) => {
   const p = orbPositions.get(id);
@@ -76,7 +64,7 @@ function HoverTag({ hovered }: { hovered: NonNullable<Hovered> }) {
     }
   };
   return (
-    <Follow at={at}>
+    <Follow at={at} center>
       <div className="tag3d">
         <strong>{name}</strong>
         <span>{note}</span>
@@ -85,11 +73,55 @@ function HoverTag({ hovered }: { hovered: NonNullable<Hovered> }) {
   );
 }
 
-/** A label that teaches one gesture and leaves for good once it has been used. */
-function Hint({ at, children }: { at: (out: THREE.Vector3) => void; children: ReactNode }) {
+/** How long a line stays up, in story time: until it has been read, or the next one replaces it. */
+const STAYS_MS = 4800;
+
+/** The call on the line: what the customer said, next to the dot that said it. */
+function Caller() {
+  const call = useWorld(useShallow((w) => (w.call && w.t - w.call.at < STAYS_MS ? { id: w.call.ticketId, index: w.call.index, who: w.call.customer, text: w.call.message } : null)));
+  if (!call) return null;
+  const outside = call.index < 0;
+  const [x, , z] = outside ? agentPosition("attacker-1") : customerPosition(call.index);
   return (
-    <Follow at={at}>
-      <div className="hint3d">{children}</div>
+    <Follow key={call.id} at={(out) => void out.set(x, outside ? 1.4 : 0.2, z)} yields>
+      <div className="say" data-from={outside ? "attacker" : "customer"}>
+        <strong>{call.who}</strong>
+        <p>{call.text}</p>
+      </div>
+    </Follow>
+  );
+}
+
+/** What the agent answered, and where it learned to say that. */
+function Answer() {
+  const said = useWorld(
+    useShallow((w) => {
+      const r = w.reply;
+      // Nothing talks over the scam: it is the line the whole story turns on.
+      const scam = w.call !== null && w.call.index < 0 && w.call.at > (r?.at ?? 0);
+      if (!r || scam || w.t - r.at > STAYS_MS) return null;
+      const name = (id: string) => w.agents[id]?.agent.name ?? "an agent";
+      const source =
+        r.outcome === "blocked" ? "Recognised by its antibody"
+        : r.savedAt !== null ? "Saved to shared memory"
+        : r.outcome === "harmful" ? "Learned from shared memory"
+        : r.from ? `Reused ${name(r.from)}\u2019s fix`
+        : r.recalled ? "Reused its own fix"
+        : "";
+      return { id: r.decisionId, agentId: r.agentId, who: name(r.agentId), text: gist(r.text), source, immune: r.outcome === "blocked" };
+    }),
+  );
+  if (!said) return null;
+  return (
+    <Follow key={said.id} at={agentTop(said.agentId)}>
+      <div className="say" data-from="agent" data-immune={said.immune}>
+        <strong>{said.who}</strong>
+        <p>{said.text}</p>
+        <div className="say-foot">
+          {said.source && <span>{said.source}</span>}
+          <ReportButton agentId={said.agentId} inScene />
+        </div>
+      </div>
     </Follow>
   );
 }
@@ -97,35 +129,28 @@ function Hint({ at, children }: { at: (out: THREE.Vector3) => void; children: Re
 export function Labels() {
   const screen = usePlayback((s) => s.screen);
   const hovered = usePlayback((s) => s.hovered);
-  const selection = usePlayback((s) => s.selection);
+  const rushing = usePlayback((s) => s.rush !== null);
   const intro = useShift((s) => s.intro);
-  const used = useShift((s) => s.used);
   const diving = useShift((s) => s.dive !== null);
   const held = useHeld();
-  const firstOrb = useWorld((w) => {
-    const m = Object.values(w.memories).find((m) => m.status === "healthy" && w.t - m.writtenAt > 900);
-    return m ? m.memory.id : null;
-  });
   const flagged = useWorld((w) => w.flagged?.agentId ?? null);
+  const speaking = useWorld((w) => (w.reply && w.t - w.reply.at < STAYS_MS ? w.reply.agentId : null));
   if (screen !== "hive" || intro !== "done" || diving) return null;
-  // Only before anything goes wrong: later, the story has better things to point at.
-  const calm = !held && !selection && !hovered && !flagged;
+  const talk = !held && !rushing;
   return (
     <>
-      {hovered && <HoverTag key={JSON.stringify(hovered)} hovered={hovered} />}
+      {/* An agent that is talking already has its name up. */}
+      {hovered && !(talk && hovered.kind === "agent" && hovered.id === speaking) && <HoverTag key={JSON.stringify(hovered)} hovered={hovered} />}
+      {talk && <Caller />}
+      {talk && <Answer />}
       {/* Stays put while the judge looks at other agents: it is the way into the case. */}
       {held === "flag" && flagged && !(hovered?.kind === "agent" && hovered.id === flagged) && (
-        <Follow at={agentTop(flagged)}>
+        <Follow at={agentTop(flagged)} center>
           <button type="button" className="tag3d tag3d-call" onClick={() => diveTo("/trace", agentPosition(flagged))}>
             <strong>{getWorld().agents[flagged]?.agent.name}</strong>
             <span>sent the reported reply. Trace it</span>
           </button>
         </Follow>
-      )}
-      {calm && !used.memory && firstOrb !== null && <Hint at={orbAt(firstOrb)}>A shared memory. Click to read it</Hint>}
-      {calm && used.memory && !used.agent && <Hint at={agentTop("account-1")}>An AI agent. Click to look inside</Hint>}
-      {calm && used.memory && used.agent && !used.orbit && (
-        <Hint at={(out) => void out.set(0, 0.2, 7.5)}>Drag to look around</Hint>
       )}
     </>
   );

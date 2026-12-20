@@ -15,7 +15,7 @@ import { Panel } from "@/components/ui/Panel";
 
 /** How the shift went: the outbreak's final numbers beside what the judge did themselves. */
 export function CaseReport() {
-  const { found, sealed, approved, containedMs, runs, sketch } = useShift();
+  const { found, sealed, approved, containedMs, runs, sketch, spotted } = useShift();
   const idx = useStoryIndex();
   const arms = useArmsRace();
   const affected = useWorld((w) => w.affectedCustomers);
@@ -33,6 +33,7 @@ export function CaseReport() {
     ["Spread", `${reached} of ${defenders} agents, ${count(affected, "customer")}`],
     ["Put right", `${corrected} customers corrected, ${immune} agents immune`],
   ];
+  if (spotted) rows.push(["Your report", `After ${count(spotted.affected, "customer")}. Customers reported it after ${affected}`]);
   if (tries > 0) rows.push(["Your trace", tries === 1 ? "Found on the first pull" : `Found after ${tries} pulls`]);
   if (sketch) rows.push(["Your forecast", `${mine === null ? "Attacks never mostly fail" : `Attacks mostly fail from round ${mine}`}. ${real === null ? "They never did" : `It was round ${real}`}`]);
 

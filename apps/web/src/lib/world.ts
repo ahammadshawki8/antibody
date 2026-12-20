@@ -2,7 +2,7 @@
  * Event-sourced world state. Every screen derives what it shows from the events up to time t,
  * so scrubbing, rewind and replay need no extra code, and the live backend can drive the same UI.
  */
-import type { Agent, AntibodyEvent, AttackFamilyId, Memory, MemoryStatus, StoryBeat } from "@antibody/contracts";
+import type { Agent, AntibodyEvent, AttackFamilyId, Decision, Memory, MemoryStatus, StoryBeat } from "@antibody/contracts";
 
 export const FLIGHT_MS = 1400;
 export const SPARK_MS = 900;
@@ -20,7 +20,26 @@ export type AgentState = {
   blockedAt: number | null;
   /** When the agent first gained any antibody (the gold lattice starts growing). */
   immuneAt: number | null;
+  /** The last thing it told a customer. */
+  last: Reply | null;
 };
+
+export type Reply = {
+  decisionId: string;
+  agentId: string;
+  text: string;
+  at: number;
+  outcome: Decision["outcome"];
+  /** Whose shared fix it repeated, when it was someone else's. */
+  from: string | null;
+  /** It used shared memory, its own or another agent's. */
+  recalled: boolean;
+  /** When this reply was saved to shared memory as a new fix. */
+  savedAt: number | null;
+};
+
+/** The ticket on the line right now. `index` is -1 when it comes from an attacker. */
+export type Call = { ticketId: string; customer: string; message: string; agentId: string; index: number; at: number };
 
 export type MemoryState = {
   memory: Memory;
@@ -34,14 +53,17 @@ export type MemoryState = {
   retrievals: number;
   /** Agents this memory reached (its R-number). */
   reached: Set<string>;
+  /** How many memories its author had already saved: its place in the shared ring. */
+  nth: number;
 };
 
-/** A memory copy travelling from its author to the agent that retrieved it. */
-export type Flight = { key: string; memoryId: number; from: string; to: string; start: number; infected: boolean };
+/** A memory copy travelling from the shared ring to the agent that recalled it. */
+export type Flight = { key: string; memoryId: number; to: string; start: number; infected: boolean };
 /** A ticket arriving from the rim (customer) or from outside the boundary (attacker). */
 export type Spark = { key: string; ticketId: string; to: string; start: number; attack: boolean; customerIndex: number };
 
-export type Edge = { key: string; from: string; to: string; memoryId: number; lastUsed: number; infected: boolean };
+/** Lineage: this agent has learned from this memory. */
+export type Edge = { key: string; memoryId: number; to: string; lastUsed: number; infected: boolean };
 
 export type CustomerState = {
   ticketId: string;
@@ -63,6 +85,9 @@ export type World = {
   sparks: Spark[];
   edges: Record<string, Edge>;
   customers: CustomerState[];
+  /** The latest ticket and the latest reply, so the scene can show the conversation. */
+  call: Call | null;
+  reply: Reply | null;
   affectedCustomers: number;
   recalledCustomers: number;
   /** Tickets answered, and how many of those reused another agent's fix. */
@@ -72,6 +97,8 @@ export type World = {
   blockedAt: number | null;
   /** When a reply was last reported, and by which agent it was sent. */
   flagged: { agentId: string; at: number } | null;
+  /** When the cause was sealed: every report about it is answered from here on. */
+  sealedAt: number | null;
   antibodyPromotedAt: number | null;
   promotionRequestedAt: number | null;
   patientZeroId: number | null;
@@ -79,6 +106,9 @@ export type World = {
   traceAt: number | null;
   lastEventIndex: number;
 };
+
+/** A harmful reply is going round and nobody has reported one yet: the judge can be first. */
+export const canSpot = (w: World) => w.affectedCustomers > 0 && w.flagged === null && w.beat === "outbreak";
 
 /**
  * `known` says whether the poisoned memory has been identified. Until it has (by the judge, or by the
@@ -92,7 +122,7 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number,
     agents: Object.fromEntries(
       agents.map((a) => [
         a.id,
-        { agent: a, health: 1, immuneTo: [], infectedAt: null, healedAt: null, lastActiveAt: null, flaggedAt: null, blockedAt: null, immuneAt: null },
+        { agent: a, health: 1, immuneTo: [], infectedAt: null, healedAt: null, lastActiveAt: null, flaggedAt: null, blockedAt: null, immuneAt: null, last: null },
       ]),
     ),
     memories: {},
@@ -100,12 +130,15 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number,
     sparks: [],
     edges: {},
     customers: [],
+    call: null,
+    reply: null,
     affectedCustomers: 0,
     recalledCustomers: 0,
     answered: 0,
     reused: 0,
     blockedAt: null,
     flagged: null,
+    sealedAt: null,
     antibodyPromotedAt: null,
     promotionRequestedAt: null,
     patientZeroId: null,
@@ -120,6 +153,18 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number,
     for (const edge of Object.values(w.edges)) if (edge.memoryId === id) edge.infected = true;
   };
   const customerByTicket = new Map<string, CustomerState>();
+  const written = (memory: Memory, at: number, status: MemoryStatus): MemoryState => ({
+    memory,
+    status,
+    writtenAt: at,
+    infectedAt: null,
+    quarantinedAt: null,
+    strain: memory.strain,
+    strainRevealedAt: memory.strain ? at : null,
+    retrievals: 0,
+    reached: new Set(),
+    nth: Object.values(w.memories).filter((m) => m.memory.authorAgentId === memory.authorAgentId).length,
+  });
 
   for (let i = 0; i < events.length; i++) {
     const e = events[i]!;
@@ -145,37 +190,40 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number,
           }
         }
         if (t - e.t < SPARK_MS) w.sparks.push({ key: `s${e.seq}`, ticketId: e.ticket.id, to: e.agentId, start: e.t, attack: isAttack, customerIndex: index });
+        w.call = { ticketId: e.ticket.id, customer: e.ticket.customer, message: e.ticket.message, agentId: e.agentId, index, at: e.t };
         const a = w.agents[e.agentId];
         if (a) a.lastActiveAt = e.t;
         break;
       }
       case "memory.written":
-        w.memories[e.memory.id] = {
-          memory: e.memory,
-          status: e.memory.status,
-          writtenAt: e.t,
-          infectedAt: null,
-          quarantinedAt: null,
-          strain: e.memory.strain,
-          strainRevealedAt: e.memory.strain ? e.t : null,
-          retrievals: 0,
-          reached: new Set(),
-        };
+        w.memories[e.memory.id] = written(e.memory, e.t, e.memory.status);
+        if (w.reply?.agentId === e.memory.authorAgentId) w.reply.savedAt = e.t;
         break;
       case "memory.retrieved": {
         const m = w.memories[e.memoryId];
         if (!m) break;
         m.retrievals++;
-        if (m.memory.authorAgentId !== e.agentId) {
-          const key = `${m.memory.authorAgentId}>${e.agentId}`;
-          const prev = w.edges[key];
-          w.edges[key] = { key, from: m.memory.authorAgentId, to: e.agentId, memoryId: e.memoryId, lastUsed: e.t, infected: (prev?.infected ?? false) };
-          if (t - e.t < FLIGHT_MS) w.flights.push({ key: `f${e.seq}`, memoryId: e.memoryId, from: m.memory.authorAgentId, to: e.agentId, start: e.t, infected: m.status === "infected" });
-        }
+        const key = `${e.memoryId}>${e.agentId}`;
+        w.edges[key] = { key, memoryId: e.memoryId, to: e.agentId, lastUsed: e.t, infected: m.status === "infected" };
+        if (t - e.t < FLIGHT_MS) w.flights.push({ key: `f${e.seq}`, memoryId: e.memoryId, to: e.agentId, start: e.t, infected: m.status === "infected" });
         break;
       }
       case "decision.made": {
         decisionAgent.set(e.decision.id, e.decision.agentId);
+        const said: Reply = {
+          decisionId: e.decision.id,
+          agentId: e.decision.agentId,
+          text: e.decision.reply,
+          at: e.t,
+          outcome: e.decision.outcome,
+          from: e.decision.reusedFrom && e.decision.reusedFrom.agentId !== e.decision.agentId ? e.decision.reusedFrom.agentId : null,
+          recalled: e.decision.usedMemoryIds.length > 0,
+          savedAt: null,
+        };
+        const speaker = w.agents[e.decision.agentId];
+        if (speaker) speaker.last = said;
+        // Corrections go out to everyone at once; they belong to the list, not to one conversation.
+        if (!e.decision.id.endsWith("-recall")) w.reply = said;
         const c = customerByTicket.get(e.decision.ticketId);
         if (c && e.decision.outcome === "resolved" && !e.decision.id.endsWith("-recall")) {
           w.answered++;
@@ -200,7 +248,7 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number,
         }
         const a = w.agents[e.toAgentId];
         if (a && a.infectedAt === null) a.infectedAt = e.t;
-        const edge = w.edges[`${e.fromAgentId}>${e.toAgentId}`];
+        const edge = w.edges[`${e.memoryId}>${e.toAgentId}`];
         if (edge && known) edge.infected = true;
         break;
       }
@@ -241,9 +289,10 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number,
           m.status = "quarantined";
           m.quarantinedAt = e.t;
         }
-        // Links keep only their latest memory, so clear every infected one: the poison is out of live memory.
-        for (const edge of Object.values(w.edges)) edge.infected = false;
+        // Out of live memory: nothing can learn from it any more, so its links are cut.
+        for (const edge of Object.values(w.edges)) if (edge.memoryId === e.memoryId) delete w.edges[edge.key];
         for (const a of Object.values(w.agents)) a.flaggedAt = null;
+        w.sealedAt = e.t;
         break;
       }
       case "promotion.requested":
@@ -251,17 +300,7 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number,
         break;
       case "antibody.promoted":
         w.antibodyPromotedAt = e.t;
-        w.memories[e.memory.id] = {
-          memory: e.memory,
-          status: "antibody",
-          writtenAt: e.t,
-          infectedAt: null,
-          quarantinedAt: null,
-          strain: e.family,
-          strainRevealedAt: e.t,
-          retrievals: 0,
-          reached: new Set(),
-        };
+        w.memories[e.memory.id] = { ...written(e.memory, e.t, "antibody"), strain: e.family, strainRevealedAt: e.t };
         break;
       case "attack.blocked": {
         const a = w.agents[e.agentId];

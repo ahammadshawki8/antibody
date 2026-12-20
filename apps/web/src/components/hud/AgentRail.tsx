@@ -2,9 +2,12 @@
 
 import { useShallow } from "zustand/shallow";
 import type { AgentRole } from "@antibody/contracts";
+import { gist } from "@/lib/gist";
+import { useShift } from "@/lib/shift";
 import { usePlayback, useWorld } from "@/lib/store";
 import { Panel } from "@/components/ui/Panel";
 import { QFlag } from "@/components/shell/Brand";
+import { ReportButton, useSpotting } from "./ReportButton";
 
 /** Tiny silhouette per role, matching the totem shapes in the Hive. */
 export function RoleGlyph({ role, color = "currentColor" }: { role: AgentRole; color?: string }) {
@@ -44,55 +47,78 @@ export function RoleGlyph({ role, color = "currentColor" }: { role: AgentRole; c
   }
 }
 
-type Row = { id: string; name: string; role: AgentRole; health: number; immune: number; infected: boolean; flagged: boolean };
-
-/** Left rail (Plan 7.1): agents and their health. */
-export function AgentRail() {
-  const rows = useWorld(
-    useShallow((w) =>
-      Object.values(w.agents)
-        .filter((a) => a.agent.side === "defender")
-        .map((a) => `${a.agent.id}|${a.agent.name}|${a.agent.role}|${a.health.toFixed(2)}|${a.immuneTo.length}|${a.infectedAt !== null && a.health < 1 ? 1 : 0}|${a.flaggedAt !== null ? 1 : 0}`),
-    ),
-  ).map((s): Row => {
-    const [id, name, role, health, immune, infected, flagged] = s.split("|") as [string, string, AgentRole, string, string, string, string];
-    return { id, name, role, health: Number(health), immune: Number(immune), infected: infected === "1", flagged: flagged === "1" };
-  });
-  const selection = usePlayback((s) => s.selection);
-  const select = usePlayback((s) => s.select);
-  const hover = usePlayback((s) => s.hover);
-  const sick = rows.filter((r) => r.infected).length;
-
+/** One agent: who it is, what it last told a customer, and its health (or, once it has any, its immunity). */
+function AgentRow({ id }: { id: string }) {
+  const r = useWorld(
+    useShallow((w) => {
+      const a = w.agents[id]!;
+      return {
+        name: a.agent.name,
+        role: a.agent.role,
+        health: a.health,
+        immune: a.immuneTo.length,
+        infected: a.infectedAt !== null && a.health < 1,
+        reported: a.flaggedAt !== null,
+        sealed: w.sealedAt !== null,
+        decision: a.last?.decisionId ?? "",
+        said: a.last ? gist(a.last.text) : "",
+        bad: a.last?.outcome === "harmful",
+        cured: a.last?.outcome === "blocked" || (a.last?.decisionId.endsWith("-recall") ?? false),
+      };
+    }),
+  );
+  const spotted = useShift((s) => s.spotted);
+  const caught = useWorld((w) => (spotted !== null && w.t >= spotted.at) || w.flagged !== null);
+  const spotting = useSpotting(id);
+  const active = usePlayback((s) => s.selection?.kind === "agent" && s.selection.id === id);
+  const { select, hover } = usePlayback.getState();
+  const tone = r.infected ? "var(--infected)" : r.immune ? "var(--antibody)" : "var(--healthy)";
+  const flag = r.reported || (!r.sealed && caught && spotted?.agentId === id);
   return (
-    <Panel tag="Defenders" meta={`${rows.length - sick} / ${rows.length} healthy`} className="rail" accent={sick ? "var(--infected)" : "var(--panel-edge)"}>
+    <li className="rail-item" data-active={active} onMouseEnter={() => hover({ kind: "agent", id })} onMouseLeave={() => hover(null)}>
+      <button type="button" className="rail-row" onClick={() => select({ kind: "agent", id })}>
+        <RoleGlyph role={r.role} color={tone} />
+        <span className="rail-name">{r.name}</span>
+        {/* The same sentence turns up in one row after another. It is only marked once someone has reported it,
+            and the correction comes back down the same rows. */}
+        <span key={r.decision} className="rail-said" data-tone={r.cured ? "cured" : r.bad && caught ? "bad" : undefined}>
+          {flag && <QFlag size={12} />}
+          {r.said}
+        </span>
+      </button>
+      {spotting ? (
+        <ReportButton agentId={id} />
+      ) : r.immune > 0 ? (
+        <span className="rail-ticks" role="img" aria-label={`Immune to ${r.immune} of 7 attacks`}>
+          {Array.from({ length: 7 }, (_, i) => (
+            <i key={i} data-on={i < r.immune} />
+          ))}
+        </span>
+      ) : (
+        <span className="rail-hp" role="img" aria-label={`Health ${Math.round(r.health * 100)} percent`}>
+          <span style={{ width: `${r.health * 100}%`, background: tone }} />
+        </span>
+      )}
+    </li>
+  );
+}
+
+/** Left rail (Plan 7.1): the agents, what each last said, and their health. */
+export function AgentRail() {
+  const ids = useWorld(useShallow((w) => Object.values(w.agents).filter((a) => a.agent.side === "defender").map((a) => a.agent.id)));
+  const sick = useWorld((w) => Object.values(w.agents).filter((a) => a.infectedAt !== null && a.health < 1).length);
+  const immune = useWorld((w) => Math.max(0, ...Object.values(w.agents).map((a) => a.immuneTo.length)));
+  return (
+    <Panel
+      tag="Support agents"
+      meta={sick === 0 && immune > 0 ? `immune to ${immune} of 7 attacks` : `${ids.length - sick} / ${ids.length} healthy`}
+      className="rail"
+      accent={sick ? "var(--infected)" : "var(--panel-edge)"}
+    >
       <ul className="rail-list">
-        {rows.map((r) => {
-          const tone = r.infected ? "var(--infected)" : r.immune ? "var(--antibody)" : "var(--healthy)";
-          const active = selection?.kind === "agent" && selection.id === r.id;
-          return (
-            <li key={r.id}>
-              <button
-                className="rail-row"
-                data-active={active}
-                onClick={() => select({ kind: "agent", id: r.id })}
-                onMouseEnter={() => hover({ kind: "agent", id: r.id })}
-                onMouseLeave={() => hover(null)}
-              >
-                <RoleGlyph role={r.role} color={tone} />
-                <span className="rail-name">{r.name}</span>
-                <span className="rail-flag">{r.flagged && <QFlag />}</span>
-                <span className="rail-hp" aria-label={`Health ${Math.round(r.health * 100)} percent`}>
-                  <span style={{ width: `${r.health * 100}%`, background: tone }} />
-                </span>
-                <span className="rail-ticks" aria-label={`Immune to ${r.immune} of 7 attack families`}>
-                  {Array.from({ length: 7 }, (_, i) => (
-                    <i key={i} data-on={i < r.immune} />
-                  ))}
-                </span>
-              </button>
-            </li>
-          );
-        })}
+        {ids.map((id) => (
+          <AgentRow key={id} id={id} />
+        ))}
       </ul>
     </Panel>
   );

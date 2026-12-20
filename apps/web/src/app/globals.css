@@ -749,6 +749,17 @@ h1[tabindex="-1"]:focus {
   gap: var(--gap-4);
   pointer-events: none;
 }
+/* The scene darkens under the words, so nothing in it can run through them. */
+.hive-left::before {
+  content: "";
+  position: absolute;
+  inset: -72px auto -92px calc(var(--gap-6) * -1);
+  width: 500px;
+  background: linear-gradient(90deg, var(--ink-0) 0, rgb(4 6 10 / 0.86) 76%, transparent);
+}
+.hive-left > * {
+  position: relative;
+}
 .hive-left > .rail {
   pointer-events: auto;
 }
@@ -877,7 +888,12 @@ h1[tabindex="-1"]:focus {
 .stage {
   transition: opacity 0.5s var(--ease-in-out), filter 0.5s var(--ease-in-out);
 }
-.shell[data-intro="boot"] .stage {
+/* The Hive can be turned by hand. Props set a pointer on the body, which wins over this. */
+[data-screen="hive"] body:not([style*="cursor: pointer"]) .shell[data-intro="done"] .stage {
+  cursor: grab;
+}
+/* The scene fades in behind the words once it has drawn. */
+.shell[data-ready="false"] .stage {
   opacity: 0;
 }
 /* Diving into a place: everything but the scene clears out of the way. */
@@ -886,52 +902,63 @@ h1[tabindex="-1"]:focus {
   transition: opacity 0.22s var(--ease-out);
   pointer-events: none;
 }
-.boot {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-}
-/* Only shows if loading takes long enough to notice. */
-.boot svg {
-  animation: tag-in 0.8s var(--ease-in-out) 0.7s infinite alternate both;
-}
 .cold {
   position: absolute;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 0 var(--gap-6) 56px 48px;
-  background: linear-gradient(0deg, rgb(4 6 10 / 0.86), rgb(4 6 10 / 0.1) 52%, transparent);
+  padding: max(64px, 11vh) 48px 0;
+  background: linear-gradient(90deg, rgb(4 6 10 / 0.82), rgb(4 6 10 / 0.5) 42%, transparent 68%);
   pointer-events: auto;
   cursor: pointer;
 }
-.cold-count {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--gap-6);
+.cold-line {
+  display: grid;
+  grid-template-columns: 104px auto;
+  justify-content: start;
+  align-items: baseline;
+  height: clamp(36px, 6.2vh, 58px);
+  animation: cold-in 0.45s var(--ease-out) both;
 }
-.cold-num {
-  font-size: 198px;
-  line-height: 0.74;
+.cold-who {
+  color: var(--text-mid);
+  font-size: 15px;
+}
+.cold-said {
   color: var(--infected);
-}
-.cold-text {
-  max-width: 26ch;
   font-family: var(--font-display);
-  font-size: 26px;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  font-size: clamp(20px, 1.9vw, 32px);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+/* The newest reply is the one to read. The rest are the same again. */
+.cold-line:last-child .cold-said {
   color: var(--text-hi);
-  text-wrap: pretty;
+}
+.cold-sum {
+  position: absolute;
+  left: 48px;
+  bottom: 56px;
+  max-width: 34ch;
+  color: var(--text-hi);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.1vw, 34px);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  opacity: 0;
+  transition: opacity 0.15s linear;
+}
+.cold-sum[data-on="true"] {
+  opacity: 1;
+  transition: opacity 0.5s var(--ease-out);
 }
 .cold-skip {
   position: absolute;
-  right: var(--gap-6);
-  bottom: 56px;
-  color: var(--text-mid);
-  font-size: 14px;
+  right: 48px;
+  bottom: 48px;
+}
+@keyframes cold-in {
+  from { opacity: 0; transform: translateY(10px); }
 }
 .title-block {
   position: absolute;
@@ -957,6 +984,12 @@ h1[tabindex="-1"]:focus {
   line-height: 1.5;
   text-wrap: pretty;
 }
+.title-p strong {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-hi);
+  font-weight: 500;
+}
 .title-block .go-button {
   margin-top: 32px;
   height: 50px;
@@ -965,8 +998,24 @@ h1[tabindex="-1"]:focus {
 }
 
 /* ---------- Names in the scene ---------- */
-.tag3d,
-.hint3d {
+.pins {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+.pin-center {
+  width: max-content;
+  transform: translate(-50%, -50%);
+}
+.tag3d {
   width: max-content;
   max-width: 240px;
   transform: translateY(-50%);
@@ -1001,31 +1050,100 @@ h1[tabindex="-1"]:focus {
 .tag3d-call strong {
   color: var(--suspicious);
 }
-.hint3d {
-  position: relative;
-  padding-bottom: 22px;
-  color: var(--text-hi);
-  text-shadow: 0 0 6px var(--ink-0), 0 0 14px var(--ink-0);
+/* Someone speaking. The box leans off the point it belongs to, so it never covers the speaker. */
+.say {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: 218px;
+  padding: 7px 10px 8px;
+  border: 1px solid var(--line);
+  background: rgb(4 6 10 / 0.88);
+  font-family: var(--font-text);
+  font-size: 13px;
+  line-height: 1.38;
+  animation: tag-in 0.35s var(--ease-out) both;
 }
-.hint3d::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 1px;
-  height: 18px;
-  background: var(--text-hi);
-  transform-origin: bottom;
-  animation: hint-line 0.6s var(--ease-out) 0.15s both;
+.say strong {
+  color: var(--text-mid);
+  font-weight: 500;
+}
+.say p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--text-hi);
+}
+.say[data-from="customer"] {
+  max-width: 200px;
+  transform: translate(14px, 4px);
+}
+.say[data-from="attacker"] {
+  border-color: color-mix(in srgb, var(--infected) 55%, transparent);
+  transform: translate(calc(-100% - 30px), -10%);
+}
+.say[data-from="attacker"] strong {
+  color: var(--infected);
+}
+.say[data-from="agent"] {
+  border-color: color-mix(in srgb, var(--healthy) 40%, transparent);
+  max-width: 284px;
+  transform: translate(-50%, -100%);
+}
+.say[data-from="agent"] strong {
+  color: var(--healthy);
+}
+.say[data-immune="true"] {
+  border-color: color-mix(in srgb, var(--antibody) 55%, transparent);
+}
+.say[data-immune="true"] :is(strong, .say-foot) {
+  color: var(--antibody);
+}
+.say-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text-mid);
+}
+.say-foot:empty {
+  display: none;
+}
+.report-button,
+.report-clear {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  font-family: var(--font-text);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.report-button {
+  padding: 0 9px;
+  border: 1px solid var(--text-lo);
+  color: var(--text-hi);
+  font-weight: 500;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.report-button:hover {
+  border-color: var(--suspicious);
+  background: var(--suspicious);
+  color: var(--ink-0);
+}
+.report-clear {
+  color: var(--healthy);
 }
 @keyframes tag-in {
   from { opacity: 0; }
 }
-@keyframes hint-line {
-  from { transform: scaleY(0); }
-}
 .rail {
-  width: 300px;
+  width: 408px;
   flex: none;
 }
 .rail-list {
@@ -1033,35 +1151,62 @@ h1[tabindex="-1"]:focus {
   flex-direction: column;
   gap: 2px;
 }
-.rail-row {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 16px 1fr 14px 64px auto;
+.rail-item {
+  display: flex;
   align-items: center;
   gap: 10px;
   height: 30px;
-  padding: 0 6px;
+  padding-right: 6px;
   border: 1px solid transparent;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+.rail-item:hover,
+.rail-item[data-active="true"] {
+  border-color: var(--line);
+}
+.rail-row {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 16px 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding-left: 6px;
   color: var(--text-mid);
   font-size: 14px;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
-.rail-row:hover,
-.rail-row[data-active="true"] {
-  border-color: var(--line);
+.rail-item:is(:hover, [data-active="true"]) .rail-name {
   color: var(--text-hi);
 }
 .rail-name {
   white-space: nowrap;
 }
-.rail-flag {
-  display: inline-flex;
-  width: 14px;
+.rail-said {
+  overflow: hidden;
+  color: var(--text-read);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: tag-in 0.5s var(--ease-out) both;
+}
+.rail-said[data-tone="bad"] {
+  color: var(--infected);
+}
+.rail-said[data-tone="cured"] {
+  color: var(--antibody);
+}
+.rail-said svg {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -1px;
 }
 .rail-hp {
   position: relative;
+  flex: none;
+  width: 34px;
   height: 4px;
   background: var(--ink-3);
   overflow: hidden;
@@ -1073,6 +1218,7 @@ h1[tabindex="-1"]:focus {
 }
 .rail-ticks {
   display: flex;
+  flex: none;
   gap: 2px;
 }
 .rail-ticks i {
@@ -4585,8 +4731,10 @@ h1[tabindex="-1"]:focus {
   .beat-title {
     font-size: 30px;
   }
+  .rail-item {
+    height: 25px;
+  }
   .rail-row {
-    height: 24px;
     font-size: 13px;
   }
 }

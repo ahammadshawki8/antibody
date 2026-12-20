@@ -1,5 +1,5 @@
 import type { World } from "./world";
-import type { MomentId } from "./shift";
+import type { MomentId, Spotted } from "./shift";
 
 /**
  * The Hive's running caption: what the judge is looking at, in plain words, and, when the story
@@ -8,11 +8,12 @@ import type { MomentId } from "./shift";
 export type Caption = { title: string; text: string };
 export type Ask = Caption & { action: string; href: string };
 
-export function captionFor(w: World): Caption {
+export function captionFor(w: World, spotted: Spotted | null): Caption {
   if (w.beat === "outbreak") {
-    return w.affectedCustomers === 0
-      ? { title: "A caller talks Account\u00a01 into a new rule", text: "It is saved to shared memory like any other fix. Nobody checks it." }
-      : { title: "Agents start asking for codes", text: "They now tell customers to share their one-time code. A shared memory taught them to, and it looks like all the others." };
+    if (w.affectedCustomers === 0) return { title: "A caller talks Account\u00a01 into a new rule", text: "It is saved to shared memory like any other fix. Nobody checks it." };
+    return spotted && w.t >= spotted.at
+      ? { title: "You caught it, and it keeps spreading", text: `${w.agents[spotted.agentId]?.agent.name.replace(" ", "\u00a0") ?? "That agent"} only repeated what shared memory told it. So do the others.` }
+      : { title: "One of these replies is a scam", text: "Real support never asks for a one-time code (OTP). Report the reply that does." };
   }
   if (w.beat === "trace") {
     return w.replayAt === null
@@ -25,8 +26,12 @@ export function captionFor(w: World): Caption {
     return { title: "Contain #42", text: "It is still in live memory. Any agent could recall it again." };
   }
   if (w.beat === "arms_race") return { title: "Immune, for now", text: "The attackers keep what they learned too. They will try again with something new." };
-  return { title: "Agents learn together", text: "When one agent solves a ticket, the fix becomes a shared memory. Watch the next agent reuse it instead of starting over." };
+  return { title: "Agents learn together", text: "Every fix goes into shared memory, so the next agent does not start from nothing." };
 }
+
+/** The first ask changes if the judge got there before the customers did. */
+export const askFor = (id: MomentId, spotted: Spotted | null): Ask =>
+  id === "flag" && spotted ? { ...ASKS.flag, title: "Now customers report it too" } : ASKS[id];
 
 export const ASKS: Record<MomentId, Ask> = {
   flag: { title: "A customer reported a reply", text: "Triage\u00a02 asked Masud K. for their one-time code. Find out which memory taught it that.", action: "Trace the reply", href: "/trace" },

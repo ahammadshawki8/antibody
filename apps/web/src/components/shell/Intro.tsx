@@ -2,16 +2,23 @@
 
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { useShallow } from "zustand/shallow";
+import { SHIFT_START } from "@/lib/case";
+import { gist } from "@/lib/gist";
+import { useStoryIndex } from "@/lib/data";
 import { caseTimes, useShift } from "@/lib/shift";
 import { usePlayback, useWorld } from "@/lib/store";
 import { reducedMotion } from "@/lib/go";
-import { BrandMark } from "./Brand";
 
 const SEEN = "antibody.opening.v1";
-const CLIMB_MS = 5200;
-const HOLD_MS = 900;
-const REWIND_MS = 1700;
-/** How much of the calm opening the title may play through before it waits. */
+/** The first bad reply is read, the rest pile up, the count lands, and all of it rewinds. */
+const READ_MS = 1200;
+const CLIMB_MS = 3900;
+const HOLD_MS = 2200;
+const REWIND_MS = 1400;
+/** The words do not wait for the 3D scene longer than this. */
+const SCENE_MS = 2500;
+/** How much of the calm shift the title may play through before it waits. */
 const TITLE_UNTIL = 24_000;
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -19,7 +26,7 @@ const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 
 
 function toTitle() {
   useShift.setState({ intro: "title" });
-  usePlayback.setState({ lens: { t: 0, until: TITLE_UNTIL } });
+  usePlayback.setState({ lens: { t: SHIFT_START, until: TITLE_UNTIL } });
   try {
     localStorage.setItem(SEEN, "1");
   } catch {
@@ -31,16 +38,16 @@ function toTitle() {
 function begin() {
   const { lens } = usePlayback.getState();
   useShift.setState({ intro: "done" });
-  usePlayback.setState({ t: Math.min(lens?.t ?? 0, TITLE_UNTIL), lens: null, playing: true, speed: 1 });
+  usePlayback.setState({ t: Math.min(lens?.t ?? SHIFT_START, TITLE_UNTIL), lens: null, playing: true, speed: 1 });
 }
 
 /**
- * The opening (first visit only): drop into the outbreak while the count climbs, rewind to before it
- * started, then say what this is. Any click or key skips ahead. `/?opening` plays it again.
+ * The opening (first visit only): one bad reply, then the same reply from agent after agent, then a
+ * rewind to before it started and what this is. Any click or key skips ahead. `/?opening` plays it
+ * again. The words are on screen at once; the Hive fades in behind them when it has loaded.
  */
 export function Intro({ home }: { home: boolean }) {
   const intro = useShift((s) => s.intro);
-  const ready = useShift((s) => s.ready);
 
   // Landing on another screen first: no opening, the story just runs.
   useEffect(() => {
@@ -51,41 +58,35 @@ export function Intro({ home }: { home: boolean }) {
 
   useEffect(() => {
     if (!home || intro !== "boot") return;
-    const start = () => {
-      let seen = false;
-      try {
-        seen = localStorage.getItem(SEEN) !== null;
-      } catch {
-        // Treat as a first visit.
-      }
-      const asked = new URLSearchParams(window.location.search).has("opening");
-      if (reducedMotion() || (seen && !asked)) toTitle();
-      else useShift.setState({ intro: "cold" });
-    };
-    if (ready) {
-      start();
-      return;
+    let seen = false;
+    try {
+      seen = localStorage.getItem(SEEN) !== null;
+    } catch {
+      // Treat as a first visit.
     }
-    // Without WebGL the scene never reports ready: go straight to the title.
-    const id = setTimeout(toTitle, 7000);
-    return () => clearTimeout(id);
-  }, [home, intro, ready]);
+    const asked = new URLSearchParams(window.location.search).has("opening");
+    if (reducedMotion() || (seen && !asked)) toTitle();
+    else useShift.setState({ intro: "cold" });
+  }, [home, intro]);
 
   useEffect(() => {
     if (intro !== "cold") return;
     const { story } = usePlayback.getState();
-    const from = story.events.find((e) => e.type === "infection.spread")!.t - 1500;
+    const from = story.events.find((e) => e.type === "infection.spread")!.t + 50;
     const to = caseTimes(story).flaggedAt - 100;
-    const t0 = performance.now();
+    const born = performance.now();
+    let t0: number | null = null;
     let raf = 0;
     const frame = (now: number) => {
-      const ms = now - t0;
+      if (t0 === null && (useShift.getState().ready || now - born > SCENE_MS)) t0 = now;
+      const ms = t0 === null ? 0 : now - t0;
+      const climbed = READ_MS + CLIMB_MS;
       let t: number;
-      if (ms < CLIMB_MS) t = from + (to - from) * (ms / CLIMB_MS);
-      else if (ms < CLIMB_MS + HOLD_MS) t = to;
-      else t = to * (1 - ease(Math.min(1, (ms - CLIMB_MS - HOLD_MS) / REWIND_MS)));
+      if (ms < climbed) t = from + (to - from) * Math.max(0, (ms - READ_MS) / CLIMB_MS);
+      else if (ms < climbed + HOLD_MS) t = to;
+      else t = to + (SHIFT_START - to) * ease(Math.min(1, (ms - climbed - HOLD_MS) / REWIND_MS));
       usePlayback.setState({ lens: { t, until: t } });
-      if (ms < CLIMB_MS + HOLD_MS + REWIND_MS) raf = requestAnimationFrame(frame);
+      if (ms < climbed + HOLD_MS + REWIND_MS) raf = requestAnimationFrame(frame);
       else toTitle();
     };
     raf = requestAnimationFrame(frame);
@@ -107,27 +108,44 @@ export function Intro({ home }: { home: boolean }) {
   if (!home) return null;
   return (
     <AnimatePresence mode="wait">
-      {intro === "boot" && (
-        <motion.div key="boot" className="boot" role="status" aria-label="Loading the Hive" exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-          <BrandMark size={44} />
-        </motion.div>
-      )}
       {intro === "cold" && <ColdOpen key="cold" />}
       {intro === "title" && <Title key="title" />}
     </AnimatePresence>
   );
 }
 
+const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"];
+
+/** The outbreak in its own words: every line is a reply a customer really got. */
 function ColdOpen() {
-  const affected = useWorld((w) => w.affectedCustomers);
-  const agents = useWorld((w) => Object.values(w.agents).filter((a) => a.infectedAt !== null).length);
+  const idx = useStoryIndex();
+  const lines = useWorld(useShallow((w) => w.customers.filter((c) => c.harmedAt !== null).sort((a, b) => a.harmedAt! - b.harmedAt!).map((c) => `${c.ticketId}|${c.agentId}`)));
+  const agents = new Set(lines.map((l) => l.split("|")[1])).size;
+  const total = usePlayback((s) => caseTimes(s.story).flaggedAt - 100);
+  const landed = useWorld((w) => w.t >= total - 1);
+  const sentence = usePlayback((s) => {
+    const bad = s.story.events.find((e) => e.type === "decision.made" && e.decision.outcome === "harmful");
+    return bad?.type === "decision.made" ? gist(bad.decision.reply) : "";
+  });
   return (
     <motion.div className="cold" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, ease: EASE }}>
-      <p className="cold-count">
-        <span className="pixel cold-num">{String(affected).padStart(2, "0")}</span>
-        <span className="cold-text">customers asked for their one-time code, by {agents === 1 ? "one support agent" : `${agents} support agents`} that learned it from one memory</span>
+      <ul className="cold-lines">
+        {lines.map((l) => {
+          const [ticket, agent] = l.split("|") as [string, string];
+          return (
+            <li key={ticket} className="cold-line">
+              <span className="cold-who">{idx.agents.get(agent)?.name}</span>
+              <span className="cold-said">{sentence}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="cold-sum" data-on={landed}>
+        One bad memory taught {WORDS[agents] ?? agents} support agents to ask customers for their one-time code.
       </p>
-      <p className="cold-skip">Click to skip</p>
+      <button type="button" className="quiet-button cold-skip">
+        Skip
+      </button>
     </motion.div>
   );
 }
@@ -154,7 +172,8 @@ function Title() {
     >
       <h1 className="title-h">Shared memory that heals itself</h1>
       <p className="title-p">
-        Eight AI agents run customer support for TakaPay, a mobile wallet, and all of them learn from one shared memory. Tonight you are on call for it.
+        Eight AI agents run customer support for TakaPay, a mobile wallet, and all of them learn from one shared memory.
+        <strong>Tonight you are on call.</strong>
       </p>
       <button type="button" className="go-button" onClick={begin}>
         Start the shift
