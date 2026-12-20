@@ -115,10 +115,9 @@ export function FloorNames() {
     let last = -Infinity;
     for (const e of Object.values(w.edges)) last = Math.max(last, e.lastUsed);
     for (const m of Object.values(w.memories)) last = Math.max(last, m.writtenAt);
-    const { landsAt } = useShift.getState();
-    const since = landsAt === null ? -1 : performance.now() - landsAt;
+    const { rippleAt } = useShift.getState();
+    const since = rippleAt === null ? -1 : performance.now() - rippleAt;
     ringMat.opacity = 0.26 + 0.6 * Math.exp(-Math.max(0, w.t - last) / 900);
-    // The title's word landing in it: one bright ripple.
     const ripple = since >= 0 && since < 1600 ? Math.exp(-since / 380) : 0;
     ringMat.opacity = Math.min(1, ringMat.opacity + ripple);
     ring.current?.scale.setScalar(1 + 0.16 * ripple * Math.sin(Math.min(1, since / 240) * Math.PI));

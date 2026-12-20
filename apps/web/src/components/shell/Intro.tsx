@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { RoleGlyph } from "@/components/hud/AgentRail";
 import { SHIFT_START, TITLE_UNTIL } from "@/lib/case";
 import { ringOnScreen } from "@/lib/hive";
 import { gist } from "@/lib/gist";
@@ -9,12 +10,13 @@ import { useStoryIndex } from "@/lib/data";
 import { caseTimes, useShift, type Cue } from "@/lib/shift";
 import { usePlayback } from "@/lib/store";
 import { reducedMotion } from "@/lib/go";
+import { Heals, StartButton } from "./Cells";
 
 const SEEN = "antibody.opening.v1";
 /** One reply is read, it spreads, and it is traced back to one memory. Then the title rewinds all of it. */
-const READ_MS = 1300;
+const READ_MS = 2200;
 const SPREAD_MS = 3000;
-const LINE_MS = 3000;
+const LINE_MS = 2800;
 const REWIND_MS = 1500;
 /** The words do not wait for the 3D scene longer than this. */
 const SCENE_MS = 2500;
@@ -37,7 +39,7 @@ function toTitle() {
 /** The shift begins: the story carries on from wherever the title left it. */
 function begin() {
   const at = usePlayback.getState().lens?.t ?? SHIFT_START;
-  useShift.setState({ intro: "done", landsAt: reducedMotion() ? null : performance.now() + DROP_MS });
+  useShift.setState({ intro: "done", rippleAt: reducedMotion() ? null : performance.now() + DROP_MS });
   // Started before the rewind was over: then it starts where the rewind was going.
   usePlayback.setState({ t: at <= TITLE_UNTIL ? at : SHIFT_START, lens: null, playing: true, speed: 1 });
 }
@@ -138,6 +140,36 @@ export function Intro({ home }: { home: boolean }) {
 
 const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"];
 
+/** The customer gets this far. The film moves on before the code is complete. */
+const CODE = ["4", "8", "1", "", "", ""];
+const KEYS_MS = [1050, 1330, 1700];
+
+/** The customer's side of the chat: the six digits the reply is after, going in one by one. */
+function Typing({ who }: { who: string }) {
+  const [typed, setTyped] = useState(0);
+  useEffect(() => {
+    const keys = KEYS_MS.map((ms, i) => setTimeout(() => setTyped(i + 1), ms));
+    return () => keys.forEach(clearTimeout);
+  }, []);
+  return (
+    <div className="cold-reply">
+      <span className="cold-code" aria-hidden>
+        {CODE.map((digit, i) => (
+          <span key={i} className="cold-cell" data-on={i < typed} data-caret={i === typed}>
+            {i < typed && <b className="pixel">{digit}</b>}
+          </span>
+        ))}
+      </span>
+      <span className="cold-typing">
+        <strong>{who}</strong> is typing the code
+      </span>
+    </div>
+  );
+}
+
+/** The thing being asked for stands out, in the colour the digits are typed in. */
+const asking = (text: string) => text.split(/(OTP)/).map((part, i) => (part === "OTP" ? <em key={i}>{part}</em> : part));
+
 function ColdOpen() {
   const cue = useShift((s) => s.cue);
   const here = useIsPresent();
@@ -147,6 +179,7 @@ function ColdOpen() {
     const bad = story.events.flatMap((e) => (e.type === "decision.made" && e.decision.outcome === "harmful" ? [e.decision] : []));
     return { reply: bad[0], count: new Set(bad.map((d) => d.agentId)).size };
   }, [story]);
+  const agent = idx.agents.get(reply?.agentId ?? "");
   const customer = story.events.find((e) => e.type === "ticket.opened" && e.ticket.id === reply?.ticketId);
   return (
     <motion.div
@@ -157,11 +190,15 @@ function ColdOpen() {
       exit={{ opacity: 0, transition: { duration: 0.25, delay: 0.45 } }}
     >
       <figure className="cold-quote">
-        <blockquote>{reply && gist(reply.reply)}</blockquote>
-        <figcaption>
-          {idx.agents.get(reply?.agentId ?? "")?.name}, support agent
-          {customer?.type === "ticket.opened" && `, to ${customer.ticket.customer}`}
-        </figcaption>
+        <div className="cold-msg">
+          <div className="cold-from">
+            {agent && <RoleGlyph role={agent.role} />}
+            <strong>{agent?.name}</strong>
+            <span>TakaPay support</span>
+          </div>
+          <blockquote>{reply && asking(gist(reply.reply))}</blockquote>
+        </div>
+        {customer?.type === "ticket.opened" && <Typing who={customer.ticket.customer} />}
       </figure>
       {cue === "line" && (
         <p className="cold-line">
@@ -206,6 +243,8 @@ function drop(el: HTMLElement) {
   });
   el.animate(steps, { duration: DROP_MS, easing: "cubic-bezier(0.6, 0, 0.75, 0.6)", fill: "forwards" });
 }
+
+const CALL = "Tonight: you are on call";
 
 function Title() {
   const word = useRef<HTMLSpanElement>(null);
@@ -254,15 +293,15 @@ function Title() {
         <span ref={word} className="title-carried">
           memory
         </span>{" "}
-        <span>that</span> <span>heals</span> <span>itself</span>
+        <span>that</span> <Heals delay={flying ? 2600 : 1800}>heals</Heals> <span>itself</span>
       </h1>
       <p className="title-p">
         Eight AI agents run customer support for TakaPay, a mobile wallet, and all of them learn from one shared memory.
-        <strong>Tonight you are on call.</strong>
       </p>
-      <button type="button" className="go-button" onClick={begin}>
-        Start the shift
-      </button>
+      <p className="title-call" data-text={CALL}>
+        {CALL}
+      </p>
+      <StartButton onClick={begin}>Start the shift</StartButton>
     </motion.div>
   );
 }

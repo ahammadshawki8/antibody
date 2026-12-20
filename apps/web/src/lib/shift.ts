@@ -21,8 +21,8 @@ export type Dive = { href: string; at: [number, number, number] };
 
 export type ShiftState = {
   intro: Intro;
-  /** Wall clock (ms) when the title's word "memory" drops into the shared memory ring. */
-  landsAt: number | null;
+  /** Wall clock (ms) when the shared memory ring next ripples: the title's "memory" lands in it, or its button is touched. */
+  rippleAt: number | null;
   cue: Cue;
   /** The 3D scene has drawn its first frames. */
   ready: boolean;
@@ -66,7 +66,7 @@ const FRESH = {
   deskTicket: null,
 } satisfies Partial<ShiftState>;
 
-export const useShift = create<ShiftState>(() => ({ intro: "boot", landsAt: null, cue: "quote", ready: false, dive: null, ...FRESH }));
+export const useShift = create<ShiftState>(() => ({ intro: "boot", rippleAt: null, cue: "quote", ready: false, dive: null, ...FRESH }));
 
 export const resetShift = () => useShift.setState(FRESH);
 

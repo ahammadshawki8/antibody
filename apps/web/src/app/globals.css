@@ -954,41 +954,166 @@ h1[tabindex="-1"]:focus {
   opacity: 0;
   transition-delay: 0s;
 }
-/* One reply, alone. It falls into the memory that will repeat it, which is exactly behind its centre. */
+/* One exchange, alone: what the agent says and what the customer is about to do. Both fall into the
+   memory that will repeat it, which is exactly behind the centre. */
 .cold-quote {
   position: absolute;
   z-index: 1;
   top: 48%;
   left: 50%;
-  width: min(92vw, 17em);
-  font-size: clamp(34px, min(5vw, 10vh), 92px);
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.34em;
+  width: max-content;
+  max-width: 92vw;
+  font-size: clamp(32px, min(4.7vw, 9.4vh), 88px);
   transform: translate(-50%, -50%);
 }
+/* The same box agents speak in on the Hive. It points at the one who is speaking. */
+.cold-msg {
+  --edge: color-mix(in srgb, var(--healthy) 55%, transparent);
+  position: relative;
+  padding: 0.36em 0.62em 0.46em 0.56em;
+  border: 1px solid var(--edge);
+  background: var(--ink-1);
+  transform-origin: 100% 34%;
+  animation: cold-open 0.5s var(--ease-out) both;
+}
+.cold-msg::after {
+  content: "";
+  position: absolute;
+  top: 0.62em;
+  right: -0.235em;
+  width: 0.46em;
+  height: 0.46em;
+  border: solid var(--edge);
+  border-width: 1px 1px 0 0;
+  background: var(--ink-1);
+  transform: rotate(45deg) skew(12deg, 12deg);
+}
+.cold-from {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 0.3em;
+  color: var(--healthy);
+  font-size: max(16px, 0.31em);
+  line-height: 1.2;
+}
+.cold-from svg {
+  width: auto;
+  height: 1.3em;
+}
+.cold-from strong {
+  font-weight: 600;
+}
+.cold-from span {
+  color: var(--text-read);
+}
 .cold-quote blockquote {
+  max-width: 11.45em;
   color: var(--text-hi);
   font-family: var(--font-display);
   font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1.04;
   text-wrap: balance;
-  animation: cold-speak 0.7s var(--ease-out) both;
+  animation: cold-speak 0.65s var(--ease-out) 0.16s both;
 }
-.cold-quote figcaption {
-  margin-top: 22px;
-  color: var(--text-mid);
-  font-size: 17px;
-  transition: opacity 0.15s linear;
+.cold-quote em {
+  color: var(--suspicious);
+  font-style: normal;
+}
+.cold-reply {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  animation: cold-answer 0.5s var(--ease-out) 0.62s both;
+}
+.cold-code {
+  display: flex;
+  gap: 5px;
+}
+/* A slot of the code is a cell of the Hive. */
+.cold-cell {
+  --hex: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: max(40px, 0.74em);
+  height: max(46px, 0.85em);
+  clip-path: var(--hex);
+  background: var(--text-lo);
+}
+.cold-cell::before {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  clip-path: var(--hex);
+  background: var(--ink-1);
+}
+.cold-cell[data-on="true"] {
+  background: var(--suspicious);
+}
+.cold-cell[data-on="true"]::before {
+  background: color-mix(in srgb, var(--suspicious) 14%, var(--ink-1));
+}
+.cold-cell b {
+  position: relative;
+  color: var(--suspicious);
+  font-size: 33px;
+  font-weight: 400;
+  line-height: 1;
+  animation: cold-key 0.28s var(--ease-out) both;
+}
+/* The pixel face stays on its own grid, so it steps instead of scaling. */
+@media (min-width: 1600px) and (min-height: 850px) {
+  .cold-cell b {
+    font-size: 44px;
+  }
+}
+.cold-cell[data-caret="true"] {
+  background: var(--text-hi);
+}
+.cold-cell[data-caret="true"]::after {
+  content: "";
+  position: relative;
+  width: 2px;
+  height: 22px;
+  background: var(--text-hi);
+  animation: cold-caret 0.9s steps(1) infinite;
+}
+.cold-typing {
+  color: var(--text-read);
+  font-size: max(16px, 0.31em);
+  line-height: 1.2;
+}
+.cold-typing strong {
+  color: var(--text-hi);
+  font-weight: 600;
 }
 .cold:not([data-cue="quote"]) .cold-quote {
   animation: cold-fall 0.42s cubic-bezier(0.7, 0, 0.9, 0.45) forwards;
 }
-.cold:not([data-cue="quote"]) .cold-quote blockquote {
-  color: var(--infected);
-  transition: color 0.2s linear;
+/* What it really was, seen on the way down. */
+.cold:not([data-cue="quote"]) .cold-msg {
+  --edge: var(--infected);
 }
-.cold:not([data-cue="quote"]) .cold-quote figcaption {
-  opacity: 0;
+.cold:not([data-cue="quote"]) :is(.cold-quote blockquote, .cold-quote em, .cold-from) {
+  color: var(--infected);
+  transition: color 0.16s linear;
+}
+@keyframes cold-open {
+  from { opacity: 0; transform: scale(0.72); }
+}
+@keyframes cold-answer {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@keyframes cold-key {
+  from { opacity: 0; transform: scale(1.7); }
+}
+@keyframes cold-caret {
+  50% { opacity: 0; }
 }
 @keyframes cold-speak {
   from { clip-path: inset(-10% 100% -20% 0); }
@@ -1101,8 +1226,7 @@ h1[tabindex="-1"]:focus {
 }
 .title-h > span:not(.title-carried),
 .title-block:not([data-flying="true"]) .title-carried,
-.title-block > :is(.title-p, .go-button),
-.title-p strong {
+.title-block > :is(.title-p, .title-call, .start) {
   animation: title-gather 0.85s var(--ease-out) both;
 }
 .title-h > span:nth-child(1) { animation-delay: var(--wait); }
@@ -1111,18 +1235,15 @@ h1[tabindex="-1"]:focus {
 .title-h > span:nth-child(4) { animation-delay: calc(var(--wait) + 0.21s); }
 .title-h > span:nth-child(5) { animation-delay: calc(var(--wait) + 0.28s); }
 .title-block > .title-p { animation-delay: calc(var(--wait) + 0.4s); }
-.title-p strong { animation-delay: calc(var(--wait) + 0.52s); }
-.title-block > .go-button { animation-delay: calc(var(--wait) + 0.62s); }
+.title-block > .title-call { animation-delay: calc(var(--wait) + 0.54s); }
+.title-block > .start { animation-delay: calc(var(--wait) + 0.66s); }
 /* Off they go, clearing the space before the panels come up in it. */
 .title-block[data-leaving="true"] {
   pointer-events: none;
 }
 .title-block[data-leaving="true"] .title-h > span:not(.title-carried),
-.title-block[data-leaving="true"] > :is(.title-p, .go-button) {
+.title-block[data-leaving="true"] > :is(.title-p, .title-call, .start) {
   animation: title-scatter 0.3s cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
-}
-.title-block[data-leaving="true"] .title-p strong {
-  animation: none;
 }
 @keyframes title-scatter {
   to { opacity: 0; transform: translateX(-18px); filter: blur(10px); }
@@ -1131,7 +1252,8 @@ h1[tabindex="-1"]:focus {
   from { opacity: 0; transform: translateY(22px); filter: blur(10px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .title-block * {
+  .title-block *,
+  .title-call::before {
     animation: none !important;
   }
 }
@@ -1143,17 +1265,80 @@ h1[tabindex="-1"]:focus {
   line-height: 1.5;
   text-wrap: pretty;
 }
-.title-p strong {
-  display: block;
-  margin-top: 6px;
-  color: var(--text-hi);
-  font-weight: 500;
+/* The letters are drawn on the canvas, cell by cell. The real word stays underneath for everyone else. */
+.title-heals {
+  position: relative;
 }
-.title-block .go-button {
-  margin-top: 32px;
-  height: 50px;
-  padding: 0 26px;
+.title-heals[data-live="true"] {
+  color: transparent;
+}
+.title-heals canvas {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  pointer-events: none;
+}
+/* Your part in it, lit by the same light as the Hive. The glow breathes like the agents' rings. */
+.title-call {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 22px;
+  color: color-mix(in srgb, var(--healthy) 84%, white);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2vw, 30px);
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--healthy) 42%, transparent);
+}
+.title-call::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: var(--healthy);
+  text-shadow: none;
+  filter: blur(13px);
+  animation: call-glow 4.4s ease-in-out infinite alternate;
+}
+@keyframes call-glow {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+/* The clip cuts a glow off the button itself, so its light comes from the wrapper. */
+.start {
+  display: block;
+  width: max-content;
+  margin-top: 28px;
+  transition: filter 0.5s var(--ease-out);
+}
+.start:has(.go-button:is(:hover, :focus-visible)) {
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--healthy) 60%, transparent));
+}
+.start .go-button {
+  position: relative;
+  height: 52px;
+  padding: 0 28px;
   font-size: 16px;
+  transition: scale 0.2s var(--ease-out);
+}
+.start .go-button:active {
+  scale: 0.97;
+}
+/* The cells do the filling. */
+.start .go-button[data-cells="true"] {
+  border: 0;
+  background: var(--text-hi);
+}
+.start .go-button canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.start .go-button > span {
+  position: relative;
 }
 
 /* ---------- Names in the scene ---------- */
