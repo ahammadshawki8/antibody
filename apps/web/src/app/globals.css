@@ -452,6 +452,18 @@ body {
   gap: 8px;
   margin-left: auto;
 }
+/* On a narrow window the mark alone names the product, so nothing at the far end is pushed out. */
+@media (max-width: 960px) {
+  .topbar {
+    gap: var(--gap-3);
+  }
+  .wordmark > span {
+    display: none;
+  }
+  .nav-link {
+    white-space: nowrap;
+  }
+}
 .sound-toggle {
   width: 32px;
   padding: 0;
@@ -795,14 +807,6 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-}
-/* Long screens scroll between the top bar and the timeline: content fades out at both edges
-   instead of being sliced off, and the scrollbar is a quiet hairline in the screen's dye. */
-.lab {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--sig) 35%, var(--line)) transparent;
-  mask-image: linear-gradient(to bottom, transparent 0, black 14px, black calc(100% - 22px), transparent 100%);
-  scroll-padding-block: 24px;
 }
 @media (prefers-reduced-motion: reduce) {
   .screen-page *,
@@ -3696,11 +3700,6 @@ h1[tabindex="-1"]:focus {
     opacity: 1;
   }
 }
-.ctx-hit-top {
-  display: flex;
-  align-items: baseline;
-  gap: var(--gap-2);
-}
 
 @media (max-width: 1320px) {
   .turn-case .case-verdict {
@@ -4157,7 +4156,9 @@ h1[tabindex="-1"]:focus {
 }
 /* While it is carried, the way it is going fills up. */
 .gate[data-toward="vault"] .gate-rail[data-side="vault"] i,
-.gate[data-toward="shared"] .gate-rail[data-side="shared"] i {
+.gate[data-toward="shared"] .gate-rail[data-side="shared"] i,
+.gate:has(.fact[data-side="vault"]:hover) .gate-rail[data-on="true"][data-side="vault"] i,
+.gate:has(.fact[data-side="shared"]:hover) .gate-rail[data-on="true"][data-side="shared"] i {
   animation: none;
   opacity: 1;
 }
@@ -4205,13 +4206,56 @@ h1[tabindex="-1"]:focus {
 .gate-facts {
   display: flex;
   justify-content: center;
-  gap: 8px 34px;
-  margin-top: 6px;
+  gap: 8px;
+  margin-top: 2px;
+  perspective: 900px;
 }
-.gate-facts > div {
-  max-width: 310px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+.fact {
+  --side: var(--text-mid);
+  position: relative;
+  max-width: 320px;
+  padding: 7px 13px 8px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--side) 34%, var(--line));
+  background: linear-gradient(165deg, color-mix(in srgb, var(--side) 11%, var(--ink-2)), var(--ink-1) 75%);
+  transform: rotateX(calc(var(--lean-x, 0) * 14deg)) rotateY(calc(var(--lean-y, 0) * 14deg));
+  transition: transform 0.18s var(--ease-out), border-color var(--dur-mid) var(--ease-out);
+}
+.fact[data-side="vault"] {
+  --side: #ff4d82;
+}
+.fact[data-side="shared"] {
+  --side: var(--healthy);
+}
+.fact:hover {
+  border-color: var(--side);
+}
+.fact::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle 130px at var(--light-x, 50%) var(--light-y, 0%), color-mix(in srgb, var(--side) 24%, transparent), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-mid) var(--ease-out);
+}
+.fact[data-lit="true"]::after {
+  opacity: 1;
+}
+/* The side a card speaks for: the same chevron as on the way there. */
+.fact[data-side] dt::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 8px 1px 2px;
+  border: solid var(--side);
+  border-width: 2px 2px 0 0;
+  rotate: -135deg;
+}
+.fact[data-side="shared"] dt::before {
+  margin: 0 8px 1px -1px;
+  rotate: 45deg;
 }
 .gate-facts dt {
   color: var(--text-mid);
@@ -4223,6 +4267,14 @@ h1[tabindex="-1"]:focus {
   font-size: 15px;
   line-height: 1.4;
   text-wrap: pretty;
+}
+.gate-family svg {
+  margin-block: -4px;
+}
+@media (max-height: 700px) {
+  .gate-words {
+    gap: 7px;
+  }
 }
 .gate-family {
   display: inline-flex;
@@ -4279,6 +4331,63 @@ h1[tabindex="-1"]:focus {
 }
 .gate-words > .go-button {
   margin-top: 6px;
+}
+
+/* Nothing left: shared memory fills the page, and the one gap in it has the shape of what was taken out. */
+.gate-field {
+  position: absolute;
+  inset: -64px -24px -84px;
+  pointer-events: none;
+}
+.gate-stage,
+.gate > .trace-head {
+  position: relative;
+}
+.gate-gap {
+  position: relative;
+  display: block;
+  width: calc(var(--ring) * 1.54);
+  height: calc(var(--ring) * 1.54);
+  margin: calc(var(--ring) * -0.12);
+  border-radius: 50%;
+  cursor: pointer;
+}
+/* The field makes room for the words, so their boxes must be no wider than they are. */
+.gate[data-done="true"] :is(.screen-title, .screen-sub) {
+  width: fit-content;
+}
+.gate-gap:focus-visible {
+  outline-offset: -14px;
+}
+.gate-table[hidden] {
+  display: none;
+}
+.gate[data-done="true"] .gate-words {
+  flex: none;
+  gap: 4px;
+  width: auto;
+  padding: 2px 10px;
+}
+.gate-after-all {
+  max-width: 52ch;
+  color: var(--text-read);
+  font-size: 15.5px;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+.gate[data-done="true"] .gate-words > .go-button {
+  margin-top: 12px;
+}
+.gate-note {
+  color: var(--suspicious);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--suspicious) 45%, transparent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.gate-note:hover {
+  text-decoration-color: currentColor;
 }
 
 /* Memories that are not on the table */
@@ -4382,8 +4491,9 @@ button.socket:focus-visible {
   .gate-tray > p {
     font-size: 15px;
   }
-  .gate-facts > div {
-    max-width: 330px;
+  .fact {
+    max-width: 350px;
+    padding: 12px 18px 13px;
   }
   .gate-words {
     gap: 14px;
@@ -4420,9 +4530,6 @@ button.socket:focus-visible {
   font-size: 13px;
   font-weight: 500;
 }
-.chart-end-quiet {
-  fill: var(--text-lo);
-}
 .chart-end-n {
   font-family: var(--font-data);
   font-variation-settings: "wdth" 87.5;
@@ -4444,6 +4551,13 @@ button.socket:focus-visible {
   stroke-width: 1.5;
   stroke-dasharray: 5 5;
   opacity: 0.75;
+}
+.chart-miss {
+  fill: rgb(233 239 243 / 0.09);
+  animation: tag-in 0.8s var(--ease-out) both;
+}
+.chart-area {
+  fill: rgb(255 45 111 / 0.09);
 }
 .chart-cross {
   stroke: var(--text-mid);
@@ -4525,7 +4639,7 @@ button.socket:focus-visible {
 }
 
 /* ---------- Arms Race: the battle, and what it added up to ---------- */
-.arms {
+:is(.arms, .lab) {
   position: absolute;
   top: 64px;
   bottom: 84px;
@@ -4539,11 +4653,12 @@ button.socket:focus-visible {
     "left side";
   gap: 12px 36px;
 }
-.arms .screen-sub {
+:is(.arms, .lab) .screen-sub {
   max-width: none;
   min-height: 1.45em;
 }
 .arms-left {
+  position: relative;
   grid-area: left;
   display: flex;
   flex-direction: column;
@@ -4555,6 +4670,11 @@ button.socket:focus-visible {
   flex: 1;
   flex-direction: column;
   min-height: 0;
+}
+.arms-ground {
+  position: absolute;
+  inset: 0 -18px 0 -24px;
+  pointer-events: none;
 }
 .arena-slot {
   position: relative;
@@ -4629,6 +4749,64 @@ button.socket:focus-visible {
 .arena-cell[data-on="true"][data-shut="true"] .arena-tip {
   border-color: var(--antibody);
 }
+/* The result in four tickets. Each one plays its round again. */
+.tickets {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  flex: none;
+  gap: 8px;
+  padding-top: 10px;
+  perspective: 900px;
+}
+.ticket {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 9px 12px 10px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--tone) 42%, var(--line));
+  background: linear-gradient(165deg, color-mix(in srgb, var(--tone) 13%, var(--ink-2)), var(--ink-1) 75%);
+  color: var(--text-read);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transform: rotateX(calc(var(--lean-x, 0) * 16deg)) rotateY(calc(var(--lean-y, 0) * 16deg));
+  transition: transform 0.18s var(--ease-out), border-color var(--dur-mid) var(--ease-out);
+  animation: ticket-in 0.6s var(--ease-out) calc(var(--i) * 90ms) both;
+}
+@keyframes ticket-in {
+  from { opacity: 0; translate: 0 22px; rotate: -2deg; }
+}
+.ticket:hover,
+.ticket[data-on="true"] {
+  border-color: var(--tone);
+}
+.ticket .pixel {
+  color: var(--tone);
+  font-size: 33px;
+  line-height: 1.1;
+}
+.ticket b {
+  color: var(--text-hi);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ticket::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle 110px at var(--light-x, 50%) var(--light-y, 0%), color-mix(in srgb, var(--tone) 26%, transparent), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-mid) var(--ease-out);
+}
+.ticket[data-lit="true"]::after {
+  opacity: 1;
+}
+
 /* Numbers stand under the things they count. */
 .arena-sides {
   display: grid;
@@ -4964,7 +5142,7 @@ button.socket:focus-visible {
   outline: 1px solid rgb(233 239 243 / 0.45);
 }
 @media (max-width: 1080px) {
-  .arms {
+  :is(.arms, .lab) {
     bottom: 104px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1.05fr) minmax(0, 1fr);
@@ -4999,203 +5177,510 @@ button.socket:focus-visible {
   }
 }
 
-/* ---------- Lab ---------- */
-.lab {
+/* ---------- Lab: the test bench and a hand of report cards ---------- */
+.bench-slot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.bench-layer {
   position: absolute;
-  top: 64px;
-  bottom: 92px;
-  left: var(--gap-6);
-  right: var(--gap-6);
-  overflow-y: auto;
+  top: 0;
+  left: 0;
+}
+.bench-sides {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(320px, 0.9fr);
-  grid-template-areas:
-    "head head head"
-    "table table matrix"
-    "versions scatter scatter";
-  align-content: start;
-  gap: var(--gap-4);
-  padding-bottom: var(--gap-6);
-  mask-image: linear-gradient(180deg, black calc(100% - 28px), transparent);
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, auto) minmax(0, 1fr);
+  flex: none;
+  gap: 0 18px;
+  padding-top: 6px;
 }
-.lab > .trace-head {
-  grid-area: head;
+.pile h2 {
+  color: var(--text-hi);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
 }
-.lab .trace-cost {
-  align-items: center;
-}
-.lab-table {
-  grid-area: table;
-}
-.lab-matrix {
-  grid-area: matrix;
-}
-.lab-versions {
-  grid-area: versions;
-}
-.lab-scatter {
-  grid-area: scatter;
-}
-.lab-bar {
+.pile > div {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gap-4);
-  margin-bottom: var(--gap-3);
+  gap: 4px 18px;
+  margin-top: 4px;
 }
-.lab-bar .lab-seg {
-  flex: 0 0 340px;
-  margin: 0;
+.pile:first-child {
+  text-align: right;
 }
-.lab-bar .go-button {
-  height: 34px;
-  padding: 0 14px;
-  font-size: 14px;
+.pile:first-child > div {
+  justify-content: flex-end;
 }
-.lab-bar .seg-btn {
-  white-space: nowrap;
-}
-.eval-table td {
-  vertical-align: middle;
-}
-.eval-table td:first-child {
+.pile-part {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  padding: 4px 0 6px;
+  border-bottom: 2px solid transparent;
+  color: var(--text-read);
+  font-size: 13.5px;
+  line-height: 1.3;
+  text-align: inherit;
+  cursor: default;
+  --tone: var(--healthy);
+  transition: opacity var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
-.eval-name {
-  color: var(--text-hi);
+.pile-part[data-bad="true"] {
+  --tone: #ff4d82;
 }
-.eval-table tr[data-ours="true"] .eval-name {
-  color: var(--healthy);
+.pile-part .pixel {
+  color: var(--tone);
+  font-size: 33px;
+  line-height: 1.15;
 }
-.eval-table tr[data-top="true"] td {
-  background: rgb(67 227 255 / 0.05);
+.pile-part[data-on="true"] {
+  border-color: var(--tone);
 }
-.eval-f1 {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-2);
+.pile-part[data-off="true"] {
+  opacity: 0.5;
 }
-.eval-bar {
-  width: 96px;
-  height: 4px;
-  background: var(--ink-3);
-}
-.eval-bar span {
-  display: block;
-  height: 100%;
-  background: var(--text-mid);
-}
-.eval-table tr[data-ours="true"] .eval-bar span {
-  background: var(--healthy);
-}
-
-.matrix {
-  display: grid;
-  grid-template-columns: 76px 1fr 1fr;
-  gap: 4px;
-  align-items: stretch;
-}
-.matrix-row {
-  display: contents;
-}
-.matrix-col {
-  padding-bottom: 4px;
+.bench-test {
+  width: 236px;
   text-align: center;
 }
-.matrix-rowh {
-  align-self: center;
+.bench-test .seg {
+  margin: 0 0 7px;
 }
-.matrix-cell .matrix-share {
-  color: var(--text-hi);
-}
-.matrix-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: var(--gap-3);
-  min-height: 104px;
-  border: 1px solid rgb(67 227 255 / 0.35);
-  background: rgb(67 227 255 / var(--a));
-}
-.matrix-cell[data-good="false"] {
-  border-color: rgb(255 45 111 / 0.4);
-  background: rgb(255 45 111 / var(--a));
-}
-.matrix-n {
-  font-size: 33px;
-  line-height: 1;
-  color: var(--text-hi);
-}
-.matrix-share {
-  font-size: 11px;
+.bench-test .seg-btn {
+  height: 32px;
   color: var(--text-mid);
 }
-.matrix-cell .label {
-  margin-top: auto;
+.bench-test .seg-btn[aria-selected="true"] {
   color: var(--text-hi);
+}
+.bench-test p {
+  color: var(--text-read);
+  font-size: 13.5px;
+  line-height: 1.4;
+  text-wrap: balance;
 }
 
-.versions {
+/* The hand. Closed cards are bars, so together they are the chart. */
+.deck {
+  --spine: 50px;
+  --gap: 6px;
+  flex: 1;
+  display: flex;
+  gap: var(--gap);
+  min-height: 0;
+  container-type: size;
+  perspective: 1400px;
+}
+.rcard {
+  position: relative;
+  flex: 0.0001 0 var(--spine);
+  min-width: 0;
+  height: 100%;
+  --edge: var(--line);
+  --card-tone: var(--text-mid);
+  transition: flex-grow 0.62s var(--ease-out);
+}
+.rcard[data-ours="true"] {
+  --edge: color-mix(in srgb, var(--healthy) 46%, var(--line));
+  --card-tone: var(--healthy);
+}
+.rcard[data-open="true"] {
+  flex-grow: 1;
+}
+.rcard-spine {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  background: var(--ink-1);
+  cursor: pointer;
+  transition: border-color var(--dur-mid) var(--ease-out), translate var(--dur-mid) var(--ease-out);
+}
+.rcard-spine:hover,
+.rcard-spine:focus-visible {
+  border-color: var(--card-tone);
+  translate: 0 -5px;
+}
+.rcard-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--score) * 100%);
+  background: linear-gradient(to top, color-mix(in srgb, var(--card-tone) 7%, transparent), color-mix(in srgb, var(--card-tone) 34%, transparent));
+  border-top: 2px solid var(--card-tone);
+  transition: height 0.7s var(--ease-out), filter var(--dur-mid) var(--ease-out);
+}
+.rcard-spine:hover .rcard-bar {
+  filter: brightness(1.5);
+}
+.rcard-spine .pixel {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--score) * 100%);
+  left: 0;
+  padding-bottom: 5px;
+  color: var(--text-hi);
+  font-size: 11px;
+  line-height: 1;
+  text-align: center;
+  transition: bottom 0.7s var(--ease-out);
+}
+.rcard-spine b {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  color: var(--text-hi);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  translate: -50% 0;
+}
+.rcard[data-none="true"] .rcard-spine b {
+  bottom: 32px;
+}
+.rcard-turn {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100cqw - (var(--cards) - 1) * (var(--spine) + var(--gap)));
+  transform: rotateX(calc(var(--lean-x, 0) * 9deg)) rotateY(calc(var(--lean-y, 0) * 11deg + var(--turned, 0deg)));
+  transform-style: preserve-3d;
+  transition: transform 0.2s var(--ease-out);
+  animation: card-in 0.5s var(--ease-out) backwards;
+}
+@property --turned {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+.rcard[data-open="true"] .rcard-turn {
+  transition: transform 0.2s var(--ease-out), --turned 0.75s cubic-bezier(0.5, 0, 0.2, 1);
+}
+.rcard[data-back="true"] .rcard-turn {
+  --turned: 180deg;
+}
+@keyframes card-in {
+  from { opacity: 0; translate: 0 14px; }
+}
+.rcard-face {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--gap-2);
+  padding: 14px 18px 12px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--card-tone) 9%, var(--ink-2)), var(--ink-1) 62%);
+  backface-visibility: hidden;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
 }
-.version {
-  display: grid;
-  grid-template-columns: 52px 1fr;
-  grid-template-areas:
-    "id rows"
-    "id f1"
-    "id link";
-  column-gap: var(--gap-3);
-  row-gap: 4px;
-  padding: var(--gap-3);
-  border: 1px solid var(--line-soft);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+/* The corner that was cut off keeps its edge. */
+.rcard-face::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 19px;
+  height: 19px;
+  background: linear-gradient(to bottom left, transparent 48.5%, var(--edge) 48.5%, var(--edge) 54%, transparent 54%);
 }
-.version:hover {
-  border-color: var(--line);
+.rcard-back {
+  transform: rotateY(180deg);
 }
-.version[data-active="true"] {
-  border-color: var(--healthy);
-  background: rgb(67 227 255 / 0.05);
+.rcard-face header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
 }
-.version-id {
-  grid-area: id;
-  font-size: 33px;
-  line-height: 1;
+.rcard-face h2 {
   color: var(--text-hi);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
 }
-.version > .spec-dim:first-of-type {
-  grid-area: rows;
+.rcard-face header p {
+  margin-top: 2px;
+  color: var(--text-read);
+  font-size: 13.5px;
+  line-height: 1.35;
 }
-.version-f1 {
-  grid-area: f1;
+.rcard-flip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: -2px 8px 0 0;
+  border: 1px solid var(--line);
+  color: var(--text-mid);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), rotate 0.5s var(--ease-out);
+}
+.rcard-flip:hover {
+  border-color: var(--card-tone);
+  color: var(--text-hi);
+  rotate: -90deg;
+}
+.rcard-score {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: clamp(4px, 1.6cqh, 14px);
+  color: var(--text-read);
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+.rcard-score .pixel {
+  color: var(--card-tone);
+  font-size: 44px;
+  line-height: 0.95;
+}
+.rcard-score b {
+  display: block;
+  color: var(--antibody);
+  font-family: var(--font-data);
+  font-size: 14px;
+  font-weight: 500;
+}
+.rcard-score > span:last-child {
+  padding-bottom: 3px;
+}
+.measures {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-evenly;
+  min-height: 0;
+  margin: 4px 0;
+}
+.measure {
+  padding: 3px 0 5px;
+  cursor: default;
+}
+.measure[data-near="true"] {
+  cursor: pointer;
+}
+.measure p {
   display: flex;
   align-items: baseline;
-  gap: var(--gap-2);
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text-read);
+  font-size: 14px;
+  line-height: 1.3;
 }
-.version-f1 .pixel {
+.measure p b {
+  color: var(--text-hi);
+  font-size: 15px;
+  font-weight: 500;
+}
+.measure[data-near="true"] p {
+  color: var(--text-hi);
+}
+.measure-track {
+  position: relative;
+  height: 14px;
+  margin: 0 5px;
+}
+.measure-track::before {
+  content: "";
+  position: absolute;
+  inset: 6px -5px auto;
+  height: 2px;
+  background: var(--ink-3);
+}
+.measure-fill {
+  position: absolute;
+  top: 6px;
+  left: -5px;
+  height: 2px;
+  background: var(--card-tone);
+  transition: width 0.7s var(--ease-out);
+}
+.measure-mark {
+  position: absolute;
+  top: 3px;
+  width: 2px;
+  height: 8px;
+  background: var(--text-lo);
+  translate: -50% 0;
+  transition: scale var(--dur-fast) var(--ease-out), left 0.6s var(--ease-out);
+}
+.measure-mark[data-ours="true"] {
+  background: color-mix(in srgb, var(--healthy) 70%, var(--ink-1));
+}
+.measure-mark[data-this="true"] {
+  z-index: 1;
+  top: 2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ink-1);
+  border-radius: 50%;
+  outline: 1px solid var(--card-tone);
+  background: var(--text-hi);
+}
+.measure-mark[data-near="true"] {
+  background: var(--text-hi);
+  scale: 1.5 1.7;
+}
+.ticker {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  color: var(--text-read);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.ticker span {
+  display: flex;
+  flex-direction: column;
+}
+.ticker .pixel {
+  color: var(--text-hi);
   font-size: 22px;
-  color: var(--healthy);
+  font-weight: 400;
+  line-height: 1.1;
 }
-.version-delta {
-  font-size: 12px;
+.ticker span:last-child:not(:first-child) {
+  text-align: right;
+}
+/* Light slides over the card as it tips. Ours are struck with foil, the rest are plain paper. */
+.rcard-shine {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle 190px at var(--light-x, 50%) var(--light-y, 0%), rgb(233 239 243 / 0.1), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-mid) var(--ease-out);
+}
+.rcard[data-ours="true"] .rcard-shine {
+  background:
+    radial-gradient(circle 170px at var(--light-x, 50%) var(--light-y, 0%), rgb(233 239 243 / 0.12), transparent),
+    linear-gradient(calc(110deg + var(--lean-y, 0) * 60deg), transparent calc(var(--light-x, 50%) - 46%), rgb(67 227 255 / 0.17) calc(var(--light-x, 50%) - 18%), rgb(255 216 138 / 0.19) var(--light-x, 50%), rgb(255 45 111 / 0.15) calc(var(--light-x, 50%) + 18%), transparent calc(var(--light-x, 50%) + 46%));
+}
+.rcard[data-lit="true"] .rcard-shine {
+  opacity: 1;
+}
+.taught {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-height: 0;
+}
+.taught li {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-read);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.taught .pixel {
   color: var(--antibody);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: right;
 }
-.version-link {
-  grid-area: link;
+.taught li:first-child .pixel {
+  color: var(--text-hi);
+}
+.taught-kinds {
+  display: grid;
+  gap: 5px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.taught-kinds dt {
+  color: var(--text-mid);
+  font-size: 13px;
+}
+.taught-kinds dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-left: -4px;
+  color: var(--text-hi);
+  font-size: 14px;
+}
+.taught-kinds dd span {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11px;
+  gap: 5px;
+}
+.taught-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-read);
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+a.taught-link {
   color: var(--healthy);
+}
+.eval-table button {
+  color: var(--text-hi);
+  cursor: pointer;
+}
+.eval-table button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.eval-table tr[data-ours="true"] button {
+  color: var(--healthy);
+}
+@media (max-width: 1280px) {
+  .deck {
+    --spine: 42px;
+  }
+}
+@media (min-width: 1600px) and (min-height: 850px) {
+  .deck {
+    --spine: 72px;
+  }
+  .rcard-face {
+    padding: 26px 28px 22px;
+  }
+  .rcard-face h2 {
+    font-size: 28px;
+  }
+  .rcard-score .pixel {
+    font-size: 77px;
+  }
+  .rcard-spine b,
+  .measure p,
+  .taught li,
+  .pile h2 {
+    font-size: 17px;
+  }
+  .rcard-spine .pixel {
+    font-size: 22px;
+  }
+  .rcard[data-none="true"] .rcard-spine b {
+    bottom: 46px;
+  }
+  .bench-test {
+    width: 310px;
+  }
+  .rcard-face header p,
+  .rcard-score,
+  .pile-part,
+  .bench-test p {
+    font-size: 15.5px;
+  }
+  .pile-part .pixel {
+    font-size: 44px;
+  }
 }
 
 /* ---------- Sandbox ---------- */

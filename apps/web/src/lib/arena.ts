@@ -23,6 +23,21 @@ export const arena = {
   cells: new Map<AttackFamilyId, HTMLElement>(),
 };
 
+/**
+ * The shield itself. Arms Race and the Lab hold the same one: it flies from one page to the other,
+ * because what the attacks taught it is the classifier that the Lab puts to the test.
+ */
+export const shield = {
+  /** performance.now() of the last attack stopped by, and torn through, each cell. */
+  hitAt: FAMILIES.map(() => -Infinity),
+  hurtAt: FAMILIES.map(() => -Infinity),
+  /** In the Lab: how far every pane is closed (the share of attacks this guard stops). Null in the arena. */
+  closed: null as number | null,
+  /** In the Lab: the cells the test attacks fly at, and whether the guard is our own model. */
+  tested: new Set<AttackFamilyId>(),
+  ours: true,
+};
+
 /** Fire a round's tactics one after another. Whatever is still flying from the last round flies on. */
 export function fire(tactics: Tactic[], now = performance.now()) {
   arena.shots = arena.shots.filter((s) => now - s.at < TO_SHIELD + TO_AGENTS + 200);

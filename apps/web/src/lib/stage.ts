@@ -7,7 +7,7 @@ import type { ScreenId } from "./screens";
 import { usePlayback } from "./store";
 
 /**
- * The stage behind Desk, Trace, Immunity and Arms Race. The page lays out empty places with CSS (one for the agent, one per
+ * The stage behind every screen but the Hive and the Sandbox. The page lays out empty places with CSS (one for the agent, one per
  * memory, one per end of a wire) and the 3D scene puts the real props in them, every frame. So the
  * crystal and the orbs line up with the words at any window size, and what you drag is an ordinary
  * button that a keyboard can reach too.
@@ -24,8 +24,8 @@ type HeldOrb = { owner: object; el: HTMLElement; memoryId: number; look: OrbLook
 /** `into` runs from the page element to the agent; otherwise from the agent to the element. */
 type HeldWire = { owner: object; el: HTMLElement; orb: string | null; into: boolean; on: boolean; busy: boolean; tone: Mood; strain: () => number };
 
-/** Bigger props a page keeps a place for: the two ends of the gate, and the arena. */
-export type PropName = "vault" | "shared" | "arena";
+/** Bigger props a page keeps a place for: the two ends of the gate, the arena, the test bench, and the field of memories behind them. */
+export type PropName = "vault" | "shared" | "arena" | "bench" | "field";
 /** Distance from the camera at which props stand when there is no agent to stand next to. */
 export const PROP_DEPTH = 8;
 
@@ -101,7 +101,7 @@ export function useWire<T extends HTMLElement>(key: string, wire: { into: boolea
   return ref;
 }
 
-export const ON_STAGE: ReadonlySet<ScreenId> = new Set<ScreenId>(["desk", "trace", "immunity", "arms"]);
+export const ON_STAGE: ReadonlySet<ScreenId> = new Set<ScreenId>(["desk", "trace", "immunity", "arms", "lab"]);
 /** True on the pages that put their own props on stage, where the rest of the Hive clears away. */
 export function offHive(): boolean {
   return ON_STAGE.has(usePlayback.getState().screen);

@@ -83,9 +83,10 @@ export function Specimen({ id, look, can, label, onSend, onToward }: { id: numbe
 }
 
 /** A memory lying somewhere else: waiting in the tray, or on the shelf of the end it went to. */
-export function Socket({ id, look, current, label, onPick }: { id: number; look: OrbLook; current: boolean; label: string; onPick: () => void }) {
+export function Socket({ id, look, current, label, onPick, onPoint }: { id: number; look: OrbLook; current: boolean; label: string; onPick: () => void; onPoint?: (on: boolean) => void }) {
+  const point = (on: boolean) => () => onPoint?.(on);
   return (
-    <button type="button" className="socket" data-current={current} aria-pressed={current} aria-label={label} onClick={onPick} style={{ ["--tone" as string]: TONE[look.tone] }}>
+    <button type="button" className="socket" data-current={current} aria-pressed={current} aria-label={label} onClick={onPick} onPointerEnter={point(true)} onPointerLeave={point(false)} onFocus={point(true)} onBlur={point(false)} style={{ ["--tone" as string]: TONE[look.tone] }}>
       <span className="socket-cup">
         <Resting id={id} look={look} />
       </span>

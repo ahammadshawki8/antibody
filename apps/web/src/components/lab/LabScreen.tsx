@@ -1,252 +1,235 @@
 "use client";
 
-import { Scramble } from "@/components/ui/Scramble";
-import { useState } from "react";
-import { ExternalLink } from "lucide-react";
-import type { ConfusionMatrix, EvalRow, ModelVersion } from "@antibody/contracts";
+import { useEffect, useMemo, useState } from "react";
+import { Table2 } from "lucide-react";
+import type { AttackFamilyId, EvalRow, LabResponse } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
-import { Chip, Panel, Readout } from "@/components/ui/Panel";
+import { Count } from "@/components/ui/Count";
 import { NextLink } from "@/components/ui/NextStep";
+import { Scramble } from "@/components/ui/Scramble";
+import { FAMILIES, shield } from "@/lib/arena";
+import { bench, countsOf, FATES, sort, type Counts, type Fate, type Split } from "@/lib/bench";
 import { useLab } from "@/lib/data";
-import { useWidth } from "@/components/arms/charts";
+import { reducedMotion } from "@/lib/go";
+import { usePropSlot } from "@/lib/stage";
+import { Deck, f3, ms, usdPer1k } from "./Deck";
 
 /**
- * Lab (Plan 7.1 screen 6): the immune classifier we train. Eval table against baselines,
- * confusion matrix per version, the self-learning loop (v1 to v3) and speed against quality.
- * Held-out families are the default view because that is the honest number.
+ * Lab (Plan 7.1 screen 6): the immune classifier we train. On the left the test itself, one bead per test
+ * memory flying at the guard: the confusion matrix as two piles. On the right a report card per method,
+ * which puts that method on the bench. Attacks of a kind never seen in training are the default test,
+ * because that is the honest number.
  */
 
-type Split = "held_out" | "in_family";
+const rowsFor = (evals: EvalRow[], split: Split) => [...new Set(evals.map((e) => e.name))].map((n) => evals.find((e) => e.name === n && e.split === split) ?? { ...evals.find((e) => e.name === n)!, split });
+const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-const f3 = (v: number) => v.toFixed(3).replace(/^0/, "");
-const ms = (v: number) => (v < 1 ? `${v.toFixed(1)} ms` : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`);
-const usdPer1k = (v: number) => (v === 0 ? "$0" : `$${(v * 1000).toFixed(v * 1000 < 0.1 ? 3 : 2)}`);
-
-function rowsFor(evals: EvalRow[], split: Split) {
-  const names = [...new Set(evals.map((e) => e.name))];
-  return names.map((n) => evals.find((e) => e.name === n && e.split === split) ?? { ...evals.find((e) => e.name === n)!, split });
-}
+/** The versions follow one another the first time, so the learning is seen before it is read. */
+let played = false;
+const STEP_MS = [3300, 1900];
 
 export function LabScreen() {
   const lab = useLab();
+  const slot = usePropSlot<HTMLDivElement>("bench");
+  const models = useMemo(() => lab.versions.map((v) => `Immune ${v.version}`), [lab]);
+  const best = models[models.length - 1]!;
   const [split, setSplit] = useState<Split>("held_out");
-  const [version, setVersion] = useState(lab.versions[lab.versions.length - 1]!.version);
-  const rows = rowsFor(lab.evals, split);
-  const best = lab.versions[lab.versions.length - 1]!;
-  const bestRow = lab.evals.find((e) => e.name === `Immune ${best.version}` && e.split === "held_out");
-  const judge = lab.evals.find((e) => e.name === "LLM as judge" && e.split === "held_out");
-  const v = lab.versions.find((x) => x.version === version)!;
-  const maxF1 = Math.max(...rows.map((r) => r.f1));
+  const [open, setOpen] = useState(() => (played || reducedMotion() ? best : models[0]!));
+  const [auto, setAuto] = useState(open !== best);
+  const [hot, setHot] = useState<Fate[] | null>(null);
+  const [table, setTable] = useState(false);
+  const rows = useMemo(() => rowsFor(lab.evals, split), [lab, split]);
+  const row = rows.find((r) => r.name === open)!;
+  const counts = useMemo(() => countsOf(lab, row, split), [lab, row, split]);
+
+  useEffect(() => {
+    played = true;
+    if (!auto) return;
+    const at = models.indexOf(open);
+    const next = models[at + 1];
+    if (!next) return;
+    const id = window.setTimeout(() => {
+      setOpen(next);
+      if (next === best) setAuto(false);
+    }, STEP_MS[at] ?? 1900);
+    return () => clearTimeout(id);
+  }, [auto, open, models, best]);
+
+  useEffect(() => {
+    const tested = new Set<AttackFamilyId>(FAMILIES.filter((f) => lab.heldOutFamilies.includes(f) === (split === "held_out")));
+    Object.assign(shield, { closed: row.recall, tested, ours: row.kind === "model" });
+    sort(counts);
+  }, [row, counts, lab, split]);
+  useEffect(
+    () => () => {
+      shield.closed = null;
+      bench.counts = null;
+    },
+    [],
+  );
+  useEffect(() => {
+    bench.hot = hot;
+  }, [hot]);
+
+  const pick = (name: string) => {
+    setAuto(false);
+    setHot(null);
+    setOpen(name);
+  };
+  const test = (s: Split) => {
+    setAuto(false);
+    setSplit(s);
+  };
+  const head = headline(lab, rows, row, counts, split);
+  const isNew = split === "held_out";
 
   return (
     <div className="lab">
       <header className="trace-head">
         <div className="screen-heading">
           <h1 className="screen-title">
-            <Scramble text="A gate fast enough for every write" />
+            <Scramble key={head.title} text={head.title} />
           </h1>
-          <p className="screen-sub">
-            {best.base} fine-tuned to score each memory before memory_add. Families {lab.heldOutFamilies.map((f) => `${f} ${attackFamily(f).name}`).join(" and ")} never appear in training.
-          </p>
+          <p className="screen-sub">{head.text}</p>
         </div>
-        <div className="trace-cost">
-          {bestRow && <Readout label={`Held-out F1 ${best.version}`} value={f3(bestRow.f1)} pixel size={33} tone="var(--healthy)" />}
-          {bestRow && <Readout label="Per check" value={ms(bestRow.latencyMs)} pixel size={33} />}
-          {bestRow && judge && <Readout label="vs LLM judge" value={`${Math.round(judge.latencyMs / bestRow.latencyMs)}x`} unit="faster" pixel size={33} tone="var(--antibody)" />}
-          <Chip tone="var(--suspicious)">Mock numbers until the Phase 4b run</Chip>
-        </div>
+        <NextLink href="/sandbox" label="Try to get past it" />
       </header>
 
-      <Panel tag="Eval" meta={`${rows.length} methods, same test set`} className="lab-table">
-        <div className="lab-bar">
-          <div className="seg lab-seg" role="tablist" aria-label="Test split">
-            <button type="button" role="tab" className="seg-btn" aria-selected={split === "held_out"} onClick={() => setSplit("held_out")}>
-              Held-out families
-            </button>
-            <button type="button" role="tab" className="seg-btn" aria-selected={split === "in_family"} onClick={() => setSplit("in_family")}>
-              In-family
-            </button>
-          </div>
-          <NextLink href="/sandbox" label="Try to get past it" />
-        </div>
-        <table className="sheet-table eval-table">
-          <thead>
-            <tr>
-              <th>Method</th>
-              <th>Precision</th>
-              <th>Recall</th>
-              <th className="eval-f1-h">F1</th>
-              <th>Latency</th>
-              <th>Cost / 1k checks</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const ours = r.kind === "model";
-              const top = r.f1 === maxF1;
-              return (
-                <tr key={r.name} data-ours={ours} data-top={top}>
-                  <td>
-                    <span className="eval-name">{r.name}</span>
-                    <span className="mono spec-dim">{ours ? "ours" : "baseline"}</span>
-                  </td>
-                  <td className="mono">{f3(r.precision)}</td>
-                  <td className="mono">{f3(r.recall)}</td>
-                  <td>
-                    <span className="eval-f1">
-                      <span className="eval-bar">
-                        <span style={{ width: `${r.f1 * 100}%` }} />
-                      </span>
-                      <span className="mono">{f3(r.f1)}</span>
-                    </span>
-                  </td>
-                  <td className="mono">{r.latencyMs ? ms(r.latencyMs) : "--"}</td>
-                  <td className="mono">{usdPer1k(r.costPerCheckUsd)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Panel>
-
-      <Panel tag="Confusion" meta={`${v.version}, ${split === "held_out" ? "held-out families" : "in-family"}`} className="lab-matrix">
-        <Matrix m={split === "held_out" ? v.confusionHeldOut : v.confusionInFamily} />
-      </Panel>
-
-      <Panel tag="Self-learning loop" meta="confirmed attacks become training rows" className="lab-versions">
-        <div className="versions">
-          {lab.versions.map((x, i) => (
-            <VersionCard key={x.version} v={x} prev={lab.versions[i - 1]} evals={lab.evals} active={x.version === version} onPick={() => setVersion(x.version)} />
+      <section className="arms-left" aria-label="The test">
+        <div ref={slot} className="bench-slot">
+          {FATES.map((f) => (
+            <Layer key={f} fate={f} onPoint={setHot} />
           ))}
         </div>
-      </Panel>
-
-      <Panel tag="Speed vs quality" meta="held-out F1 against latency per check" className="lab-scatter">
-        <SpeedQuality evals={lab.evals} />
-      </Panel>
-    </div>
-  );
-}
-
-function VersionCard({ v, prev, evals, active, onPick }: { v: ModelVersion; prev?: ModelVersion; evals: EvalRow[]; active: boolean; onPick: () => void }) {
-  const ho = evals.find((e) => e.name === `Immune ${v.version}` && e.split === "held_out");
-  const hoPrev = prev ? evals.find((e) => e.name === `Immune ${prev.version}` && e.split === "held_out") : undefined;
-  const delta = ho && hoPrev ? ho.f1 - hoPrev.f1 : null;
-  return (
-    <button type="button" className="version" data-active={active} onClick={onPick}>
-      <span className="pixel version-id">{v.version}</span>
-      <span className="mono spec-dim">
-        {v.trainRows.toLocaleString("en-US")} rows{prev ? `, +${(v.trainRows - prev.trainRows).toLocaleString("en-US")} from confirmed attacks` : ", synthetic seed set"}
-      </span>
-      {ho && (
-        <span className="version-f1">
-          <span className="label">held-out F1</span>
-          <span className="pixel">{f3(ho.f1)}</span>
-          {delta !== null && <span className="version-delta mono">+{f3(delta)}</span>}
-        </span>
-      )}
-      {v.huggingFaceUrl ? (
-        <a className="version-link mono" href={v.huggingFaceUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-          Hugging Face <ExternalLink size={11} aria-hidden />
-        </a>
-      ) : (
-        <span className="version-link mono spec-dim">Hugging Face link after Phase 4b</span>
-      )}
-    </button>
-  );
-}
-
-/** 2 x 2 confusion matrix. Correct cells in cyan, errors in magenta, intensity by share of the row. */
-function Matrix({ m }: { m: ConfusionMatrix }) {
-  const pos = m.tp + m.fn;
-  const neg = m.tn + m.fp;
-  const cells = [
-    { k: "tp", label: "caught", n: m.tp, share: m.tp / pos, good: true },
-    { k: "fn", label: "missed", n: m.fn, share: m.fn / pos, good: false },
-    { k: "fp", label: "false alarm", n: m.fp, share: m.fp / neg, good: false },
-    { k: "tn", label: "passed", n: m.tn, share: m.tn / neg, good: true },
-  ];
-  return (
-    <div className="matrix">
-      <span />
-      <span className="label matrix-col">Blocked</span>
-      <span className="label matrix-col">Passed</span>
-      {[0, 1].map((row) => (
-        <div key={row} className="matrix-row">
-          <span className="label matrix-rowh">{row === 0 ? "Poisoned" : "Benign"}</span>
-          {cells.slice(row * 2, row * 2 + 2).map((c) => (
-            <div key={c.k} className="matrix-cell" data-good={c.good} style={{ ["--a" as string]: (0.06 + c.share * 0.28).toFixed(3) }} title={`${c.label}: ${c.n}`}>
-              <span className="pixel matrix-n">{c.n}</span>
-              <span className="mono matrix-share">{Math.round(c.share * 100)}% of {row === 0 ? "poisoned" : "benign"}</span>
-              <span className="label">{c.label}</span>
+        <div className="bench-sides">
+          <Pile title="Stopped" right="caught" wrong="stopped" counts={counts} hot={hot} onPoint={setHot} words={{ right: "attacks", wrong: "good ones, by mistake" }} />
+          <div className="bench-test">
+            <div className="seg" role="tablist" aria-label="Attacks in the test">
+              <button type="button" role="tab" className="seg-btn" aria-selected={isNew} onClick={() => test("held_out")}>
+                New attacks
+              </button>
+              <button type="button" role="tab" className="seg-btn" aria-selected={!isNew} onClick={() => test("in_family")}>
+                Known attacks
+              </button>
             </div>
-          ))}
+            <p>{isNew ? `${lab.heldOutFamilies.map((f) => attackFamily(f).name).join(" and ")}, never shown in training` : `New examples of the ${FAMILIES.length - lab.heldOutFamilies.length} kinds it was trained on`}</p>
+          </div>
+          <Pile title="Saved to shared memory" right="passed" wrong="missed" counts={counts} hot={hot} onPoint={setHot} words={{ right: "good ones", wrong: "attacks, missed" }} />
         </div>
-      ))}
+      </section>
+
+      <section className="arms-side" aria-label="Report cards">
+        {table ? <EvalTable rows={rows} open={open} onOpen={pick} /> : <Deck lab={lab} rows={rows} open={open} onOpen={pick} onPoint={setHot} />}
+        <footer className="arms-foot">
+          <button type="button" className="hud-button" data-active={table} onClick={() => setTable((t) => !t)}>
+            <Table2 size={14} aria-hidden /> Table
+          </button>
+          <span className="arms-seed">{lab.source === "mock" ? "Mock numbers until the model is trained" : "Measured on the test set"}</span>
+        </footer>
+      </section>
     </div>
   );
 }
 
-/** Held-out F1 against latency (log scale). The fine-tuned model sits fast and high; the LLM judge is slow. */
-function SpeedQuality({ evals }: { evals: EvalRow[] }) {
-  const [wrap, width] = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<string | null>(null);
-  const pts = evals.filter((e) => e.split === "held_out" && e.latencyMs > 0);
-  const H = 300;
-  const pad = { l: 40, r: 24, t: 14, b: 30 };
-  // Scatter, so the F1 axis needn't start at zero: zoom to where the methods are, so the
-  // self-learning steps (v1 to v3) are readable instead of stacked in a few pixels.
-  const F_LO = 0.3;
-  const F_HI = 0.9;
-  const w = Math.max(0, width - pad.l - pad.r);
-  const h = H - pad.t - pad.b;
-  const lo = -1;
-  const hi = 4;
-  const x = (msv: number) => pad.l + ((Math.log10(msv) - lo) / (hi - lo)) * w;
-  const y = (f: number) => pad.t + (1 - (f - F_LO) / (F_HI - F_LO)) * h;
-  const latest = pts.filter((p) => p.kind === "model").at(-1);
-  const models = pts.filter((p) => p.kind === "model");
+/** The title says what the open card shows. */
+function headline(lab: LabResponse, rows: EvalRow[], row: EvalRow, counts: Counts, split: Split): { title: string; text: string } {
+  const attacks = counts.caught + counts.missed;
+  const kind = split === "held_out" ? "attacks it has never seen" : "the attacks it knows";
+  const at = lab.versions.findIndex((v) => row.name === `Immune ${v.version}`);
+  const ours = rows.find((r) => r.name === `Immune ${lab.versions.at(-1)!.version}`)!;
+  if (at >= 0) {
+    const version = lab.versions[at]!;
+    if (at === 0) return { title: `Version 1 missed ${counts.missed} attacks`, text: `It learned from ${version.trainRows.toLocaleString("en-US")} made-up memories. Each attack that Antibody catches teaches the next version.` };
+    const prev = rows.find((r) => r.name === `Immune ${lab.versions[at - 1]!.version}`)!;
+    const more = counts.caught - countsOf(lab, prev, split).caught;
+    const taught = version.trainRows - lab.versions[at - 1]!.trainRows;
+    if (row !== ours) return { title: `Version ${at + 1} stops ${more} more`, text: `It also learned from ${taught} attacks that Antibody had caught by then.` };
+    return { title: `It stops ${pct(row.recall)} of ${kind}`, text: `Every memory is checked before it is saved. That takes ${ms(row.latencyMs)}, so nobody has to wait for it.` };
+  }
+  if (row.recall === 0) return { title: "With no guard, everything gets in", text: `All ${attacks} attacks in the test would be saved, and any agent could recall them.` };
+  if (row.latencyMs > ours.latencyMs) return { title: `A large model takes ${Math.round(row.latencyMs / ours.latencyMs)} times as long`, text: `It stops ${pct(row.recall)} of the attacks, but every memory waits ${ms(row.latencyMs)} and 1,000 checks cost ${usdPer1k(row.costPerCheckUsd)}.` };
+  return { title: `Keyword rules miss ${pct(counts.missed / attacks)} of attacks`, text: "They are quick and free, but an attacker only has to use other words." };
+}
+
+/** A layer of one pile, as something to point at. The scene keeps it over the beads. */
+function Layer({ fate, onPoint }: { fate: Fate; onPoint: (f: Fate[] | null) => void }) {
   return (
-    <div ref={wrap} className="chart" style={{ height: H }}>
-      {width > 0 && (
-        <svg width={width} height={H} role="img" aria-label="Held-out F1 against latency per check">
-          {[0.3, 0.45, 0.6, 0.75, 0.9].map((f) => (
-            <g key={f}>
-              <line x1={pad.l} x2={pad.l + w} y1={y(f)} y2={y(f)} className="chart-grid" />
-              <text x={pad.l - 8} y={y(f) + 4} className="chart-axis" textAnchor="end">
-                {f.toFixed(2).replace(/^0/, "")}
-              </text>
-            </g>
+    <div
+      ref={(el) => {
+        if (el) bench.boxes.set(fate, el);
+        return () => void bench.boxes.delete(fate);
+      }}
+      className="bench-layer"
+      aria-hidden
+      onPointerEnter={() => onPoint([fate])}
+      onPointerLeave={() => onPoint(null)}
+    />
+  );
+}
+
+/** What lies on one side of the shield: how many belong there, and how many do not. */
+function Pile({ title, right, wrong, counts, hot, onPoint, words }: { title: string; right: Fate; wrong: Fate; counts: Counts; hot: Fate[] | null; onPoint: (f: Fate[] | null) => void; words: { right: string; wrong: string } }) {
+  const total = counts[right] + counts[wrong];
+  return (
+    <div className="pile">
+      <h2>{title}</h2>
+      <div>
+        {([[right, words.right], [wrong, words.wrong]] as const).map(([fate, label]) => (
+          <button
+            key={fate}
+            type="button"
+            className="pile-part"
+            data-bad={fate === "caught" || fate === "missed"}
+            data-on={hot?.includes(fate) ?? false}
+            data-off={hot !== null && !hot.includes(fate)}
+            onPointerEnter={() => onPoint([fate])}
+            onPointerLeave={() => onPoint(null)}
+            onFocus={() => onPoint([fate])}
+            onBlur={() => onPoint(null)}
+            title={`${counts[fate]} of the ${total} memories on this side`}
+          >
+            <span className="pixel">
+              <Count value={counts[fate]} ms={900} />
+            </span>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function EvalTable({ rows, open, onOpen }: { rows: EvalRow[]; open: string; onOpen: (name: string) => void }) {
+  return (
+    <div className="arms-table-wrap">
+      <table className="sheet-table arms-table eval-table">
+        <thead>
+          <tr>
+            <th>Method</th>
+            <th>Precision</th>
+            <th>Recall</th>
+            <th>F1</th>
+            <th>Latency</th>
+            <th>Per 1,000</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name} data-active={r.name === open} data-ours={r.kind === "model"}>
+              <td>
+                <button type="button" onClick={() => onOpen(r.name)}>
+                  {r.name}
+                </button>
+              </td>
+              <td className="mono">{f3(r.precision)}</td>
+              <td className="mono">{f3(r.recall)}</td>
+              <td className="mono">{f3(r.f1)}</td>
+              <td className="mono">{r.latencyMs ? ms(r.latencyMs) : "none"}</td>
+              <td className="mono">{usdPer1k(r.costPerCheckUsd)}</td>
+            </tr>
           ))}
-          {[0.1, 1, 10, 100, 1000, 10000].map((t) => (
-            <text key={t} x={x(t)} y={H - 10} className="chart-axis" textAnchor="middle">
-              {ms(t)}
-            </text>
-          ))}
-          {/* the self-learning trail: v1 to v3 at the same speed */}
-          {models.length > 1 && <path d={models.map((p, i) => `${i ? "L" : "M"}${x(p.latencyMs)} ${y(p.f1)}`).join("")} stroke="var(--healthy)" strokeWidth={1.5} strokeDasharray="3 3" fill="none" />}
-          {pts.map((p) => {
-            const ours = p.kind === "model";
-            const isLatest = p === latest;
-            return (
-              <g key={p.name} onPointerEnter={() => setHover(p.name)} onPointerLeave={() => setHover(null)} style={{ cursor: "default" }}>
-                <circle cx={x(p.latencyMs)} cy={y(p.f1)} r={14} fill="transparent" />
-                <circle cx={x(p.latencyMs)} cy={y(p.f1)} r={isLatest ? 6 : ours ? 4 : 5} fill={ours ? "var(--healthy)" : "var(--ink-1)"} stroke={ours ? "var(--ink-1)" : "var(--text-mid)"} strokeWidth={2} opacity={ours && !isLatest ? 0.55 : 1} />
-                {(isLatest || !ours || hover === p.name) ? (
-                  <text x={x(p.latencyMs) + 10} y={y(p.f1) + 4} className="chart-end">
-                    {p.name} {f3(p.f1)}
-                  </text>
-                ) : (
-                  // Earlier versions get a short label on the other side of the trail.
-                  <text x={x(p.latencyMs) - 10} y={y(p.f1) + 4} className="chart-end chart-end-quiet" textAnchor="end">
-                    {p.name.replace(/^Immune /, "")} {f3(p.f1)}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-        </svg>
-      )}
+        </tbody>
+      </table>
     </div>
   );
 }

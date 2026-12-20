@@ -70,6 +70,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     h.focus({ preventScroll: true });
   }, [pathname]);
 
+  // Arms Race and the Lab hold the same shield: it crosses over, so the page must not wipe it away.
+  const [trail, setTrail] = useState({ now: id, before: id });
+  if (trail.now !== id) setTrail({ now: id, before: trail.now });
+  const carried = [trail.before, trail.now].sort().join() === "arms,lab";
   const opens = arrived === pathname;
   return (
     <div className="shell" data-intro={intro} data-ready={!home || ready} data-dive={dive !== null}>
@@ -83,13 +87,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         <motion.div
           key={pathname}
           className="screen-page"
-          initial={{ clipPath: opens ? "circle(0% at 55% 48%)" : "inset(0% 0% 100% 0%)" }}
+          initial={{ clipPath: carried ? "inset(0% 0% 0% 0%)" : opens ? "circle(0% at 55% 48%)" : "inset(0% 0% 100% 0%)" }}
           animate={{ clipPath: opens ? "circle(120% at 55% 48%)" : "inset(0% 0% 0% 0%)", transitionEnd: { clipPath: "none" } }}
           transition={{ duration: opens ? 0.95 : 0.75, ease: EASE }}
         >
           {children}
         </motion.div>
-        {!opens && (
+        {!opens && !carried && (
           <motion.i
             key={`scan-${pathname}`}
             className="screen-scan"

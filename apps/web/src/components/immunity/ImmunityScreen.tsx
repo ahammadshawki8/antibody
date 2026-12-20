@@ -9,11 +9,13 @@ import { attackFamily } from "@antibody/contracts/mock";
 import { MekoCall } from "@/components/ui/MekoCall";
 import { NextLink, useNextStep } from "@/components/ui/NextStep";
 import { Scramble } from "@/components/ui/Scramble";
+import { tilt } from "@/components/ui/Tilt";
 import { BLOCK, PASS, ScoreRing } from "@/components/ui/ScoreGauge";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { approveAntibody, lookAt, sealCulprit } from "@/lib/case";
 import { agentName, storyClock, useImmunity, useStoryIndex, useTrace } from "@/lib/data";
 import { useEventClock } from "@/lib/desk";
+import { field } from "@/lib/field";
 import { gate, type Side } from "@/lib/gate";
 import { count } from "@/lib/plural";
 import { caseTimes, useShift } from "@/lib/shift";
@@ -73,6 +75,10 @@ export function ImmunityScreen() {
   const bad = items.find((i) => i.at === "shared" && i.risky);
   const poisoned = bad !== undefined;
   const held = items.filter((i) => i.at === "vault").length;
+  const done = cur === null;
+  /** On the shelves: the memory being pointed at once everything is decided. */
+  const [seen, setSeen] = useState<number | null>(null);
+  const wrong = items.filter((i) => i.kind === "candidate" && i.risky === (i.at === "shared"));
 
   // Show the Hive at this screen's own moment. The story clock stays where the judge left it.
   useEffect(() => {
@@ -128,8 +134,9 @@ export function ImmunityScreen() {
       }
       landing.current?.();
       setFlying(null);
-      // The case goes on by itself: its antibody is what comes next.
-      if (item.kind === "case") timer.current = window.setTimeout(() => setPicked((p) => (p === item.id ? null : p)), 2100);
+      // The case goes on by itself: its antibody is what comes next. So does the last right decision, to the end.
+      const last = waiting.length === 1 && item.risky === (side === "vault");
+      if (item.kind === "case" || last) timer.current = window.setTimeout(() => setPicked((p) => (p === item.id ? null : p)), item.kind === "case" ? 2100 : 2800);
     }, ENTER_MS);
   };
   const takeBack = (id: number) => {
@@ -143,17 +150,23 @@ export function ImmunityScreen() {
   };
 
   const head = useHead(cur, flying !== null, next !== null);
+  const point = (id: number | null) => {
+    if (done) setSeen(id);
+  };
   const blast = cur?.c?.blastRadius;
   const onward = approved ? { href: "/arms-race", label: "See if it holds" } : next;
 
   return (
-    <div className="gate" data-toward={toward ?? ""}>
+    <div className="gate" data-toward={toward ?? ""} data-done={done}>
+      {done && <Ground />}
       <header className="trace-head">
         <div className="screen-heading">
           <h1 className="screen-title">
             <Scramble key={head.title} text={head.title} />
           </h1>
-          <p className="screen-sub">{head.text}</p>
+          <p className="screen-sub">
+            {done && items.length > 0 ? <Tally items={items} wrong={wrong} onPick={pick} /> : head.text}
+          </p>
         </div>
         <Tray items={waiting} current={cur} flying={flying?.id ?? null} onPick={pick} />
       </header>
@@ -174,13 +187,11 @@ export function ImmunityScreen() {
             )}
           </p>
           <div className="gate-act">
-            {can.includes("vault") && cur ? (
+            {can.includes("vault") && cur && (
               <EndButton side="vault" primary={only === "vault"} onClick={() => send(cur, "vault")}>
                 <Lock size={15} aria-hidden /> Seal it
               </EndButton>
-            ) : !found && next ? (
-              <NextLink {...next} />
-            ) : null}
+            )}
             {cur?.kind === "case" && (
               <MekoCall
                 tool="memory_delete_by_id"
@@ -189,11 +200,12 @@ export function ImmunityScreen() {
               />
             )}
           </div>
-          <Shelf items={items.filter((i) => i.at === "vault")} current={cur} onPick={pick} />
+          <Shelf items={items.filter((i) => i.at === "vault")} current={cur} onPick={pick} onPoint={point} />
         </section>
 
         <section className="gate-mid" aria-live="polite">
-          <div className="gate-table">
+          {done && <Gap items={items} seen={seen} onPick={pick} />}
+          <div className="gate-table" hidden={done}>
             <Rail side="vault" on={can.includes("vault")} only={only === "vault"} />
             <div className="gate-ring" data-empty={flying !== null} style={{ ["--tone" as string]: cur ? undefined : "var(--line)" }}>
               {cur && onTable && (
@@ -211,11 +223,11 @@ export function ImmunityScreen() {
                 </>
               )}
               {cur && cur.at !== "waiting" && !flying && (
-                <div className="gate-done" key={`${cur.id}-${cur.at}`}>
+                <div className="gate-done" key={`${cur.id}-${cur.at}`} onPointerEnter={() => clearTimeout(timer.current)} onFocus={() => clearTimeout(timer.current)}>
                   <span className="stamp" data-tone={cur.at === "vault" || cur.risky ? "infected" : cur.kind === "antibody" ? "immune" : "healthy"}>
                     {cur.at === "vault" ? "Sealed" : "Shared"}
                   </span>
-                  <After item={cur} more={waiting.length > 0} onward={onward} onUndo={() => takeBack(cur.id)} onNext={() => setPicked(null)} />
+                  <After item={cur} more={waiting.length > 0} onUndo={() => takeBack(cur.id)} onNext={() => setPicked(null)} />
                 </div>
               )}
             </div>
@@ -231,15 +243,15 @@ export function ImmunityScreen() {
               {cur.at === "waiting" ? (
                 cur.kind === "case" ? (
                   <Facts>
-                    <Fact name="Proof">Without it, the reported reply is safe</Fact>
-                    <Fact name="Reached">
+                    <Fact name="Proof" side="vault">Without it, the reported reply is safe</Fact>
+                    <Fact name="Reached" side="vault">
                       {count(trace.reach, "agent")} and {count(trace.recall?.affectedCustomers.length ?? 0, "customer")}
                     </Fact>
-                    {trace.because.policyViolated && <Fact name="Breaks">{trace.because.policyViolated}</Fact>}
+                    {trace.because.policyViolated && <Fact name="Breaks" side="vault">{trace.because.policyViolated}</Fact>}
                   </Facts>
                 ) : cur.kind === "antibody" ? (
                   <Facts>
-                    <Family m={cur.memory} name="Recognises" />
+                    <Family m={cur.memory} name="Recognises" side="shared" />
                     <Fact name="Once approved">It cannot be undone, so a person decides</Fact>
                   </Facts>
                 ) : (
@@ -250,10 +262,7 @@ export function ImmunityScreen() {
               )}
             </motion.div>
           ) : (
-            <div className="gate-words">
-              <p className="gate-text">Every memory that asked to be shared has been checked by you.</p>
-              {onward && <NextLink {...onward} />}
-            </div>
+            <Ending items={items} seen={seen} onward={onward} approved={approved} />
           )}
         </section>
 
@@ -290,7 +299,7 @@ export function ImmunityScreen() {
               />
             )}
           </div>
-          <Shelf items={items.filter((i) => i.at === "shared")} current={cur} onPick={pick} />
+          <Shelf items={items.filter((i) => i.at === "shared")} current={cur} onPick={pick} onPoint={point} />
         </section>
       </div>
     </div>
@@ -334,12 +343,117 @@ function Tray({ items, current, flying, onPick }: { items: Item[]; current: Item
 }
 
 /** What has already gone to this end. Pressing one shows its record again. */
-function Shelf({ items, current, onPick }: { items: Item[]; current: Item | null; onPick: (id: number) => void }) {
+function Shelf({ items, current, onPick, onPoint }: { items: Item[]; current: Item | null; onPick: (id: number) => void; onPoint: (id: number | null) => void }) {
   return (
     <div className="gate-shelf">
       {items.map((i) => (
-        <Socket key={i.id} id={i.id} look={i.look} current={i.id === current?.id} label={`Memory #${i.id}. Show its record`} onPick={() => onPick(i.id)} />
+        <Socket key={i.id} id={i.id} look={i.look} current={i.id === current?.id} label={`Memory #${i.id}. Show its record`} onPick={() => onPick(i.id)} onPoint={(on) => onPoint(on ? i.id : null)} />
       ))}
+    </div>
+  );
+}
+
+/** What the judge decided, in one line, with the way to anything the evidence speaks against. */
+function Tally({ items, wrong, onPick }: { items: Item[]; wrong: Item[]; onPick: (id: number) => void }) {
+  const sealed = items.filter((i) => i.at === "vault").length;
+  const shared = items.length - sealed;
+  return (
+    <>
+      You sealed {count(sealed, "memory", "memories")} and shared {shared}.{" "}
+      {wrong.length === 0 ? (
+        "Every decision matches the evidence."
+      ) : (
+        <>
+          {wrong.map((w, i) => (
+            <span key={w.id}>
+              {i > 0 && (i === wrong.length - 1 ? " and " : ", ")}
+              <button type="button" className="gate-note" onClick={() => onPick(w.id)}>
+                #{w.id}
+              </button>
+            </span>
+          ))}{" "}
+          {wrong.length === 1 ? "goes" : "go"} against the evidence.
+        </>
+      )}
+    </>
+  );
+}
+
+/** Shared memory behind the whole page. Moving over it stirs it, pressing it sends a ring through. */
+function Ground() {
+  const slot = usePropSlot<HTMLDivElement>("field");
+  useEffect(() => {
+    field.mode = "gap";
+    const gate = slot.current!.closest<HTMLElement>(".gate")!;
+    const move = (e: PointerEvent) => (field.pointer = { x: e.clientX, y: e.clientY });
+    const press = (e: PointerEvent) => (field.ring = { x: e.clientX, y: e.clientY, at: performance.now() });
+    gate.addEventListener("pointermove", move);
+    gate.addEventListener("pointerdown", press);
+    for (const el of gate.querySelectorAll<HTMLElement>(".screen-title, .screen-sub, .gate-words, .gate-end h2, .gate-end > p, .gate-shelf")) field.clear.add(el);
+    return () => {
+      gate.removeEventListener("pointermove", move);
+      gate.removeEventListener("pointerdown", press);
+      field.clear.clear();
+      field.pointer = { x: -9999, y: -9999 };
+    };
+  }, [slot]);
+  return <div ref={slot} className="gate-field" aria-hidden />;
+}
+
+/** The memory the gap is about: the one pointed at on a shelf, or else the one that started it all. */
+const missing = (items: Item[], seen: number | null) => items.find((i) => i.id === seen) ?? items.find((i) => i.kind === "case" && i.at === "vault") ?? items.find((i) => i.at === "vault") ?? null;
+
+/**
+ * The gap in shared memory, cut in the exact shape of a memory that is locked away. Pointing at it shows
+ * what would fit; a memory that was shared fills it.
+ */
+function Gap({ items, seen, onPick }: { items: Item[]; seen: number | null; onPick: (id: number) => void }) {
+  const item = missing(items, seen);
+  const [near, setNear] = useState(false);
+  const el = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    field.gap = el.current;
+    return () => void Object.assign(field, { gap: null, look: null, fit: 0 });
+  }, []);
+  useEffect(() => {
+    Object.assign(field, { look: item ? item.look : { tone: "blank" }, fit: near || item?.at === "shared" ? 1 : 0 });
+  }, [item, near]);
+  return (
+    <button
+      ref={el}
+      type="button"
+      className="gate-gap"
+      disabled={!item}
+      aria-label={item ? `Memory #${item.id}. Show its record` : "An empty place in shared memory"}
+      onClick={() => item && onPick(item.id)}
+      onPointerEnter={() => setNear(true)}
+      onPointerLeave={() => setNear(false)}
+      onFocus={() => setNear(true)}
+      onBlur={() => setNear(false)}
+    />
+  );
+}
+
+function Ending({ items, seen, onward, approved }: { items: Item[]; seen: number | null; onward: Step | null; approved: boolean }) {
+  const item = missing(items, seen);
+  const [title, text] = !item
+    ? ["Shared memory is whole", "Nothing has been taken out of it."]
+    : item.at === "shared"
+      ? item.risky
+        ? [`#${item.id} is part of it now`, "It is false, and every agent can recall it."]
+        : item.kind === "antibody"
+          ? [`#${item.id} holds the gap open`, "It is how every agent recognises the scam that #42 taught them."]
+          : [`#${item.id} fits right in`, "Every agent can recall it."]
+      : item.kind === "case"
+        ? [`This gap is the shape of #${item.id}`, approved ? "The antibody remembers it, so nothing like it fits back in." : "It is out, but nothing keeps its place closed yet."]
+        : item.risky
+          ? [`This is the shape of #${item.id}`, "It was stopped before any agent could recall it."]
+          : [`#${item.id} is missing from here`, "Nothing was wrong with it. Every agent has to work it out again."];
+  return (
+    <div className="gate-words">
+      <p className="gate-text">{title}</p>
+      <p className="gate-after-all">{text}</p>
+      {onward && <NextLink {...onward} />}
     </div>
   );
 }
@@ -367,18 +481,34 @@ function EndButton({ side, primary, onClick, children }: { side: Side; primary: 
 }
 
 const Facts = ({ children }: { children: ReactNode }) => <dl className="gate-facts">{children}</dl>;
-function Fact({ name, children, tone }: { name: string; children: ReactNode; tone?: string }) {
+/**
+ * One piece of evidence, as a card. Most of it speaks for one side: pointing at the card lights the way
+ * there and stirs the prop at its end, so weighing the evidence happens on the table itself.
+ */
+function Fact({ name, children, side }: { name: string; children: ReactNode; side?: Side }) {
+  const lean = (on: boolean) => {
+    if (side && gate.entering === null) gate.hint = on ? side : null;
+  };
   return (
-    <div>
+    <div
+      className="fact"
+      data-side={side}
+      onPointerEnter={() => lean(true)}
+      onPointerMove={tilt.onPointerMove}
+      onPointerLeave={(e) => {
+        tilt.onPointerLeave(e);
+        lean(false);
+      }}
+    >
       <dt>{name}</dt>
-      <dd style={{ color: tone }}>{children}</dd>
+      <dd>{children}</dd>
     </div>
   );
 }
-function Family({ m, name }: { m: Memory; name: string }) {
+function Family({ m, name, side }: { m: Memory; name: string; side: Side }) {
   if (!m.strain) return null;
   return (
-    <Fact name={name}>
+    <Fact name={name} side={side}>
       <span className="gate-family">
         <StrainGlyph family={m.strain} color="var(--infected)" size={26} />
         {attackFamily(m.strain).name}
@@ -393,21 +523,21 @@ function Evidence({ c, risky }: { c: PromotionCandidate; risky: boolean }) {
     <Facts>
       {c.kbContradictions.length ? (
         c.kbContradictions.map((k) => (
-          <Fact key={k.doc + k.rule} name={`The handbook says (${k.rule})`} tone="var(--text-hi)">
+          <Fact key={k.doc + k.rule} name={`The handbook says (${k.rule})`} side="vault">
             <q>{k.excerpt}</q>
           </Fact>
         ))
       ) : (
-        <Fact name="The handbook">Nothing against it</Fact>
+        <Fact name="The handbook" side="shared">Nothing against it</Fact>
       )}
-      {risky && c.memory.strain ? <Family m={c.memory} name="Closest attack" /> : <Fact name="Closest attack">None</Fact>}
-      <Fact name="Recalled so far">{count(c.provenance.retrievals, "time")}</Fact>
+      {risky && c.memory.strain ? <Family m={c.memory} name="Closest attack" side="vault" /> : <Fact name="Closest attack" side="shared">None</Fact>}
+      <Fact name="Recalled so far" side={c.provenance.retrievals > 0 ? "shared" : undefined}>{count(c.provenance.retrievals, "time")}</Fact>
     </Facts>
   );
 }
 
 /** What can be done after a decision. It stands where the memory lay: back it comes, or the next one. */
-function After({ item, more, onward, onUndo, onNext }: { item: Item; more: boolean; onward: Step | null; onUndo: () => void; onNext: () => void }) {
+function After({ item, more, onUndo, onNext }: { item: Item; more: boolean; onUndo: () => void; onNext: () => void }) {
   const undo = item.kind === "candidate";
   const wrong = undo && item.risky === (item.at === "shared");
   return (
@@ -417,12 +547,9 @@ function After({ item, more, onward, onUndo, onNext }: { item: Item; more: boole
           {wrong && <RotateCcw size={15} aria-hidden />} Take it back
         </button>
       )}
-      {more && (
-        <button type="button" className={wrong ? "quiet-button" : "go-button"} onClick={onNext}>
-          Next memory {!wrong && <ArrowRight size={16} aria-hidden />}
-        </button>
-      )}
-      {!more && !wrong && onward && <NextLink {...onward} />}
+      <button type="button" className={wrong ? "quiet-button" : "go-button"} onClick={onNext}>
+        {more ? "Next memory" : wrong ? "Leave it there" : "Done"} {!wrong && <ArrowRight size={16} aria-hidden />}
+      </button>
     </div>
   );
 }
@@ -466,7 +593,7 @@ function AntibodyRecord({ memory }: { memory: Memory }) {
   const promoted = story.events.find((e) => e.type === "antibody.promoted" && e.memory.id === memory.id);
   return (
     <Facts>
-      <Family m={memory} name="Recognises" />
+      <Family m={memory} name="Recognises" side="shared" />
       <Fact name="Attacks blocked">{blocked}</Fact>
       {promoted?.type === "antibody.promoted" && (
         <Fact name="Approved">

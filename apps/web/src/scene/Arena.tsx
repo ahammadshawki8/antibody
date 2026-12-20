@@ -3,20 +3,20 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { arena, FAMILIES, TO_AGENTS, TO_SHIELD } from "@/lib/arena";
+import { arena, FAMILIES, shield, TO_AGENTS, TO_SHIELD } from "@/lib/arena";
 import { palette } from "@/lib/palette";
 import { heldProps } from "@/lib/stage";
 import { totemGeometry } from "./geometries";
 import { LittleHive, type HiveLook } from "./LittleHive";
 import { ORB_RADIUS, PATTERN, makeOrbMaterial } from "./Orbs";
 import { Place, unitOf } from "./Place";
+import { RATIO, SPOT, turnAt } from "./Shield";
 import { COLORS } from "./Stage";
-import { cellFragment, cellVertex } from "./shaders/cell";
-import { studioGem, studioMetal } from "./shaders/studio";
+import { studioGem } from "./shaders/studio";
 
 /**
- * The battle on Arms Race, left to right: three attackers with what they remember circling them, a
- * shield of seven cells (one per attack family), and the agents behind it. Every tactic of the round
+ * The battle on Arms Race, left to right: three attackers with what they remember circling them, the
+ * shield (scene/Shield, one cell per attack family), and the agents behind it. Every tactic of the round
  * flies at its family's cell. It passes while the cell is open, and the cell shuts once there is an
  * antibody for it.
  */
@@ -28,34 +28,10 @@ export function ArenaProps() {
   );
 }
 
-/** Circumradius of a cell. */
-const R = 0.152;
-const TALL = Math.sqrt(3) * R;
-/** One in the middle, six around it. */
-const SPOT: Array<[number, number]> = [[0, 0], [0, TALL], [1.5 * R, TALL / 2], [1.5 * R, -TALL / 2], [0, -TALL], [-1.5 * R, -TALL / 2], [-1.5 * R, TALL / 2]];
-const TURN = -0.86;
-/** Narrower than this and the three sides would run into each other. */
-const RATIO = 2.1;
 const SHOTS = 28;
 const MOTES = 64;
 const SIZE = 0.052;
 
-const frame = (() => {
-  const shape = new THREE.Shape();
-  const hole = new THREE.Path();
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
-    shape[i ? "lineTo" : "moveTo"](Math.cos(a) * R * 0.985, Math.sin(a) * R * 0.985);
-    hole[i ? "lineTo" : "moveTo"](Math.cos(a) * R * 0.86, Math.sin(a) * R * 0.86);
-  }
-  shape.closePath();
-  hole.closePath();
-  shape.holes.push(hole);
-  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 1 });
-  g.translate(0, 0, -0.015);
-  return g;
-})();
-const pane = new THREE.CircleGeometry(R * 0.87, 6);
 const shotGeometry = new THREE.IcosahedronGeometry(ORB_RADIUS, 6);
 const moteGeometry = new THREE.IcosahedronGeometry(1, 1);
 
@@ -68,7 +44,6 @@ const bezier = (a: THREE.Vector3, c: THREE.Vector3, b: THREE.Vector3, u: number,
 function Battle() {
   const attackers = useRef<Array<THREE.Group | null>>([]);
   const hive = useRef<THREE.Group>(null);
-  const shield = useRef<THREE.Group>(null);
   const balls = useRef<Array<THREE.Mesh | null>>([]);
   const trails = useRef<THREE.InstancedMesh>(null);
   const motes = useRef<THREE.InstancedMesh>(null);
@@ -82,7 +57,6 @@ function Battle() {
     m.uniforms.uIntensity!.value = 1.5;
     return [f, m];
   })), []);
-  const metal = useMemo(() => studioMetal("#52657a", { brushed: 0 }), []);
   const shard = useMemo(() => studioGem("#c2234f"), []);
   const { edges, edge } = useMemo(
     () => ({
@@ -92,33 +66,6 @@ function Battle() {
     [],
   );
   const moteMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.infected), toneMapped: false }), []);
-  const cells = useMemo(
-    () =>
-      FAMILIES.map(
-        (_, i) =>
-          new THREE.ShaderMaterial({
-            vertexShader: cellVertex,
-            fragmentShader: cellFragment,
-            transparent: true,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-            blending: THREE.AdditiveBlending,
-            uniforms: {
-              uR: { value: R * 0.87 },
-              uShut: { value: 0 },
-              uHit: { value: 1 },
-              uHurt: { value: 1 },
-              uPoint: { value: 0 },
-              uTime: { value: 0 },
-              uPhase: { value: i * 1.7 },
-              uGold: { value: new THREE.Color(palette.antibody) },
-              uBad: { value: new THREE.Color(palette.infected) },
-              uGuard: { value: new THREE.Color(palette.healthy) },
-            },
-          }),
-      ),
-    [],
-  );
   // A streak behind every tactic: one quad each, bent along the same curve it flies.
   const { trailGeometry, trailMat } = useMemo(() => {
     const g = new THREE.PlaneGeometry(1, 1, 14, 1) as THREE.BufferGeometry;
@@ -154,11 +101,11 @@ function Battle() {
       }),
     };
   }, []);
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), agents: new THREE.Vector3(), cell: FAMILIES.map(() => new THREE.Vector3()), home: [0, 1, 2].map(() => new THREE.Vector3()) }), []);
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), turn: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), agents: new THREE.Vector3(), cell: FAMILIES.map(() => new THREE.Vector3()), home: [0, 1, 2].map(() => new THREE.Vector3()) }), []);
 
-  useFrame(({ camera, size, clock }, delta) => {
+  useFrame(({ clock }, delta) => {
     const slot = heldProps.get("arena")?.el;
-    if (!slot || !shield.current) return;
+    if (!slot) return;
     const now = performance.now();
     const t = clock.elapsedTime;
     const dt = Math.min(delta, 0.05);
@@ -168,9 +115,8 @@ function Battle() {
     const half = rect.width / unitOf(rect, RATIO) / 2;
     const far = Math.min(half - 0.29, 1.15);
 
-    shield.current.rotation.y = TURN + Math.sin(t * 0.35) * 0.03;
-    shield.current.updateMatrix();
-    tmp.cell.forEach((v, i) => v.set(SPOT[i]![0], SPOT[i]![1], 0).applyMatrix4(shield.current!.matrix));
+    tmp.turn.makeRotationY(turnAt(t));
+    tmp.cell.forEach((v, i) => v.set(SPOT[i]![0], SPOT[i]![1], 0).applyMatrix4(tmp.turn));
     tmp.agents.set(far, 0.02, -0.05);
     hive.current?.position.copy(tmp.agents);
 
@@ -205,7 +151,6 @@ function Battle() {
     }
 
     // Tactics in flight.
-    const hits = FAMILIES.map(() => ({ hit: Infinity, hurt: Infinity }));
     const g = trailGeometry.attributes;
     let n = 0;
     for (const s of arena.shots) {
@@ -213,9 +158,8 @@ function Battle() {
       const f = FAMILIES.indexOf(s.family);
       const landed = age - TO_SHIELD;
       if (landed >= 0) {
-        const h = hits[f]!;
-        if (s.through) h.hurt = Math.min(h.hurt, landed / 620);
-        else h.hit = Math.min(h.hit, landed / 620);
+        const log = s.through ? shield.hurtAt : shield.hitAt;
+        log[f] = Math.max(log[f]!, s.at + TO_SHIELD);
         if (s.through && landed >= TO_AGENTS) hurtAt.current = Math.max(hurtAt.current, s.at + TO_SHIELD + TO_AGENTS);
       }
       const ball = balls.current[n];
@@ -255,19 +199,6 @@ function Battle() {
     }
     for (const m of Object.values(mats)) m.uniforms.uTime!.value = t;
 
-    // The shield.
-    FAMILIES.forEach((f, i) => {
-      const u = cells[i]!.uniforms;
-      u.uShut!.value += ((arena.shut.has(f) ? 1 : 0) - u.uShut!.value) * (1 - Math.exp(-dt * 4));
-      u.uPoint!.value += ((arena.pointed === f ? 1 : 0) - u.uPoint!.value) * (1 - Math.exp(-dt * 12));
-      u.uHit!.value = Math.min(1, hits[i]!.hit);
-      u.uHurt!.value = Math.min(1, hits[i]!.hurt);
-      u.uTime!.value = t;
-      const el = arena.cells.get(f);
-      if (!el) return;
-      tmp.p.set(SPOT[i]![0], SPOT[i]![1], 0).applyMatrix4(shield.current!.matrixWorld).project(camera);
-      el.style.transform = `translate3d(${(((tmp.p.x + 1) / 2) * size.width - rect.left).toFixed(1)}px, ${(((1 - tmp.p.y) / 2) * size.height - rect.top).toFixed(1)}px, 0)`;
-    });
     attack.current += (arena.attack - attack.current) * k;
   });
 
@@ -297,14 +228,6 @@ function Battle() {
         </group>
       ))}
       <instancedMesh ref={motes} args={[moteGeometry, moteMat, MOTES]} frustumCulled={false} />
-      <group ref={shield} rotation={[0, TURN, 0]}>
-        {SPOT.map(([x, y], i) => (
-          <group key={i} position={[x, y, 0]}>
-            <mesh geometry={frame} material={metal} />
-            <mesh geometry={pane} material={cells[i]!} renderOrder={7} />
-          </group>
-        ))}
-      </group>
       <group ref={hive} scale={0.62}>
         <LittleHive read={read} />
       </group>

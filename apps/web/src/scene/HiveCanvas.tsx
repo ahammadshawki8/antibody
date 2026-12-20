@@ -25,6 +25,9 @@ import { Labels } from "./Labels";
 import { StageProps, agentHeart } from "./Stage";
 import { GateProps } from "./Gate";
 import { ArenaProps } from "./Arena";
+import { BenchProps } from "./Bench";
+import { FieldProp } from "./Field";
+import { ShieldProp } from "./Shield";
 import { Streams } from "./Streams";
 import { TagProjector } from "./Tags";
 
@@ -325,6 +328,9 @@ export default function HiveCanvas() {
         <StageProps />
         <GateProps />
         <ArenaProps />
+        <BenchProps />
+        <ShieldProp />
+        <FieldProp />
         <TagProjector />
         <Post />
       </Canvas>

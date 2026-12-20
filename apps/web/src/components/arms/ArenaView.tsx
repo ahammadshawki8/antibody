@@ -35,6 +35,7 @@ export function ArenaView({
   onPin: (f: AttackFamilyId) => void;
 }) {
   const slot = usePropSlot<HTMLDivElement>("arena");
+  const ground = usePropSlot<HTMLDivElement>("field");
   const cur = data.rounds[Math.max(1, round) - 1]!;
   const on = pointed ?? pinned;
   useEffect(() => {
@@ -45,6 +46,7 @@ export function ArenaView({
   return (
     <section className="arena" aria-label="The battle">
       <div ref={slot} className="arena-slot">
+        <div ref={ground} className="arms-ground" aria-hidden />
         {FAMILIES.map((f) => (
           <Cell key={f} family={f} data={data} record={records.get(f)!} round={Math.max(1, round)} on={on === f} pinned={pinned === f} onPoint={onPoint} onPin={onPin} />
         ))}

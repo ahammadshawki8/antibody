@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Pause, PencilLine, Play, RotateCcw, Table2 } from "lucide-react";
 import type { ArmsRaceResponse, AttackFamilyId } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Scramble } from "@/components/ui/Scramble";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
-import { NextLink, useNextStep } from "@/components/ui/NextStep";
-import { arena, familyRecords, fire, roundMs, shutBy } from "@/lib/arena";
+import { NextLink } from "@/components/ui/NextStep";
+import { tilt } from "@/components/ui/Tilt";
+import { arena, familyRecords, fire, roundMs, shutBy, type FamilyRecord } from "@/lib/arena";
 import { useArmsRace } from "@/lib/data";
+import { field } from "@/lib/field";
 import { count } from "@/lib/plural";
 import { useShift } from "@/lib/shift";
 import { turningRound } from "@/lib/sketch";
@@ -30,7 +33,6 @@ const VOLLEY_MS = 3800;
 export function ArmsRaceScreen() {
   const data = useArmsRace();
   const sketch = useShift((s) => s.sketch);
-  const caseStep = useNextStep("arms");
   const n = data.rounds.length;
   const records = useMemo(() => familyRecords(data), [data]);
   const byRound = useMemo(() => Array.from({ length: n + 1 }, (_, r) => data.tactics.filter((t) => t.round === r)), [data, n]);
@@ -57,6 +59,8 @@ export function ArmsRaceScreen() {
 
   // The battle follows the round on show.
   useEffect(() => {
+    // The ground behind the battle belongs to the attackers as far as their attacks get through.
+    Object.assign(field, { mode: "front", front: guess ? guess.value : cur.attackSuccess });
     Object.assign(arena, { shut: shutBy(records, replay ? shown : 0), attack: guess ? guess.value : cur.attackSuccess, memories: cur.attackerMemories });
   }, [records, replay, shown, cur, guess]);
   useEffect(() => {
@@ -121,7 +125,14 @@ export function ArmsRaceScreen() {
           </h1>
           <p className="screen-sub">{head.text}</p>
         </div>
-        {over && replay && <NextLink {...(caseStep ?? { href: "/lab", label: "How it learned" })} />}
+        {replay &&
+          (over ? (
+            <NextLink href="/lab" label="Test what it learned" />
+          ) : (
+            <Link href="/lab" className="quiet-button arms-onward">
+              Test what it learned
+            </Link>
+          ))}
       </header>
 
       <div className="arms-left">
@@ -171,7 +182,14 @@ export function ArmsRaceScreen() {
           </div>
           <div className="arms-page" role="tabpanel" data-page={page}>
             {page === "result" &&
-              (table ? <RoundTable data={data} shown={shown} upTo={over ? n : shown} /> : <CrossoverChart rounds={data.rounds} crossover={data.crossoverRound} upTo={over ? n : shown} at={shown} sketch={sketch} onPick={pick} hover={hoverRound} onHover={setHoverRound} />)}
+              (table ? (
+                <RoundTable data={data} shown={shown} upTo={over ? n : shown} />
+              ) : (
+                <>
+                  <CrossoverChart rounds={data.rounds} crossover={data.crossoverRound} upTo={over ? n : shown} at={shown} sketch={sketch} done={over} onPick={pick} hover={hoverRound} onHover={setHoverRound} />
+                  {over && <Tickets data={data} records={records} mine={sketch ? mine : undefined} real={real} at={shown} onPick={pick} onPoint={setPointed} />}
+                </>
+              ))}
             {page === "round" && (
               <ul className="round-list">
                 {tried.map((t) => (
@@ -230,6 +248,44 @@ export function ArmsRaceScreen() {
           </footer>
         </section>
       )}
+    </div>
+  );
+}
+
+/** The rounds that decided it. A ticket plays its round again and points at the cell it was about. */
+function Tickets({ data, records, mine, real, at, onPick, onPoint }: { data: ArmsRaceResponse; records: Map<AttackFamilyId, FamilyRecord>; mine: number | null | undefined; real: number | null; at: number; onPick: (r: number) => void; onPoint: (f: AttackFamilyId | null) => void }) {
+  const families = [...records];
+  const first = families.filter(([, r]) => r.antibodyRound !== null).sort((a, b) => a[1].antibodyRound! - b[1].antibodyRound!)[0];
+  const last = [...families].sort((a, b) => b[1].lastThrough - a[1].lastThrough)[0];
+  const off = mine != null && real !== null ? mine - real : null;
+  const list: Array<{ round: number; title: string; text: string; tone: string; family?: AttackFamilyId }> = [];
+  if (mine != null) list.push({ round: mine, title: "Your call", text: off === null ? "it never came" : off === 0 ? "exactly right" : `${count(Math.abs(off), "round")} too ${off > 0 ? "late" : "early"}`, tone: "var(--text-hi)" });
+  if (first) list.push({ round: first[1].antibodyRound!, title: "First antibody", text: attackFamily(first[0]).name, tone: "var(--antibody)", family: first[0] });
+  if (data.crossoverRound !== null) list.push({ round: data.crossoverRound, title: "Defenders ahead", text: "most attacks fail", tone: "var(--healthy)" });
+  if (last && last[1].lastThrough) list.push({ round: last[1].lastThrough, title: "Last one through", text: attackFamily(last[0]).name, tone: "#ff4d82", family: last[0] });
+  return (
+    <div className="tickets">
+      {list.map((t, i) => (
+        <button
+          key={t.title}
+          type="button"
+          className="ticket"
+          data-on={t.round === at}
+          style={{ ["--tone" as string]: t.tone, ["--i" as string]: i } as CSSProperties}
+          title={`Play round ${t.round} again`}
+          onClick={() => onPick(t.round)}
+          onPointerEnter={() => onPoint(t.family ?? null)}
+          onPointerMove={tilt.onPointerMove}
+          onPointerLeave={(e) => {
+            tilt.onPointerLeave(e);
+            onPoint(null);
+          }}
+        >
+          <span className="pixel">R{t.round}</span>
+          <b>{t.title}</b>
+          {t.text}
+        </button>
+      ))}
     </div>
   );
 }

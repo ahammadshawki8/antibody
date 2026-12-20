@@ -59,9 +59,10 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 /**
  * Attack success vs block rate per round, with the crossover marked. Revealed up to `upTo`; `at` is the
- * round the battle is showing. Press or drag along it to show another.
+ * round the battle is showing. Press or drag along it to show another. Once it is `done`, the space
+ * between the judge's own line and what happened is filled in: that is how far off they were.
  */
-export function CrossoverChart({ rounds, crossover, upTo, at, sketch, onPick, hover, onHover }: { rounds: ArmsRaceRound[]; crossover: number | null; upTo: number; at: number; sketch: number[] | null; onPick: (r: number) => void; hover: number | null; onHover: (r: number | null) => void }) {
+export function CrossoverChart({ rounds, crossover, upTo, at, sketch, done, onPick, hover, onHover }: { rounds: ArmsRaceRound[]; crossover: number | null; upTo: number; at: number; sketch: number[] | null; done: boolean; onPick: (r: number) => void; hover: number | null; onHover: (r: number | null) => void }) {
   const [wrap, { w: width, h: H }] = useBox<HTMLDivElement>();
   const setHover = onHover;
   const pad = { l: 40, r: 118, t: 14, b: 26 };
@@ -129,6 +130,10 @@ export function CrossoverChart({ rounds, crossover, upTo, at, sketch, onPick, ho
             </g>
           )}
 
+          {done && sketch && (
+            <path d={`${path("attackSuccess", rounds)}${sketch.map((v, i) => `L${x(i + 1)} ${y(v)}`).reverse().join("")}Z`} className="chart-miss" />
+          )}
+          <path d={`${path("attackSuccess", shown)}L${x(last?.round ?? 1)} ${y(0)}L${x(1)} ${y(0)}Z`} className="chart-area" />
           <path d={path("attackSuccess", shown)} fill="none" stroke={ATTACK} strokeWidth={2} strokeLinejoin="round" />
           <path d={path("blockRate", shown)} fill="none" stroke={DEFENCE} strokeWidth={2} strokeLinejoin="round" />
 
