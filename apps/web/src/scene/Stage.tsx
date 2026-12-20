@@ -6,15 +6,15 @@ import * as THREE from "three";
 import { AGENTS } from "@antibody/contracts/mock";
 import { agentPosition } from "@/lib/hive";
 import { palette } from "@/lib/palette";
-import { heldOrbs, heldWires, type Mood, offHive, useStage } from "@/lib/stage";
+import { heldOrbs, heldWires, type Mood, offHive, PROP_DEPTH, useStage } from "@/lib/stage";
 import { getWorld } from "@/lib/store";
 import { ORB_RADIUS, PATTERN, makeOrbMaterial, orbPositions } from "./Orbs";
 import { totemHeight } from "./geometries";
 import { waveFragment, waveVertex } from "./shaders/wave";
 import { wireFragment, wireVertex } from "./shaders/wire";
 
-/** The most one turn needs: three recalled memories, one being saved, and one leaving. */
-const ORBS = 6;
+/** The most one page shows at once: everything waiting on Immunity, sealed or shared. */
+const ORBS = 12;
 const WIRES = 8;
 const ARRIVE_MS = 760;
 /** How long a verdict's wave takes, and how far it goes as a share of the page's height. */
@@ -23,9 +23,7 @@ const WAVE = { near: { ms: 620, reach: 0.62 }, wide: { ms: 1500, reach: 2.6 } };
 const FRONT = 0.6;
 /** Finer than the Hive's orbs: up here the spikes have to be needles. */
 const orbGeometry = new THREE.IcosahedronGeometry(ORB_RADIUS, 20);
-/** Distance of the props from the camera when there is no agent to stand next to. */
-const NEAR = 8;
-const COLORS: Record<Mood, THREE.Color> = { healthy: new THREE.Color(palette.healthy), infected: new THREE.Color(palette.infected), immune: new THREE.Color(palette.antibody), blank: new THREE.Color(palette.textMid) };
+export const COLORS: Record<Mood, THREE.Color> = { healthy: new THREE.Color(palette.healthy), suspect: new THREE.Color(palette.suspicious), infected: new THREE.Color(palette.infected), immune: new THREE.Color(palette.antibody), blank: new THREE.Color(palette.textMid) };
 const ROLE = new Map(AGENTS.map((a) => [a.id, a.role]));
 
 /** Where a prop is, in page pixels. Everything eases on the page, so a moving camera never throws it about. */
@@ -45,8 +43,8 @@ export const agentHeart = (id: string, out: THREE.Vector3) => {
 };
 
 /**
- * The props of Desk and Trace: memories plugged into an agent by wires, and a veil that dims the Hive
- * behind them. The page says where they go (lib/stage).
+ * What every staged page shares: memories, the wires that plug them into an agent, and a veil that dims
+ * the Hive behind them. The page says where they go (lib/stage).
  */
 export function StageProps() {
   const orbs = useRef<Array<THREE.Mesh | null>>([]);
@@ -135,7 +133,7 @@ export function StageProps() {
     cam.getWorldDirection(fwd);
     eye.setFromMatrixPosition(cam.matrixWorld);
     if (agentId) agentHeart(agentId, heart);
-    const depth = agentId ? Math.max(3, v.copy(heart).sub(eye).dot(fwd)) : NEAR;
+    const depth = agentId ? Math.max(3, v.copy(heart).sub(eye).dot(fwd)) : PROP_DEPTH;
     const tall = size.width <= 1080;
     const front = depth * (tall ? 0.42 : FRONT);
     /** Size of a page pixel at the orbs. */
@@ -152,7 +150,7 @@ export function StageProps() {
     const core = agentId ? onPage(heart) : { x: size.width / 2, y: size.height / 2 };
 
     if (veil.current?.visible) {
-      const d = agentId ? depth + 1.15 : NEAR + 2;
+      const d = agentId ? depth + 1.15 : PROP_DEPTH + 2;
       veil.current.position.copy(eye).addScaledVector(fwd, d);
       veil.current.quaternion.copy(cam.quaternion);
       const h = 2 * Math.tan((cam.fov * Math.PI) / 360) * d * 2.4;
@@ -235,8 +233,8 @@ export function StageProps() {
       mesh.scale.setScalar((b.size * (0.66 - b.spike * 0.26) * unit) / (2 * ORB_RADIUS));
       mesh.rotation.set(0.2, clock.elapsedTime * 0.35 + b.born, 0);
       const k = 1 - Math.exp(-dt * 6);
-      const bad = look?.tone === "infected";
-      b.spike += ((bad ? 1 : 0) - b.spike) * k;
+      const bad = look?.tone === "infected" || look?.tone === "suspect";
+      b.spike += ((look?.tone === "infected" ? 1 : bad ? 0.6 : 0) - b.spike) * k;
       b.bright += ((look?.dim ? 0.34 : look?.lit ? 1.5 : 1.05) - b.bright) * k;
       const un = mat.uniforms;
       (un.uColor!.value as THREE.Color).lerp(COLORS[look?.tone ?? "healthy"], k);

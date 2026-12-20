@@ -3,17 +3,18 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { create } from "zustand";
 import type { AttackFamilyId } from "@antibody/contracts";
+import type { ScreenId } from "./screens";
 import { usePlayback } from "./store";
 
 /**
- * The stage behind Desk and Trace. The page lays out empty places with CSS (one for the agent, one per
+ * The stage behind Desk, Trace, Immunity and Arms Race. The page lays out empty places with CSS (one for the agent, one per
  * memory, one per end of a wire) and the 3D scene puts the real props in them, every frame. So the
  * crystal and the orbs line up with the words at any window size, and what you drag is an ordinary
  * button that a keyboard can reach too.
  */
 
-/** "blank": it is answering again and nobody knows yet how that turns out. */
-export type Mood = "healthy" | "infected" | "immune" | "blank";
+/** "blank": it is answering again and nobody knows yet how that turns out. "suspect": the classifier is not sure. */
+export type Mood = "healthy" | "suspect" | "infected" | "immune" | "blank";
 /** `small`: taken out of its socket. */
 export type OrbLook = { tone: Mood; strain?: AttackFamilyId | null; lit?: boolean; dim?: boolean; small?: boolean };
 /** A verdict arriving: a wave out of the agent, a short one when nothing changed and one across the page when it did. */
@@ -23,7 +24,13 @@ type HeldOrb = { owner: object; el: HTMLElement; memoryId: number; look: OrbLook
 /** `into` runs from the page element to the agent; otherwise from the agent to the element. */
 type HeldWire = { owner: object; el: HTMLElement; orb: string | null; into: boolean; on: boolean; busy: boolean; tone: Mood; strain: () => number };
 
+/** Bigger props a page keeps a place for: the two ends of the gate, and the arena. */
+export type PropName = "vault" | "shared" | "arena";
+/** Distance from the camera at which props stand when there is no agent to stand next to. */
+export const PROP_DEPTH = 8;
+
 /** Read by the scene once a frame; never by React. */
+export const heldProps = new Map<PropName, { owner: object; el: HTMLElement }>();
 export const heldOrbs = new Map<string, HeldOrb>();
 export const heldWires = new Map<string, HeldWire>();
 
@@ -64,6 +71,18 @@ export function useOrbSlot<T extends HTMLElement>(key: string, memoryId: number,
   return ref;
 }
 
+/** The prop fills the height of this element. */
+export function usePropSlot<T extends HTMLElement>(name: PropName): RefObject<T | null> {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    heldProps.set(name, { owner: ref, el: ref.current! });
+    return () => {
+      if (heldProps.get(name)?.owner === ref) heldProps.delete(name);
+    };
+  }, [name]);
+  return ref;
+}
+
 const none = () => 0;
 
 /** A wire between a page element and the agent. With `orb` it starts at that orb, wherever it is being dragged. */
@@ -82,8 +101,8 @@ export function useWire<T extends HTMLElement>(key: string, wire: { into: boolea
   return ref;
 }
 
+export const ON_STAGE: ReadonlySet<ScreenId> = new Set<ScreenId>(["desk", "trace", "immunity", "arms"]);
 /** True on the pages that put their own props on stage, where the rest of the Hive clears away. */
 export function offHive(): boolean {
-  const { screen } = usePlayback.getState();
-  return screen === "desk" || screen === "trace";
+  return ON_STAGE.has(usePlayback.getState().screen);
 }

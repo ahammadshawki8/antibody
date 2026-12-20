@@ -9,9 +9,9 @@ import * as THREE from "three";
 import { AGENTS } from "@antibody/contracts/mock";
 import { palette } from "@/lib/palette";
 import { getWorld, useHeld, usePlayback } from "@/lib/store";
-import { LEFT_PANEL, SCENE_LIFT, agentPosition, memoryPosition, vaultWorld } from "@/lib/hive";
+import { LEFT_PANEL, SCENE_LIFT, agentPosition, memoryPosition } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
-import { useStage } from "@/lib/stage";
+import { ON_STAGE, useStage } from "@/lib/stage";
 import type { ScreenId } from "@/lib/screens";
 import { HexFloor } from "./HexFloor";
 import { Totem } from "./Totem";
@@ -23,6 +23,8 @@ import { BlockedAttacks } from "./Props";
 import { FloorNames } from "./FloorNames";
 import { Labels } from "./Labels";
 import { StageProps, agentHeart } from "./Stage";
+import { GateProps } from "./Gate";
+import { ArenaProps } from "./Arena";
 import { Streams } from "./Streams";
 import { TagProjector } from "./Tags";
 
@@ -38,9 +40,9 @@ function Clock() {
   return null;
 }
 
-/** Everything Desk and Trace have no use for. It leaves while one of them has the floor. */
+/** Everything the pages with a stage of their own have no use for. It leaves while one of them has the floor. */
 function Backstage({ children }: { children: ReactNode }) {
-  const away = usePlayback((s) => s.screen === "desk" || s.screen === "trace");
+  const away = usePlayback((s) => ON_STAGE.has(s.screen));
   return <group visible={!away}>{children}</group>;
 }
 
@@ -92,7 +94,7 @@ function Framing() {
       } else if (screen === "sandbox") {
         left = Math.min(520, W * 0.38) + 24;
         right = 364;
-      } else if (screen !== "trace") left = W * 0.2;
+      } else if (!ON_STAGE.has(screen)) left = W * 0.2;
     }
     const target = (left - right) / 2;
     const prev = current.current ?? { x: target, y: lift };
@@ -128,8 +130,6 @@ const SOURCE = memoryPosition("account-1", 1);
 const REST: Partial<Record<ScreenId, { at: [number, number, number]; distance: number }>> = {
   // Once #42 is found: the whole Hive, showing how far it went.
   trace: { at: [0, 0, 0], distance: 34 },
-  immunity: { at: vaultWorld(), distance: 26 },
-  arms: { at: agentPosition("attacker-2"), distance: 28 },
   // Between the two columns, clear of the words on the left.
   sandbox: { at: [-1.6, 0, 0], distance: 38 },
 };
@@ -323,6 +323,8 @@ export default function HiveCanvas() {
         <Spores />
         <Streams />
         <StageProps />
+        <GateProps />
+        <ArenaProps />
         <TagProjector />
         <Post />
       </Canvas>

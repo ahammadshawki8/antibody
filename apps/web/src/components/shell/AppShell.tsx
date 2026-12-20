@@ -8,6 +8,7 @@ import { startClock } from "@/lib/case";
 import { DIVE_MS, reducedMotion } from "@/lib/go";
 import { IDENTITY, screenOf } from "@/lib/screens";
 import { useShift } from "@/lib/shift";
+import { ON_STAGE } from "@/lib/stage";
 import { useHeld, usePlayback } from "@/lib/store";
 import { TopBar } from "./TopBar";
 import { Timeline } from "./Timeline";
@@ -27,7 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const id = screenOf(pathname);
   const home = pathname === "/";
   const { sig, texture } = IDENTITY[id];
-  const over = home ? "false" : pathname === "/sandbox" ? "side" : id === "desk" || id === "trace" ? "stage" : "true";
+  const over = home ? "false" : pathname === "/sandbox" ? "side" : ON_STAGE.has(id) ? "stage" : "true";
   const intro = useShift((s) => (home ? s.intro : "done"));
   const dive = useShift((s) => s.dive);
   const ready = useShift((s) => s.ready);

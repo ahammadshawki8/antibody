@@ -9,7 +9,7 @@ import { usePlayback } from "@/lib/store";
 
 /** How far a memory has to be pulled before its wire lets go (px). */
 const SNAP = 92;
-const TONE: Record<Mood, string> = { healthy: "var(--healthy)", infected: "var(--infected)", immune: "var(--antibody)", blank: "var(--text-mid)" };
+export const TONE: Record<Mood, string> = { healthy: "var(--healthy)", suspect: "var(--suspicious)", infected: "var(--infected)", immune: "var(--antibody)", blank: "var(--text-mid)" };
 
 /** Where the agent's crystal stands, with what it is called underneath. */
 export function AgentPlace({ agentId, mood, busy, children }: { agentId: string; mood: Mood; busy: boolean; children: ReactNode }) {

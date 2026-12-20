@@ -52,9 +52,6 @@ export class StrandPainter {
   private gold = new Float32Array(0);
   private worst = 1;
   private thread: CanvasGradient | string = "";
-  private haze: CanvasGradient | string = "";
-  private rim: CanvasGradient | string = "";
-  private braid: CanvasGradient | string = "";
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -105,35 +102,13 @@ export class StrandPainter {
       return g;
     };
     this.thread = along((i) => ink(this.colourAt(i)));
-    this.haze = along((i) => ink(INFECTED, 0.34 * this.level(i)));
-    this.rim = along((i) => ink(INFECTED, Math.min(1, this.level(i) * 1.5) * 0.9));
-    this.braid = along((i) => ink(GOLD, this.gold[i]! * 0.85));
   }
 
   private level = (i: number) => this.sick[i]! / this.worst;
   private colourAt = (i: number) => mix(mix(HEALTHY, GOLD, this.gold[i]!), INFECTED, Math.min(1, this.level(i) * 1.25));
 
-  /** Half height of the infection around the thread: a swelling that bristles and breathes. */
-  private swell(i: number, time: number, side: number) {
-    const l = this.level(i);
-    if (l < 0.01) return 0;
-    const x = i + side * 37;
-    const spike = Math.pow(0.5 + 0.5 * Math.sin(x * 0.46 + 1.9 * Math.sin(x * 0.037)), 7);
-    return l * (4.5 + spike * (6.5 + 2.5 * Math.sin(time * 1.7 + x * 0.13)));
-  }
-
-  private edge(from: number, to: number, step: number, time: number, side: number, move: boolean) {
-    const { ctx } = this;
-    for (let i = from, first = move; ; i = Math.min(to, i + step), first = false) {
-      const y = LINE_Y - side * this.swell(i, time, side);
-      if (first) ctx.moveTo(i, y);
-      else ctx.lineTo(i, y);
-      if (i >= to) break;
-    }
-  }
-
   /** The strand between two px. Up to the playhead it has been developed; after it, it is only a trace. */
-  private run(from: number, to: number, head: number, time: number, step: number) {
+  private run(from: number, to: number, head: number, step: number) {
     const last = this.thick.length - 1;
     const a = Math.max(0, Math.floor(from));
     const b = Math.min(last, Math.ceil(to));
@@ -143,11 +118,6 @@ export class StrandPainter {
 
     if (cut < b) {
       ctx.lineWidth = 1;
-      ctx.strokeStyle = ink(GHOST, 0.55);
-      ctx.beginPath();
-      this.edge(cut, b, step, 0, 1, true);
-      this.edge(cut, b, step, 0, -1, true);
-      ctx.stroke();
       ctx.strokeStyle = ink(GHOST, 0.9);
       ctx.beginPath();
       ctx.moveTo(cut, LINE_Y);
@@ -164,41 +134,6 @@ export class StrandPainter {
       ctx.fill();
     }
     if (cut <= a) return;
-
-    // The infection around it.
-    ctx.fillStyle = this.haze;
-    ctx.beginPath();
-    this.edge(a, cut, step, time, 1, true);
-    for (let i = cut; ; i = Math.max(a, i - step)) {
-      ctx.lineTo(i, LINE_Y + this.swell(i, time, -1));
-      if (i <= a) break;
-    }
-    ctx.fill();
-    ctx.strokeStyle = this.rim;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    this.edge(a, cut, step, time, 1, true);
-    this.edge(a, cut, step, time, -1, true);
-    ctx.stroke();
-
-    // Immunity: two gold threads wound round it.
-    if (this.gold[cut]! > 0.01) {
-      ctx.strokeStyle = this.braid;
-      ctx.lineWidth = 1.2;
-      for (const side of [1, -1]) {
-        ctx.beginPath();
-        let open = false;
-        for (let i = a; i <= cut; i += Math.min(2, step)) {
-          const g = this.gold[i]!;
-          if (g < 0.01) continue;
-          const y = LINE_Y + side * Math.sin(i * 0.2 - time * 0.9) * 6.5 * g;
-          if (open) ctx.lineTo(i, y);
-          else ctx.moveTo(i, y);
-          open = true;
-        }
-        ctx.stroke();
-      }
-    }
 
     // The thread itself, lit from inside.
     ctx.strokeStyle = this.thread;
@@ -371,7 +306,7 @@ export class StrandPainter {
       const reach = R / ZOOM + 4;
       // Snapped, the peg's own sign is what is under the glass.
       if (snap < 0.6) {
-        this.run(x - reach, x + reach, head, f.now / 1000, 1);
+        this.run(x - reach, x + reach, head, 1);
         if (Math.abs(head - x) < reach + 14) this.orb(head, f);
       }
       ctx.restore();
@@ -408,7 +343,7 @@ export class StrandPainter {
     const time = f.still ? 0 : f.now / 1000;
     const head = this.x(f.head);
     ctx.clearRect(-OVER, 0, this.w + 2 * OVER, this.h + OVER);
-    this.run(PAD, this.w - PAD, head, time, 2);
+    this.run(PAD, this.w - PAD, head, 2);
 
     // Light runs along the strand the way the story does.
     if (f.flow !== 0 && !f.still) {

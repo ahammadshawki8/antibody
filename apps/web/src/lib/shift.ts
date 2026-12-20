@@ -39,6 +39,8 @@ export type ShiftState = {
   /** Wall clock (ms) when the report reached the judge, and how long until #42 was sealed. */
   reportedAt: number | null;
   containedMs: number | null;
+  /** What the judge decided about the memories that asked to be shared, in the order they decided. */
+  verdicts: Array<{ id: number; verdict: "approved" | "rejected" }>;
   /** The judge's forecast on Arms Race: attack success per round, 0 to 1. */
   sketch: number[] | null;
   dive: Dive | null;
@@ -60,6 +62,7 @@ const FRESH = {
   runs: [],
   reportedAt: null,
   containedMs: null,
+  verdicts: [],
   sketch: null,
   reportOpen: false,
   reportSeen: false,

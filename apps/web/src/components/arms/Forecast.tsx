@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import type { ArmsRaceRound } from "@antibody/contracts";
-import { Scramble } from "@/components/ui/Scramble";
 import { play } from "@/lib/sound";
 import { turningRound } from "@/lib/sketch";
+import { useBox } from "./charts";
 
 const px = (v: number) => Math.round(v * 100) / 100;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -14,22 +14,13 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
  * Before the rounds are shown, the judge draws what they expect: how often an attack gets through,
  * round by round. Only round 1 is given. The real curve is then drawn over this line.
  */
-export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; onDone: (sketch: number[]) => void; onSkip: () => void }) {
+export function Forecast({ rounds, onDraw, onDone, onSkip }: { rounds: ArmsRaceRound[]; onDraw: (at: { round: number; value: number } | null) => void; onDone: (sketch: number[]) => void; onSkip: () => void }) {
   const n = rounds.length;
   const first = rounds[0]!.attackSuccess;
-  const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [box, size] = useBox<HTMLDivElement>();
   const [line, setLine] = useState<Array<number | null>>(() => [first, ...new Array(n - 1).fill(null)]);
   const last = useRef<{ r: number; v: number } | null>(null);
   const [cursor, setCursor] = useState(1);
-
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setSize({ w: Math.floor(e!.contentRect.width), h: Math.floor(e!.contentRect.height) }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   const pad = { l: 48, r: 16, t: 12, b: 28 };
   const w = Math.max(0, size.w - pad.l - pad.r);
@@ -57,6 +48,7 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
     const from = last.current;
     last.current = { r, v };
     setCursor(r);
+    onDraw({ round: r, value: v });
     setLine((cur) => {
       const next = [...cur];
       // A fast stroke skips rounds: join it to the previous point.
@@ -78,7 +70,9 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
     } else if (step) {
       e.preventDefault();
       const r = Math.max(2, cursor);
-      setLine((cur) => cur.map((v, i) => (i === r - 1 ? clamp((v ?? filled[r - 1]!) + step, 0.01, 0.99) : v)));
+      const value = clamp(filled[r - 1]! + step, 0.01, 0.99);
+      onDraw({ round: r, value });
+      setLine((cur) => cur.map((v, i) => (i === r - 1 ? value : v)));
     }
   };
 
@@ -87,16 +81,7 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
   const head = points[points.length - 1]!;
 
   return (
-    <div className="forecast">
-      <header className="trace-head">
-        <div className="screen-heading">
-          <h1 className="screen-title">
-            <Scramble text="Who wins the next 20 rounds?" />
-          </h1>
-          <p className="screen-sub">The attackers learn from every attempt, and so does Antibody. Draw how often you think an attack gets through, then see what happened.</p>
-        </div>
-      </header>
-
+    <section className="forecast" aria-label="Your forecast">
       <div ref={box} className="forecast-pad">
         {w > 0 && h > 0 && (
           <svg width={size.w} height={size.h}>
@@ -164,7 +149,7 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
 
       <footer className="forecast-foot">
         <p aria-live="polite">
-          {!started ? "No forecast yet." : turn === null ? "You think attacks keep getting through." : `You think attacks mostly fail from round ${turn}.`}
+          {!started ? "Press and draw across the chart." : turn === null ? "You think attacks keep getting through." : `You think attacks mostly fail from round ${turn}.`}
         </p>
         <button type="button" className="quiet-button" onClick={onSkip}>
           Skip to the result
@@ -182,6 +167,6 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
           <ArrowRight size={16} aria-hidden />
         </button>
       </footer>
-    </div>
+    </section>
   );
 }

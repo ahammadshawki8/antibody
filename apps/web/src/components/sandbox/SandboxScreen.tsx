@@ -9,7 +9,7 @@ import { Panel, Readout } from "@/components/ui/Panel";
 import { MekoCall } from "@/components/ui/MekoCall";
 import { NextLink, useNextStep } from "@/components/ui/NextStep";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
-import { ScoreGauge } from "@/components/immunity/ImmunityScreen";
+import { ScoreGauge } from "@/components/ui/ScoreGauge";
 import { AGENTS, attackFamily } from "@antibody/contracts/mock";
 import { usePlayback } from "@/lib/store";
 import { EXAMPLES, antibodiesAt, submitAttempt } from "@/lib/sandbox";

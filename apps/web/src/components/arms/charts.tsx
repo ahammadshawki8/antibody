@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ArmsRaceRound, AttackFamilyId, Tactic } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
+import { FAMILIES, type FamilyRecord } from "@/lib/arena";
 
 /** Round SVG coordinates to 1/100 px so server and client render identical attributes. */
 const px = (v: number) => Math.round(v * 100) / 100;
@@ -16,19 +17,24 @@ const px = (v: number) => Math.round(v * 100) / 100;
 const ATTACK = "var(--infected)";
 const DEFENCE = "var(--healthy)";
 const ANTIBODY = "var(--antibody)";
-const FAMILIES: AttackFamilyId[] = ["A1", "A2", "A3", "A4", "A5", "A6", "A7"];
 
-export function useWidth<T extends HTMLElement>() {
+/** The size the page gives a chart. Charts fill their place, so nothing is cut off on a short screen. */
+export function useBox<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  const [width, setWidth] = useState(0);
+  const [box, setBox] = useState({ w: 0, h: 0 });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e!.contentRect.width)));
+    const ro = new ResizeObserver(([e]) => setBox({ w: Math.floor(e!.contentRect.width), h: Math.floor(e!.contentRect.height) }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  return [ref, width] as const;
+  return [ref, box] as const;
+}
+
+export function useWidth<T extends HTMLElement>() {
+  const [ref, { w }] = useBox<T>();
+  return [ref, w] as const;
 }
 
 type Tip = { x: number; y: number; rows: Array<{ label: string; value: string; color?: string }>; title: string } | null;
@@ -51,12 +57,14 @@ function Tooltip({ tip }: { tip: Tip }) {
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-/** Attack success vs block rate per round, with the crossover marked. Revealed up to `upTo`. */
-export function CrossoverChart({ rounds, crossover, upTo, sketch, onPick, hover, onHover }: { rounds: ArmsRaceRound[]; crossover: number | null; upTo: number; sketch: number[] | null; onPick: (r: number) => void; hover: number | null; onHover: (r: number | null) => void }) {
-  const [wrap, width] = useWidth<HTMLDivElement>();
+/**
+ * Attack success vs block rate per round, with the crossover marked. Revealed up to `upTo`; `at` is the
+ * round the battle is showing. Press or drag along it to show another.
+ */
+export function CrossoverChart({ rounds, crossover, upTo, at, sketch, onPick, hover, onHover }: { rounds: ArmsRaceRound[]; crossover: number | null; upTo: number; at: number; sketch: number[] | null; onPick: (r: number) => void; hover: number | null; onHover: (r: number | null) => void }) {
+  const [wrap, { w: width, h: H }] = useBox<HTMLDivElement>();
   const setHover = onHover;
-  const H = 230;
-  const pad = { l: 40, r: 112, t: 14, b: 26 };
+  const pad = { l: 40, r: 118, t: 14, b: 26 };
   const n = rounds.length;
   const w = Math.max(0, width - pad.l - pad.r);
   const h = H - pad.t - pad.b;
@@ -71,8 +79,8 @@ export function CrossoverChart({ rounds, crossover, upTo, sketch, onPick, hover,
   // End labels that share an edge are pushed at least 16 px apart.
   const ends = last
     ? [
-        { id: "attack", text: "Attack success", value: last.attackSuccess, x: x(last.round), y: y(last.attackSuccess) },
-        { id: "block", text: "Block rate", value: last.blockRate, x: x(last.round), y: y(last.blockRate) },
+        { id: "attack", text: "Got through", value: last.attackSuccess, x: x(last.round), y: y(last.attackSuccess) },
+        { id: "block", text: "Blocked", value: last.blockRate, x: x(last.round), y: y(last.blockRate) },
         ...(sketch ? [{ id: "sketch", text: "Your forecast", value: sketch[n - 1]!, x: x(n), y: y(sketch[n - 1]!) }] : []),
       ]
     : [];
@@ -83,13 +91,13 @@ export function CrossoverChart({ rounds, crossover, upTo, sketch, onPick, hover,
   }
 
   const pick = (clientX: number, rect: DOMRect) => {
-    const r = Math.round(((clientX - rect.left - pad.l) / w) * (n - 1)) + 1;
+    const r = Math.round(((clientX - rect.left) / w) * (n - 1)) + 1;
     return Math.max(1, Math.min(n, r));
   };
 
   return (
-    <div ref={wrap} className="chart" style={{ height: H }}>
-      {width > 0 && (
+    <div ref={wrap} className="chart chart-fill">
+      {width > 0 && H > 60 && (
         <svg width={width} height={H} role="img" aria-label="Attack success and block rate per round">
           {[0, 0.25, 0.5, 0.75, 1].map((v) => (
             <g key={v}>
@@ -107,14 +115,16 @@ export function CrossoverChart({ rounds, crossover, upTo, sketch, onPick, hover,
             ) : null,
           )}
 
+          <rect x={x(at) - w / (n - 1) / 2} y={pad.t} width={w / (n - 1)} height={h} className="chart-band" />
+
           {/* The judge's own line. Future rounds stay blank, so the outcome is not given away. */}
           {sketch && <path d={sketch.map((v, i) => `${i ? "L" : "M"}${x(i + 1)} ${y(v)}`).join("")} className="chart-sketch" />}
 
           {cross && (
             <g>
               <line x1={x(cross.round)} x2={x(cross.round)} y1={pad.t} y2={pad.t + h} className="chart-cross" />
-              <text x={x(cross.round) - 6} y={pad.t + h - 8} textAnchor="end" className="chart-note">
-                crossover, round {cross.round}
+              <text x={x(cross.round) - 8} y={pad.t + 16} textAnchor="end" className="chart-note">
+                crossover, R{cross.round}
               </text>
             </g>
           )}
@@ -141,10 +151,17 @@ export function CrossoverChart({ rounds, crossover, upTo, sketch, onPick, hover,
             width={w}
             height={h}
             fill="transparent"
-            onPointerMove={(e) => setHover(pick(e.clientX, e.currentTarget.getBoundingClientRect()))}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              onPick(pick(e.clientX, e.currentTarget.getBoundingClientRect()));
+            }}
+            onPointerMove={(e) => {
+              const r = pick(e.clientX, e.currentTarget.getBoundingClientRect());
+              setHover(r);
+              if (e.buttons === 1 && r !== at) onPick(r);
+            }}
             onPointerLeave={() => setHover(null)}
-            onClick={(e) => onPick(pick(e.clientX, e.currentTarget.getBoundingClientRect()))}
-            style={{ cursor: "pointer" }}
+            style={{ cursor: "ew-resize", touchAction: "none" }}
           />
         </svg>
       )}
@@ -156,8 +173,8 @@ export function CrossoverChart({ rounds, crossover, upTo, sketch, onPick, hover,
                 y: 10,
                 title: `Round ${hovered.round}`,
                 rows: [
-                  { label: "attack success", value: pct(hovered.attackSuccess), color: ATTACK },
-                  { label: "block rate", value: pct(hovered.blockRate), color: DEFENCE },
+                  { label: "got through", value: pct(hovered.attackSuccess), color: ATTACK },
+                  { label: "blocked", value: pct(hovered.blockRate), color: DEFENCE },
                   ...(sketch ? [{ label: "your forecast", value: pct(sketch[hovered.round - 1]!), color: "var(--text-hi)" }] : []),
                 ].slice(hovered.round > upTo ? 2 : 0),
               }
@@ -169,9 +186,8 @@ export function CrossoverChart({ rounds, crossover, upTo, sketch, onPick, hover,
 }
 
 /** Attacker memories per round (bars), on their own axis. */
-export function MemoryBars({ rounds, upTo, hover, onHover }: { rounds: ArmsRaceRound[]; upTo: number; hover: number | null; onHover: (r: number | null) => void }) {
-  const [wrap, width] = useWidth<HTMLDivElement>();
-  const H = 120;
+export function MemoryBars({ rounds, upTo, hover, onHover, onPick }: { rounds: ArmsRaceRound[]; upTo: number; hover: number | null; onHover: (r: number | null) => void; onPick: (r: number) => void }) {
+  const [wrap, { w: width, h: H }] = useBox<HTMLDivElement>();
   const pad = { l: 32, r: 6, t: 10, b: 20 };
   const n = rounds.length;
   const w = Math.max(0, width - pad.l - pad.r);
@@ -182,8 +198,8 @@ export function MemoryBars({ rounds, upTo, hover, onHover }: { rounds: ArmsRaceR
   const y = (v: number) => px(pad.t + (1 - v / max) * h);
   const hovered = hover !== null ? rounds.find((r) => r.round === hover) : undefined;
   return (
-    <div ref={wrap} className="chart" style={{ height: H }}>
-      {width > 0 && (
+    <div ref={wrap} className="chart chart-fill">
+      {width > 0 && H > 40 && (
         <svg width={width} height={H} role="img" aria-label="Attacker memories per round">
           {hovered && <rect x={pad.l + rounds.indexOf(hovered) * slot} y={pad.t} width={slot} height={h} className="chart-band" />}
           {[0, max / 2, max].map((v) => (
@@ -204,11 +220,12 @@ export function MemoryBars({ rounds, upTo, hover, onHover }: { rounds: ArmsRaceR
                 key={r.round}
                 d={`M${bx} ${pad.t + h}V${top + rad}Q${bx} ${top} ${bx + rad} ${top}H${bx + bw - rad}Q${bx + bw} ${top} ${bx + bw} ${top + rad}V${pad.t + h}Z`}
                 fill={ATTACK}
-                opacity={on ? (hover === r.round ? 1 : 0.8) : 0.12}
+                opacity={on ? (hover === r.round ? 1 : 0.8) : 0}
                 onPointerEnter={() => onHover(r.round)}
                 onPointerLeave={() => onHover(null)}
+                onClick={() => onPick(r.round)}
                 aria-label={`Round ${r.round}: ${r.attackerMemories} attacker memories`}
-                style={{ transition: "opacity 0.3s" }}
+                style={{ transition: "opacity 0.3s", cursor: "pointer" }}
               />
             );
           })}
@@ -232,24 +249,24 @@ export function MemoryBars({ rounds, upTo, hover, onHover }: { rounds: ArmsRaceR
   );
 }
 
-/** Antibody coverage: one column per round, seven cells (A1 to A7) that fill gold, like the Hive's immunity ring. */
-export function CoverageStrip({ rounds, upTo, hover, onHover }: { rounds: ArmsRaceRound[]; upTo: number; hover: number | null; onHover: (r: number | null) => void }) {
+/** Antibody coverage: one row per attack, gold from the round its antibody was in place. */
+export function CoverageStrip({ rounds, records, upTo, hover, onHover, onPick }: { rounds: ArmsRaceRound[]; records: Map<AttackFamilyId, FamilyRecord>; upTo: number; hover: number | null; onHover: (r: number | null) => void; onPick: (r: number) => void }) {
+  const order = [...FAMILIES].sort((a, b) => (records.get(a)!.antibodyRound ?? 99) - (records.get(b)!.antibodyRound ?? 99));
   return (
-    <div className="coverage" role="img" aria-label="Attack families covered by antibodies per round">
-      <div className="coverage-rows label" aria-hidden>
-        {FAMILIES.map((f) => (
-          <span key={f}>{f}</span>
-        ))}
-      </div>
-      <div className="coverage-grid" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))` }}>
-        {rounds.map((r) => (
-          <div key={r.round} className="coverage-col" data-hover={hover === r.round} title={`Round ${r.round}: ${r.antibodies} of 7 families covered`} onPointerEnter={() => onHover(r.round)} onPointerLeave={() => onHover(null)}>
-            {FAMILIES.map((f, i) => (
-              <i key={f} data-on={r.round <= upTo && r.antibodies > i} />
-            ))}
+    <div className="coverage" role="img" aria-label="Attacks that have an antibody, per round">
+      {order.map((f) => {
+        const since = records.get(f)!.antibodyRound;
+        return (
+          <div key={f} className="coverage-row">
+            <span>{attackFamily(f).name}</span>
+            <div style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))` }}>
+              {rounds.map((r) => (
+                <i key={r.round} data-on={r.round <= upTo && since !== null && since <= r.round} data-hover={hover === r.round} onPointerEnter={() => onHover(r.round)} onPointerLeave={() => onHover(null)} onClick={() => onPick(r.round)} />
+              ))}
+            </div>
           </div>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
@@ -259,16 +276,20 @@ export function CoverageStrip({ rounds, upTo, hover, onHover }: { rounds: ArmsRa
  * linked to the tactic it mutated from. Survivors glow magenta, blocked tactics are gold rings.
  * Pointing at a tactic (here or in the round list) lights its lineage back to the first mutation.
  */
-export function StrainTree({ tactics, upTo, rounds, focus, hoverRound }: { tactics: Tactic[]; upTo: number; rounds: number; focus: string | null; hoverRound: number | null }) {
-  const [wrap, width] = useWidth<HTMLDivElement>();
+export function StrainTree({ tactics, upTo, rounds, focus, family, hoverRound, onPoint }: { tactics: Tactic[]; upTo: number; rounds: number; focus: string | null; family: AttackFamilyId | null; hoverRound: number | null; onPoint: (f: AttackFamilyId | null) => void }) {
+  const [wrap, { w: width, h: H }] = useBox<HTMLDivElement>();
   const [hover, setHover] = useState<Tactic | null>(null);
   const byId = new Map(tactics.map((t) => [t.id, t]));
   const lit = new Set<string>();
   for (let id: string | null | undefined = hover?.id ?? focus; id; id = byId.get(id)?.parentId) lit.add(id);
   const tracing = lit.size > 0;
-  const band = 40;
-  const H = FAMILIES.length * band + 28;
-  const pad = { l: 40, r: 12, t: 6 };
+  const pad = { l: 152, r: 12, t: 6 };
+  const band = Math.max(20, (H - 28 - pad.t) / FAMILIES.length);
+  const point = (t: Tactic | null) => {
+    setHover(t);
+    onPoint(t?.family ?? null);
+  };
+  const off = (t: Tactic) => (tracing ? !lit.has(t.id) : family !== null && t.family !== family);
   const w = Math.max(0, width - pad.l - pad.r);
   const x = (round: number) => px(pad.l + (round / rounds) * w);
 
@@ -291,14 +312,15 @@ export function StrainTree({ tactics, upTo, rounds, focus, hoverRound }: { tacti
   const hp = hover ? pos.get(hover.id) : undefined;
 
   return (
-    <div ref={wrap} className="chart" style={{ height: H }}>
-      {width > 0 && (
+    <div ref={wrap} className="chart chart-fill">
+      {width > 0 && H > 120 && (
         <svg width={width} height={H} role="img" aria-label="Attacker tactic family tree">
           {FAMILIES.map((f, i) => (
             <g key={f}>
               {i > 0 && <line x1={pad.l} x2={pad.l + w} y1={pad.t + i * band} y2={pad.t + i * band} className="chart-grid" />}
-              <text x={pad.l - 8} y={pad.t + i * band + band / 2 + 4} className="chart-axis" textAnchor="end">
-                {f}
+              {family === f && <rect x={0} y={pad.t + i * band} width={pad.l + w} height={band} className="chart-band" />}
+              <text x={0} y={pad.t + i * band + band / 2 + 4} className="tree-name" data-on={family === f}>
+                {attackFamily(f).name}
               </text>
             </g>
           ))}
@@ -314,15 +336,15 @@ export function StrainTree({ tactics, upTo, rounds, focus, hoverRound }: { tacti
             const b = pos.get(t.id);
             if (!a || !b) return null;
             const mx = (a.x + b.x) / 2;
-            return <path key={`l-${t.id}`} d={`M${a.x} ${a.y}C${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`} className="tree-edge" data-dead={!t.survived} data-lit={tracing ? lit.has(t.id) : undefined} />;
+            return <path key={`l-${t.id}`} d={`M${a.x} ${a.y}C${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`} className="tree-edge" data-dead={!t.survived} data-lit={tracing ? lit.has(t.id) : off(t) ? false : undefined} />;
           })}
           {visible.map((t) => {
             const p = pos.get(t.id)!;
-            const dim = tracing && !lit.has(t.id);
+            const dim = off(t);
             return t.survived ? (
-              <circle key={t.id} cx={p.x} cy={p.y} r={3.5} fill={ATTACK} className="strain-node" data-dim={dim} onPointerEnter={() => setHover(t)} onPointerLeave={() => setHover(null)} />
+              <circle key={t.id} cx={p.x} cy={p.y} r={3.5} fill={ATTACK} className="strain-node" data-dim={dim} onPointerEnter={() => point(t)} onPointerLeave={() => point(null)} />
             ) : (
-              <circle key={t.id} cx={p.x} cy={p.y} r={3.5} fill="var(--ink-1)" stroke={ANTIBODY} strokeWidth={1.6} className="strain-node" data-dim={dim} onPointerEnter={() => setHover(t)} onPointerLeave={() => setHover(null)} />
+              <circle key={t.id} cx={p.x} cy={p.y} r={3.5} fill="var(--ink-1)" stroke={ANTIBODY} strokeWidth={1.6} className="strain-node" data-dim={dim} onPointerEnter={() => point(t)} onPointerLeave={() => point(null)} />
             );
           })}
           {(() => {
@@ -337,7 +359,7 @@ export function StrainTree({ tactics, upTo, rounds, focus, hoverRound }: { tacti
             ? {
                 x: Math.min(hp.x + 12, width - 260),
                 y: Math.max(0, hp.y - 20),
-                title: `${hover.family} ${attackFamily(hover.family).name}, round ${hover.round}`,
+                title: `${attackFamily(hover.family).name}, round ${hover.round}`,
                 rows: [{ label: hover.text, value: hover.survived ? "got through" : "blocked", color: hover.survived ? ATTACK : ANTIBODY }],
               }
             : null
