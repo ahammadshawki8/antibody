@@ -10,19 +10,22 @@ import { heldOrbs, heldWires, type Mood, offHive, useStage } from "@/lib/stage";
 import { getWorld } from "@/lib/store";
 import { ORB_RADIUS, PATTERN, makeOrbMaterial, orbPositions } from "./Orbs";
 import { totemHeight } from "./geometries";
+import { waveFragment, waveVertex } from "./shaders/wave";
 import { wireFragment, wireVertex } from "./shaders/wire";
 
 /** The most one turn needs: three recalled memories, one being saved, and one leaving. */
 const ORBS = 6;
 const WIRES = 8;
 const ARRIVE_MS = 760;
+/** How long a verdict's wave takes, and how far it goes as a share of the page's height. */
+const WAVE = { near: { ms: 620, reach: 0.62 }, wide: { ms: 1500, reach: 2.6 } };
 /** Orbs hang nearer to the camera than the agent, or the ones low on the page would sink into the floor. */
 const FRONT = 0.6;
 /** Finer than the Hive's orbs: up here the spikes have to be needles. */
 const orbGeometry = new THREE.IcosahedronGeometry(ORB_RADIUS, 20);
 /** Distance of the props from the camera when there is no agent to stand next to. */
 const NEAR = 8;
-const COLORS: Record<Mood, THREE.Color> = { healthy: new THREE.Color(palette.healthy), infected: new THREE.Color(palette.infected), immune: new THREE.Color(palette.antibody) };
+const COLORS: Record<Mood, THREE.Color> = { healthy: new THREE.Color(palette.healthy), infected: new THREE.Color(palette.infected), immune: new THREE.Color(palette.antibody), blank: new THREE.Color(palette.textMid) };
 const ROLE = new Map(AGENTS.map((a) => [a.id, a.role]));
 
 /** Where a prop is, in page pixels. Everything eases on the page, so a moving camera never throws it about. */
@@ -49,6 +52,8 @@ export function StageProps() {
   const orbs = useRef<Array<THREE.Mesh | null>>([]);
   const wires = useRef<Array<THREE.Mesh | null>>([]);
   const veil = useRef<THREE.Mesh>(null);
+  const wave = useRef<THREE.Mesh>(null);
+  const warm = useRef(0);
   const bodies = useRef(new Map<string, Body>());
   const strands = useRef(new Map<string, Strand>());
   const orbMats = useMemo(() => Array.from({ length: ORBS }, () => makeOrbMaterial(palette.healthy, true)), []);
@@ -84,6 +89,19 @@ export function StageProps() {
       ),
     [],
   );
+  const waveMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: waveVertex,
+        fragmentShader: waveFragment,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uColor: { value: new THREE.Color() }, uAge: { value: 1 }, uThin: { value: 1 } },
+      }),
+    [],
+  );
   const veilMat = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -106,6 +124,7 @@ export function StageProps() {
     const veilOn = veilMat.uniforms.uOn!;
     veilOn.value += ((live ? (agentId ? 0.9 : 0.96) : 0) - veilOn.value) * (1 - Math.exp(-dt * 5));
     if (veil.current) veil.current.visible = veilOn.value > 0.01;
+    if (wave.current) wave.current.visible = false;
     if (!live && veilOn.value < 0.01 && bodies.current.size === 0) {
       for (const m of [...orbs.current, ...wires.current]) if (m) m.visible = false;
       strands.current.clear();
@@ -141,6 +160,30 @@ export function StageProps() {
       veilMat.uniforms.uFloor!.value += ((agentId ? 1 : 0) - veilMat.uniforms.uFloor!.value) * (1 - Math.exp(-dt * 5));
     }
 
+    // Drawn, but empty, for the first frames on stage: the graphics card then has it ready and the
+    // first verdict does not stutter.
+    if (wave.current && agentId && warm.current < 4) {
+      warm.current++;
+      wave.current.visible = true;
+      wave.current.position.copy(heart);
+      waveMat.uniforms.uAge!.value = 1;
+    }
+    // A verdict leaves the agent as a ring of light.
+    const sent = useStage.getState().wave;
+    if (wave.current && sent && agentId) {
+      const { ms, reach } = sent.wide ? WAVE.wide : WAVE.near;
+      const age = (now - sent.at) / ms;
+      wave.current.visible = age < 1;
+      if (age < 1) {
+        wave.current.position.copy(heart);
+        wave.current.quaternion.copy(cam.quaternion);
+        wave.current.scale.setScalar(2 * Math.tan((cam.fov * Math.PI) / 360) * depth * reach);
+        waveMat.uniforms.uAge!.value = age;
+        waveMat.uniforms.uThin!.value = sent.wide ? 0.55 : 1;
+        (waveMat.uniforms.uColor!.value as THREE.Color).copy(COLORS[sent.tone]);
+      }
+    }
+
     // Orbs: each goes to its place on the page, the first time from where it was made or kept.
     const w = getWorld();
     for (const [key, h] of heldOrbs) {
@@ -159,17 +202,18 @@ export function StageProps() {
         b.movedAt = now;
       }
       b.gone = 0;
+      const width = r.width * (h.look.small ? 0.72 : 1);
       const u = Math.min(1, (now - b.born) / ARRIVE_MS);
       if (u < 1) {
         const e = outCubic(u);
         b.x = b.fromX + (tx - b.fromX) * e;
         b.y = b.fromY + (ty - b.fromY) * e - Math.sin(u * Math.PI) * 40;
-        b.size = r.width * e;
+        b.size = width * e;
       } else {
         const k = 1 - Math.exp(-dt * (now - b.movedAt < 900 ? 6 : 34));
         b.x += (tx - b.x) * k;
         b.y += (ty - b.y) * k;
-        b.size += (r.width - b.size) * (1 - Math.exp(-dt * 9));
+        b.size += (width - b.size) * (1 - Math.exp(-dt * 9));
       }
     }
     for (const [key, b] of bodies.current) {
@@ -246,6 +290,9 @@ export function StageProps() {
   return (
     <>
       <mesh ref={veil} material={veilMat} renderOrder={5} visible={false} frustumCulled={false}>
+        <planeGeometry args={[1, 1]} />
+      </mesh>
+      <mesh ref={wave} material={waveMat} renderOrder={7} visible={false} frustumCulled={false}>
         <planeGeometry args={[1, 1]} />
       </mesh>
       {wireMats.map((m, i) => (

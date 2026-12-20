@@ -467,142 +467,96 @@ body {
   transition: background var(--dur-slow) var(--ease-out), box-shadow var(--dur-slow) var(--ease-out);
 }
 
-/* ---------- Timeline scrubber ---------- */
+/* ---------- Timeline: the shift on one strand ---------- */
 .timeline {
   position: fixed;
   left: var(--gap-6);
   right: var(--gap-6);
-  bottom: var(--gap-4);
+  bottom: 14px;
   z-index: 20;
   display: flex;
   align-items: flex-end;
-  gap: var(--gap-4);
+  gap: 18px;
 }
 .timeline-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   height: 44px;
 }
-.timeline-clock {
-  font-size: 22px;
-  min-width: 64px;
-  padding: 0 6px;
+/* Play is a cell; its wall fills as the chapter goes by. */
+.tl-play {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   color: var(--text-hi);
+  cursor: pointer;
+}
+.tl-play > svg:not(.tl-cell) {
+  position: relative;
+  fill: currentColor;
+  stroke-width: 1.5;
+}
+.tl-play:focus-visible {
+  outline: 1px solid var(--healthy);
+  outline-offset: 2px;
+}
+.tl-cell {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: none;
+}
+.tl-cell path:first-child {
+  fill: var(--ink-1);
+  stroke: var(--line);
+  stroke-width: 1.5;
+  transition: fill var(--dur-mid) var(--ease-out);
+}
+.tl-cell path:last-child {
+  stroke: var(--sig);
+  stroke-width: 2;
+}
+.tl-play:hover .tl-cell path:first-child {
+  fill: var(--ink-3);
+}
+.tl-play:active > svg {
+  scale: 0.94;
+}
+.timeline-clock {
+  min-width: 64px;
+  color: var(--text-hi);
+  font-size: 22px;
 }
 .timeline-speeds {
   display: flex;
-  gap: 2px;
+  border: 1px solid var(--line);
+  background: var(--ink-1);
 }
-.timeline-speeds .hud-button {
-  min-width: 36px;
+.timeline-speeds button {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 30px;
   padding: 0 6px;
-}
-.timeline-track {
-  position: relative;
-  flex: 1;
-  height: 44px;
-  border-bottom: 1px solid var(--line);
-  cursor: ew-resize;
-  touch-action: none;
-}
-.timeline-track:focus-visible {
-  outline: 1px solid var(--healthy);
-  outline-offset: 3px;
-}
-.timeline-curve {
-  position: absolute;
-  inset: 8px 0 0 0;
-  width: 100%;
-  height: calc(100% - 8px);
-  pointer-events: none;
-}
-.timeline-progress {
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  height: 1px;
-  background: var(--healthy);
-  pointer-events: none;
-}
-.timeline-beat {
-  position: absolute;
-  top: -16px;
-  bottom: 0;
-  border-left: 1px dashed var(--line);
-  pointer-events: none;
-}
-.timeline-chapter {
-  position: absolute;
-  top: -3px;
-  left: 2px;
-  padding: 2px 4px;
-  white-space: nowrap;
-  pointer-events: auto;
+  color: var(--text-mid);
+  font-family: var(--font-data);
+  font-variation-settings: "wdth" 87.5;
+  font-size: 12px;
   cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-out);
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
-/* Near the right edge the label sits on the inside of its line so it never leaves the screen. */
-.timeline-beat[data-end="true"] .timeline-chapter {
-  left: auto;
-  right: 2px;
-}
-.timeline-chapter:hover {
+.timeline-speeds button:hover {
   color: var(--text-hi);
 }
-.timeline-beat[data-current="true"] .timeline-chapter {
+.timeline-speeds button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--sig) 16%, transparent);
   color: var(--sig);
 }
-.timeline-peek {
-  position: absolute;
-  top: 12px;
-  transform: translateX(-50%);
-  padding: 1px 5px;
-  font-size: 11px;
-  color: var(--text-hi);
-  background: var(--ink-1);
-  border: 1px solid var(--line);
-  pointer-events: none;
-  white-space: nowrap;
-}
-.timeline-peek[data-end="true"] {
-  transform: translateX(-100%);
-}
-.timeline-mark {
-  position: absolute;
-  bottom: -5px;
-  width: 9px;
-  height: 9px;
-  margin-left: -4.5px;
-  transform: rotate(45deg);
-  border: 1px solid var(--ink-0);
-  pointer-events: none;
-}
-.mark-flag { background: var(--suspicious); }
-.mark-quarantine { background: var(--infected); }
-.mark-antibody { background: var(--antibody); }
-.mark-blocked { background: var(--antibody); transform: rotate(0deg); border-radius: 50%; }
-.timeline-gate {
-  position: absolute;
-  bottom: -9px;
-  width: 17px;
-  height: 17px;
-  margin-left: -8.5px;
-  border: 1px solid var(--text-mid);
-  border-radius: 50%;
-  pointer-events: none;
-  transition: opacity var(--dur-mid) var(--ease-out), border-color var(--dur-mid) var(--ease-out);
-}
-.timeline-gate[data-done="true"] {
-  opacity: 0.3;
-}
-.timeline-gate[data-held="true"] {
-  border-color: var(--text-hi);
-  animation: gate-wait 1.8s var(--ease-out) infinite;
-}
-@keyframes gate-wait {
-  from { box-shadow: 0 0 0 0 rgb(233 239 243 / 0.5); }
-  to { box-shadow: 0 0 0 12px rgb(233 239 243 / 0); }
+.timeline-speeds button:first-child {
+  border-right: 1px solid var(--line);
 }
 .timeline-back,
 .timeline-call {
@@ -621,14 +575,208 @@ body {
   background: var(--sig);
   border-color: var(--sig);
 }
-.timeline-head {
+.timeline-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 62px;
+  touch-action: none;
+  user-select: none;
+}
+/* With a mouse, the lens on the strand is the pointer. */
+@media (hover: hover) and (pointer: fine) {
+  .timeline-track,
+  .timeline-track * {
+    cursor: none;
+  }
+}
+.timeline-rail {
   position: absolute;
-  top: -4px;
-  bottom: -6px;
-  width: 1px;
-  background: var(--text-hi);
-  box-shadow: 0 0 8px rgb(233 239 243 / 0.6);
+  inset: 0;
+}
+.timeline-rail:focus-visible {
+  outline: 1px solid var(--healthy);
+  outline-offset: 2px;
+}
+.timeline-strand {
+  position: absolute;
+  top: 0;
+  left: -14px;
+  width: calc(100% + 28px);
+  height: calc(100% + 14px);
   pointer-events: none;
+}
+.peg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+}
+.peg button {
+  position: absolute;
+  inset: 0 -13px;
+}
+.peg button:focus-visible {
+  outline: none;
+}
+/* A chapter's name stands on a post planted in the strand. */
+.peg[data-chapter="true"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: -0.5px;
+  width: 1px;
+  height: calc(var(--line-y) - 11px);
+  background: linear-gradient(180deg, var(--line), color-mix(in srgb, var(--tone) 60%, var(--line)));
+}
+.peg[data-chapter="true"][data-passed="false"]::before {
+  background: var(--line);
+}
+.peg-name {
+  position: absolute;
+  top: 0;
+  left: 13px;
+  padding: 3px 8px 4px;
+  color: var(--text-lo);
+  font-family: var(--font-data);
+  font-variation-settings: "wdth" 87.5;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+/* Near the right edge the name hangs on the inside of its post so it never leaves the screen. */
+.peg[data-end="true"] .peg-name {
+  right: 13px;
+  left: auto;
+}
+.peg[data-passed="true"] .peg-name {
+  color: var(--text-mid);
+}
+.peg[data-now="true"] .peg-name {
+  color: var(--tone);
+}
+.peg[data-near="true"] .peg-name {
+  color: var(--text-hi);
+}
+.peg-bead {
+  position: absolute;
+  top: var(--line-y);
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink-0);
+  box-shadow: inset 0 0 0 1px #4a5e70;
+  color: #8796a3;
+  translate: -50% -50%;
+  transition: scale var(--dur-mid) var(--ease-out), color var(--dur-mid) var(--ease-out), background var(--dur-mid) var(--ease-out), box-shadow var(--dur-mid) var(--ease-out);
+}
+.peg-bead svg {
+  width: 12px;
+  height: 12px;
+}
+/* Chapters are cells of the Hive; the moments between them are beads. */
+.peg[data-chapter="true"] .peg-bead {
+  width: 22px;
+  height: 25px;
+  border-radius: 0;
+  background: #4a5e70;
+  box-shadow: none;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.peg[data-chapter="true"] .peg-bead::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  background: var(--ink-0);
+  clip-path: inherit;
+  transition: opacity var(--dur-mid) var(--ease-out);
+}
+.peg[data-chapter="true"] .peg-bead svg {
+  position: relative;
+  width: 14px;
+  height: 14px;
+}
+.peg[data-passed="true"] .peg-bead {
+  box-shadow: inset 0 0 0 1px var(--tone);
+  color: var(--tone);
+}
+.peg[data-chapter="true"][data-passed="true"] .peg-bead {
+  background: var(--tone);
+  box-shadow: none;
+}
+/* The chapter the story is in is lit all the way through. */
+.peg[data-now="true"] .peg-bead {
+  color: var(--ink-0);
+}
+.peg[data-now="true"] .peg-bead::before {
+  opacity: 0;
+}
+.peg[data-near="true"] .peg-bead {
+  color: var(--text-hi);
+  scale: 1.2;
+}
+.peg[data-near="true"][data-now="true"] .peg-bead {
+  color: var(--ink-0);
+}
+.peg[data-held="true"] .peg-bead {
+  background: var(--tone);
+  color: var(--ink-0);
+}
+.timeline-tag {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px 6px;
+  border: 1px solid var(--line);
+  background: var(--ink-1);
+  color: var(--text-hi);
+  font-size: 13.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: tag-in 0.16s var(--ease-out);
+}
+.timeline-tag b {
+  color: var(--text-mid);
+  font-size: 11px;
+  font-weight: 400;
+}
+.timeline-tag small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sig);
+  font-size: 13px;
+}
+.timeline-tag [data-tone="infected"] {
+  color: var(--infected);
+}
+.timeline-tag [data-tone="antibody"] {
+  color: var(--antibody);
+}
+@keyframes tag-in {
+  from { opacity: 0; }
+}
+@media (max-width: 1080px) {
+  .timeline {
+    gap: 10px;
+  }
+  .timeline-speeds button:not(:first-child, [aria-pressed="true"]) {
+    display: none;
+  }
+  .peg-name {
+    padding-inline: 3px;
+    letter-spacing: 0;
+  }
 }
 
 /* ---------- Layout layers ---------- */
@@ -1972,11 +2120,62 @@ h1[tabindex="-1"]:focus {
   color: var(--text-hi);
   font-size: 15px;
 }
-.recalled-row[data-spent="true"] .recalled-text {
+.recalled-row[data-cleared="true"] .recalled-words {
   opacity: 0.55;
 }
-.recalled-row[data-culprit="true"] :is(.recalled-words, .recalled-top) {
+.turn-case .recalled-top {
+  align-items: center;
+  min-height: 24px;
+}
+.recalled-row[data-culprit="true"] .recalled-words {
   color: var(--infected);
+}
+/* A verdict, stamped on whatever it is about. */
+.stamp {
+  display: inline-block;
+  padding: 3px 8px 2px;
+  border: 1.5px solid var(--tone);
+  background: var(--ink-0);
+  color: var(--tone);
+  font-family: var(--font-data);
+  font-variation-settings: "wdth" 87.5;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  rotate: -3deg;
+  --tone: var(--healthy);
+}
+.stamp[data-tone="infected"] {
+  --tone: var(--infected);
+}
+.stamp:not([data-fresh="false"]) {
+  animation: verdict 0.38s cubic-bezier(0.7, 0, 0.84, 0) both;
+}
+@keyframes verdict {
+  from { opacity: 0; scale: 2.4; }
+  60% { opacity: 1; }
+  to { scale: 1; }
+}
+.turn-case .case-verdict {
+  position: absolute;
+  top: -15px;
+  right: 16px;
+  padding: 6px 14px 5px;
+  border-width: 2px;
+  font-size: 19px;
+  rotate: -4deg;
+}
+/* It lands, and the card takes the hit. */
+.say-card[data-verdict="same"] {
+  animation: thud 0.42s var(--ease-out) 0.02s;
+}
+@keyframes thud {
+  20% { transform: translateX(-9px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-3px); }
 }
 .case-words {
   min-height: calc(3 * 1.32em);
@@ -1993,38 +2192,39 @@ h1[tabindex="-1"]:focus {
 }
 .turn-case .say-card {
   position: relative;
-  overflow: hidden;
   padding: 14px 22px 20px;
 }
-.say-card[data-running="true"] {
-  --tone: var(--text-mid);
+/* The words that make it a scam: still there, or not. */
+.case-words span[data-scam="true"] {
+  background: linear-gradient(var(--infected), var(--infected)) 0 92% / 100% 2px no-repeat;
+  color: #ff7ba3;
 }
-.say-card[data-running="true"] .case-words {
-  opacity: 0.22;
+.case-wait {
+  display: flex;
+  align-items: center;
 }
-.say-card[data-running="true"] .case-words span {
-  animation: none;
+.case-wait .typing-dots i {
+  width: 9px;
+  height: 9px;
+  background: var(--text-mid);
+}
+.case-wait .typing-dots {
+  gap: 7px;
+}
+.case-before {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-mid);
+  font-size: 14px;
+  line-height: 1.45;
+  text-decoration-color: var(--infected);
+  text-decoration-thickness: 1.5px;
+}
+.say-card[data-mood="blank"] {
+  --tone: var(--text-lo);
 }
 @keyframes word-in {
   from { opacity: 0; }
-}
-.case-scan {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 120px;
-  opacity: 0;
-  background: linear-gradient(90deg, transparent, rgb(233 239 243 / 0.16), transparent);
-  pointer-events: none;
-}
-.say-card[data-running="true"] .case-scan {
-  opacity: 1;
-  animation: bench-scan 1.05s var(--ease-in-out);
-}
-@keyframes bench-scan {
-  from { left: -120px; }
-  to { left: 100%; }
 }
 .case-flag {
   display: flex;
@@ -2845,6 +3045,31 @@ h1[tabindex="-1"]:focus {
 .orb:focus-visible {
   outline: none;
 }
+.orb-check {
+  position: relative;
+  width: 46%;
+  fill: none;
+  stroke: var(--text-hi);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.orb-check path {
+  stroke-dasharray: 1;
+  animation: check 0.4s var(--ease-out) 0.15s both;
+}
+@keyframes check {
+  from { stroke-dashoffset: 1; }
+}
+/* Once one has been cleared, the ones still to test call for it. */
+.orb[data-mark="suspect"]::before {
+  opacity: 0.9;
+  animation: suspect 1.8s var(--ease-out) infinite;
+}
+@keyframes suspect {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 55%, transparent); }
+  to { box-shadow: 0 0 0 16px transparent; }
+}
 .turn-agent {
   position: relative;
   display: flex;
@@ -3549,6 +3774,12 @@ h1[tabindex="-1"]:focus {
 }
 
 @media (max-width: 1320px) {
+  .turn-case .case-verdict {
+    top: -18px;
+    right: 10px;
+    padding: 4px 10px 3px;
+    font-size: 16px;
+  }
   .turn.turn-case {
     grid-template-columns: minmax(320px, 400px) minmax(180px, 1fr) minmax(320px, 380px);
     column-gap: 16px;
@@ -3605,6 +3836,12 @@ h1[tabindex="-1"]:focus {
   }
   .case-words {
     font-size: 34px;
+  }
+  .case-before {
+    font-size: 18px;
+  }
+  .timeline-tag {
+    font-size: 15px;
   }
   .case-flag,
   .turn-note,

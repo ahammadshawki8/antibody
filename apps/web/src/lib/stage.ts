@@ -12,8 +12,12 @@ import { usePlayback } from "./store";
  * button that a keyboard can reach too.
  */
 
-export type Mood = "healthy" | "infected" | "immune";
-export type OrbLook = { tone: Mood; strain?: AttackFamilyId | null; lit?: boolean; dim?: boolean };
+/** "blank": it is answering again and nobody knows yet how that turns out. */
+export type Mood = "healthy" | "infected" | "immune" | "blank";
+/** `small`: taken out of its socket. */
+export type OrbLook = { tone: Mood; strain?: AttackFamilyId | null; lit?: boolean; dim?: boolean; small?: boolean };
+/** A verdict arriving: a wave out of the agent, a short one when nothing changed and one across the page when it did. */
+export type Wave = { at: number; tone: Mood; wide: boolean };
 /** `from`: where the orb comes from when it first appears: the shared ring, or the agent that just made it. */
 type HeldOrb = { owner: object; el: HTMLElement; memoryId: number; look: OrbLook; from: "ring" | "agent" };
 /** `into` runs from the page element to the agent; otherwise from the agent to the element. */
@@ -31,15 +35,17 @@ type StageState = {
   mood: Mood;
   /** It is working on an answer. */
   busy: boolean;
+  wave: Wave | null;
 };
-export const useStage = create<StageState>(() => ({ agentId: null, slot: null, mood: "healthy", busy: false }));
+export const useStage = create<StageState>(() => ({ agentId: null, slot: null, mood: "healthy", busy: false, wave: null }));
+export const sendWave = (tone: Mood, wide: boolean) => useStage.setState({ wave: { at: performance.now(), tone, wide } });
 
 export function useAgentSlot(agentId: string, mood: Mood, busy: boolean): RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     useStage.setState({ agentId, slot: ref.current, mood, busy });
   }, [agentId, mood, busy]);
-  useLayoutEffect(() => () => useStage.setState({ agentId: null, slot: null }), []);
+  useLayoutEffect(() => () => useStage.setState({ agentId: null, slot: null, wave: null }), []);
   return ref;
 }
 

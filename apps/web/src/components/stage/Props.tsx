@@ -9,7 +9,7 @@ import { usePlayback } from "@/lib/store";
 
 /** How far a memory has to be pulled before its wire lets go (px). */
 const SNAP = 92;
-const TONE: Record<Mood, string> = { healthy: "var(--healthy)", infected: "var(--infected)", immune: "var(--antibody)" };
+const TONE: Record<Mood, string> = { healthy: "var(--healthy)", infected: "var(--infected)", immune: "var(--antibody)", blank: "var(--text-mid)" };
 
 /** Where the agent's crystal stands, with what it is called underneath. */
 export function AgentPlace({ agentId, mood, busy, children }: { agentId: string; mood: Mood; busy: boolean; children: ReactNode }) {
@@ -37,6 +37,7 @@ export function Orb({
   label,
   from = "ring",
   size,
+  mark,
 }: {
   /** Unique among the orbs on stage. The same name elsewhere means the same orb, moving there. */
   name: string;
@@ -50,11 +51,13 @@ export function Orb({
   label: string;
   from?: "ring" | "agent";
   size?: number;
+  /** cleared: tested and harmless. suspect: one of those still left to test. */
+  mark?: "cleared" | "suspect";
 }) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const drag = useRef({ moved: false, snapped: false });
-  const slot = useOrbSlot<HTMLButtonElement>(name, memoryId, { ...look, dim: look.dim || !plugged }, from);
+  const slot = useOrbSlot<HTMLButtonElement>(name, memoryId, { ...look, dim: look.dim || !plugged, small: look.small || !plugged }, from);
   useWire(
     `orb-${name}`,
     {
@@ -92,6 +95,7 @@ export function Orb({
       className="orb"
       data-plugged={plugged}
       data-can={!!onToggle}
+      data-mark={mark}
       tabIndex={onToggle ? 0 : -1}
       drag={!!onToggle}
       dragSnapToOrigin
@@ -111,6 +115,11 @@ export function Orb({
       onMouseLeave={() => hover(null)}
     >
       {/* Until the 3D scene is up, or if it never comes, the orb is drawn flat. */}
+      {mark === "cleared" && (
+        <svg className="orb-check" viewBox="0 0 24 24" aria-hidden>
+          <path d="m6 12.6 4.1 4.1L18.2 8" pathLength={1} />
+        </svg>
+      )}
       {flat && <StrainGlyph family={look.strain} color={TONE[look.tone]} size={64} />}
     </motion.button>
   );

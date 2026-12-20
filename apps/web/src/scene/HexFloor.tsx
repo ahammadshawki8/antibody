@@ -156,6 +156,7 @@ export function HexFloor() {
       const sick = onStage ? (stage.mood === "infected" ? 1 : 0) : 1 - a.health;
       const immune = onStage ? (stage.mood === "immune" ? 1 : 0) : a.immuneAt === null ? 0 : Math.min(1, (w.t - a.immuneAt) / 1400);
       target.copy(healthy).lerp(sick > 0.05 ? infected : healthy, Math.min(1, sick * 1.5)).lerp(antibody, immune * (1 - sick) * 0.6);
+      if (onStage && stage.mood === "blank") target.multiplyScalar(0.12);
       poolCols[i]!.lerp(target, 0.08);
       const lit = away && !onStage ? 0 : 1;
       pools[i]!.set(x, z, pools[i]!.z + (lit - pools[i]!.z) * 0.1, 0);

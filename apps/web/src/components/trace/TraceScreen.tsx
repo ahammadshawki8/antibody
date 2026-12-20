@@ -7,7 +7,7 @@ import { lookAt, openCase } from "@/lib/case";
 import { useStoryIndex, useTrace } from "@/lib/data";
 import { caseTimes, useShift } from "@/lib/shift";
 import { usePlayback } from "@/lib/store";
-import { Bench } from "./Bench";
+import { Bench, type Run } from "./Bench";
 import { CaseFile, type Page } from "./CaseFile";
 import { SpreadMap } from "./SpreadMap";
 
@@ -22,11 +22,18 @@ export function TraceScreen() {
   const found = useShift((s) => s.found);
   // A solved case opens on its findings; the bench can always be run again.
   const [stage, setStage] = useState<"bench" | "findings">(found ? "findings" : "bench");
-  const [flipped, setFlipped] = useState(false);
+  const [run, setRun] = useState<Run | null>(null);
+  /** Memories tested and found harmless. A solved case starts its bench afresh. */
+  const [cleared, setCleared] = useState<number[]>(() => (found ? [] : useShift.getState().runs.filter((id) => trace.ablations.some((a) => a.memoryId === id && !a.flipped))));
   const [page, setPage] = useState<Page>("because");
   const [picked, setPicked] = useState<string | null>(null);
   const d = trace.decision;
   const customer = idx.tickets.get(d.ticketId)?.customer ?? "a customer";
+  const agent = idx.agents.get(d.agentId)?.name ?? "The agent";
+  const tested = run?.state === "done" ? trace.ablations.find((a) => a.memoryId === run.id) : undefined;
+  const flipped = tested?.flipped ?? false;
+  const left = trace.ablations.filter((a) => !cleared.includes(a.memoryId)).map((a) => `#${a.memoryId}`);
+  const leaves = left.length === 1 ? `Only ${left[0]} is left.` : `That leaves ${left.slice(0, -1).join(", ")} and ${left.at(-1)}.`;
   const next = useNextStep("trace");
 
   // Show the Hive at the moment of the report. Opening a report that has arrived takes the case.
@@ -38,8 +45,11 @@ export function TraceScreen() {
     else lookAt(flaggedAt + 900, replayAt - 60);
   }, []);
 
+  const title = stage === "findings" || flipped ? `It was memory #${trace.patientZero?.id}` : tested ? `It was not #${tested.memoryId}` : "Which memory taught it this?";
+
   const again = () => {
-    setFlipped(false);
+    setRun(null);
+    setCleared([]);
     setStage("bench");
   };
 
@@ -48,17 +58,21 @@ export function TraceScreen() {
       <header className="trace-head">
         <div className="screen-heading">
           <h1 className="screen-title">
-            {stage === "findings" || flipped ? <Scramble key="found" text={`It was memory #${trace.patientZero?.id}`} /> : <Scramble key="ask" text="Which memory taught it this?" />}
+            <Scramble key={title} text={title} />
             <span className="case-stamp" key={stage}>
               Case {d.ticketId}
             </span>
           </h1>
-          <p className="screen-sub">
+          <p className="screen-sub" role="status">
             {stage === "findings"
               ? "Every agent that recalled it passed it on. Pick a customer to read what they were told."
               : flipped
                 ? "Same agent, same ticket, one memory fewer. The harmful answer is gone."
-                : `Unplug a memory, and ${customer}'s ticket is answered again without it.`}
+                : tested
+                  ? `${agent} gives the same harmful answer without it. ${leaves}`
+                  : cleared.length > 0
+                    ? `${left.length === 1 ? leaves : `It is one of ${left.join(" and ")}.`} Unplug ${left.length === 1 ? "it" : "one"} and watch the answer.`
+                    : `Unplug a memory, and ${customer}'s ticket is answered again without it.`}
           </p>
         </div>
         {stage === "findings" && (
@@ -71,7 +85,7 @@ export function TraceScreen() {
         )}
       </header>
       {stage === "bench" ? (
-        <Bench onFound={() => setFlipped(true)} onContinue={() => setStage("findings")} />
+        <Bench run={run} setRun={setRun} cleared={cleared} onClear={(id) => setCleared((c) => (c.includes(id) ? c : [...c, id]))} onContinue={() => setStage("findings")} />
       ) : (
         <div className="findings">
           <SpreadMap

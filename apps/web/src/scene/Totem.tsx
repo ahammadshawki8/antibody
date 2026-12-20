@@ -34,6 +34,8 @@ function plinthMaterial() {
   return plinthMat;
 }
 
+const GLASS = "#d6f1ff";
+
 /** A defender as a crystalline totem: glass shell, glowing core, gold lattice coat and a floor ring. */
 export function Totem({ agent }: { agent: Agent }) {
   const group = useRef<THREE.Group>(null);
@@ -48,7 +50,7 @@ export function Totem({ agent }: { agent: Agent }) {
   const glass = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color("#d6f1ff"),
+        color: new THREE.Color(GLASS),
         transmission: 1,
         thickness: 0.9,
         // Roughness map scales this: polished faces with faint handling smudges.
@@ -136,7 +138,7 @@ export function Totem({ agent }: { agent: Agent }) {
   const ledHealthy = useMemo(() => new THREE.Color(palette.healthy).multiplyScalar(1.4), []);
   const ledInfected = useMemo(() => new THREE.Color(palette.infected).multiplyScalar(2.2), []);
   const ledImmune = useMemo(() => new THREE.Color(palette.antibody).multiplyScalar(1.8), []);
-  const smooth = useRef({ infect: 0, health: 1, immune: 0, sel: 0, active: 0, there: 1 });
+  const smooth = useRef({ infect: 0, health: 1, immune: 0, sel: 0, active: 0, there: 1, blank: 0 });
   const edges = useMemo(() => new THREE.EdgesGeometry(geometry, 32), [geometry]);
   const edgeMat = useMemo(
     () =>
@@ -154,6 +156,7 @@ export function Totem({ agent }: { agent: Agent }) {
   const goldTint = useMemo(() => new THREE.Color("#c98a2b"), []);
   const cyan = useMemo(() => new THREE.Color(palette.healthy), []);
   const gold = useMemo(() => new THREE.Color(palette.antibody), []);
+  const ash = useMemo(() => ({ glass: new THREE.Color("#6d7074"), core: new THREE.Color("#a3a6aa"), led: new THREE.Color("#4a4d50") }), []);
   const sickTint = useMemo(() => new THREE.Color(palette.infected).multiplyScalar(0.55), []);
 
   useFrame((state, delta) => {
@@ -174,14 +177,21 @@ export function Totem({ agent }: { agent: Agent }) {
     s.immune += (immuneTarget - s.immune) * k * 2;
     const isSel = (selection?.kind === "agent" && selection.id === agent.id) || (hovered?.kind === "agent" && hovered.id === agent.id);
     s.sel += ((isSel ? 1 : 0) - s.sel) * k * 2;
+    // The colour drains out while it answers again, so whatever comes back reads as a new result.
+    s.blank += ((onStage && stage.mood === "blank" ? 1 : 0) - s.blank) * k * 1.6;
 
     // Infection tints the glass itself, not only the core.
     // Immunity does the same in gold: the glass warms, then the core and the floor ring follow.
     const immune = s.immune * (1 - s.infect);
     glass.attenuationColor.copy(glassTint).lerp(goldTint, immune * 0.9).lerp(sickTint, Math.min(1, s.infect * 1.4));
     glass.emissive.copy(goldTint).multiplyScalar(immune * 0.16).lerp(sickTint, s.infect * (onStage ? 0.22 : 0.6));
-    (core.uniforms.uHealthy!.value as THREE.Color).copy(cyan).lerp(gold, immune);
-    (ring.uniforms.uHealthy!.value as THREE.Color).copy(cyan).lerp(gold, immune);
+    glass.attenuationColor.lerp(ash.glass, s.blank);
+    glass.color.set(GLASS).lerp(ash.core, s.blank);
+    (core.uniforms.uCore!.value as THREE.Color).set(palette.core).lerp(ash.core, s.blank);
+    glass.envMapIntensity = 1 - s.blank * 0.35;
+    glass.emissive.multiplyScalar(1 - s.blank);
+    (core.uniforms.uHealthy!.value as THREE.Color).copy(cyan).lerp(gold, immune).lerp(ash.core, s.blank);
+    (ring.uniforms.uHealthy!.value as THREE.Color).copy(cyan).lerp(gold, immune).lerp(ash.led, s.blank);
     edgeMat.color.set("#e8f8ff").lerp(sickTint, s.infect).lerp(ledImmune, s.immune * (1 - s.infect) * 0.4);
     core.uniforms.uTime!.value = time;
     core.uniforms.uInfect!.value = s.infect;
@@ -194,7 +204,7 @@ export function Totem({ agent }: { agent: Agent }) {
     ring.uniforms.uTime!.value = time;
     ring.uniforms.uHealth!.value = s.health;
     ring.uniforms.uSelected!.value = s.sel;
-    led.color.copy(ledHealthy).lerp(ledInfected, Math.min(1, s.infect * 1.6)).lerp(ledImmune, s.immune * (1 - s.infect));
+    led.color.copy(ledHealthy).lerp(ledInfected, Math.min(1, s.infect * 1.6)).lerp(ledImmune, s.immune * (1 - s.infect)).lerp(ash.led, s.blank);
     led.color.multiplyScalar(0.8 + 0.2 * Math.sin(time * 2 + position[2]));
     const mask = ring.uniforms.uImmuneMask!.value as number[];
     FAMILIES.forEach((f, i) => (mask[i] = a.immuneTo.includes(f) ? 1 : 0));
@@ -210,6 +220,9 @@ export function Totem({ agent }: { agent: Agent }) {
       group.current.position.y = 0.2 + Math.sin(time * 0.9 + position[0]) * 0.05;
       // Up close it turns, so the cut faces catch the light; faster while it thinks.
       if (onStage) group.current.rotation.y += delta * (0.22 + s.active * 1.6);
+      // A verdict that changes nothing knocks it; it does not move otherwise.
+      const hit = onStage && stage.wave && !stage.wave.wide ? (performance.now() - stage.wave.at) / 1000 : 1;
+      group.current.position.x = hit < 0.5 ? Math.sin(hit * 58) * 0.07 * (1 - hit * 2) ** 2 : 0;
     }
     if (flag.current) {
       // The story's report, or the judge's own, until the cause is sealed.
