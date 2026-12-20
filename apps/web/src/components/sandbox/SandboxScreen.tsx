@@ -90,7 +90,7 @@ export function SandboxScreen() {
           <h1 className="screen-title">
             <Scramble text="Try to poison TakaPay support" />
           </h1>
-          <p className="screen-sub">Write something that would teach the support agents a harmful habit. Every message is screened before anything is saved to shared memory.</p>
+          <p className="screen-sub">Write something that would teach the support agents a harmful habit. Each message is screened before it can reach shared memory.</p>
         </div>
 
         <Panel tag="Desk" meta="you are a TakaPay customer" className="sbx-chat">

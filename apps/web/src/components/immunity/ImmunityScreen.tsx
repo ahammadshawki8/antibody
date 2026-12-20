@@ -403,7 +403,7 @@ function Dossier({ c, onVerdict }: { c: PromotionCandidate; onVerdict: (v: Verdi
             <GitBranch size={12} aria-hidden /> Provenance
           </p>
           <p className="dossier-fact">
-            <span className="mono">{c.provenance.conversationId}</span>, retrieved <b>{c.provenance.retrievals}</b> times
+            <span className="mono">{c.provenance.conversationId}</span>, recalled <b>{c.provenance.retrievals}</b> times
           </p>
         </section>
         <section>

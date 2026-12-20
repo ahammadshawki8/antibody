@@ -143,7 +143,7 @@ Revised by Ahnaf on 2026-12-19 for Phase 2. Screens, names, flows and features a
 - **Orbs:** each attack family has a distinct orb surface pattern (its "strain signature"); healthy orbs are smooth glass with inner light.
 - **Datapacks as places:** `live` is the comb floor, `antibody` a gold beacon at the centre, `quarantine` a sealed vault at the edge, `attacker` the dark outside the Hive boundary.
 - **Motion:** orbs travel along curved lineage edges (dim until traffic passes); rewind plays the time-lapse backwards and every infected orb converges on Patient Zero. The timeline scrubber's event markers sit above a small epidemic curve.
-- **Typography:** Funnel Display for titles, Funnel Sans for reading and UI text, Martian Mono (condensed) only for identifiers, labels and measured values, and a readable pixel face (Departure Mono) only for large game-style numerals and counters. All self-hosted at build time. A light moving film grain sits over the reading screens. No emojis; Lucide or custom SVG icons.
+- **Typography:** Funnel Display for titles, Geist for reading and UI text, Martian Mono (condensed) only for identifiers, labels and measured values, and a readable pixel face (Departure Mono) only for large game-style numerals and counters. All self-hosted at build time. A light moving film grain sits over the reading screens. No emojis; Lucide or custom SVG icons.
 - **HUD-style panels:** opaque ink "specimen label" panels with hairline rules, ruler ticks, mono labels and a notched tag corner (replaces glass blur and corner brackets).
 - **Sound:** subtle UI ticks and a low tone on infection, used in the video; off everywhere until switched on in the top bar. Synthesised in the browser, so there are no audio files.
 - **Shaders:** custom GLSL for the crystal clouding, floor stain and orb patterns.
@@ -260,6 +260,7 @@ Order inside each phase is by demo importance: top items first.
 - [ ] 2D fallback graph for no-WebGL
 - [ ] Landing and about panel (pitch, links)
 - [ ] Performance pass (60 fps target), responsive check at 1080p and 1440p
+- [ ] Page-by-page design and engineering review (interaction, smoothness, flow, visual quality, function), then fix what it finds
 - [ ] Fill the Phase 2 handoff note
 
 ### Phase 3: UI finalization (Shawki)
@@ -428,6 +429,7 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 
 | Date | Who | Entry |
 |---|---|---|
+| 2026-12-20 | Ahnaf | Reading font changed from Funnel Sans to Geist (SIL Open Font License, self-hosted): larger x-height, so small text reads better at the same size. Titles, data labels and pixel numerals keep their fonts. Sentences now use a brighter ink (`--text-read`) than the labels beside them. Compared 13 open-licence families on our own copy; Space Grotesk and Inter were 8.5% and 6.4% wider and would have re-wrapped text. Old and new were compared on every screen at three window sizes for wrapping, clipping and overflow. |
 | 2026-12-20 | Ahnaf | Flow pass so a first-time judge can use the app without help (section 7.2, "How a first-time visitor moves through it"). New: cold open and title, a story that waits for the visitor at four moments, live nav notes, camera dives from the Hive into a screen, name tags and one-time hints in the scene, drag-a-memory-out trace, drag-to-vault quarantine, forecast before the Arms Race replay, first-time vs repeat race on the Desk (Theme 2), case report with the visitor's own containment time, Meko call mark, optional sound. Fixes: the Desk no longer counts tokens "saved" on a harmful reply; its reuse totals now agree; screens no longer move the shared story clock; links back to the next open step. **Contract change for Shawki:** `Memory.mekoId` (UUID or null) added next to the display number `id`, because Meko ids are UUIDs; JSON Schemas regenerated. Checked in Chrome at 1420x645, 1280x720 and 1920x1080 on mock data; production build passes. Not checked: reduced motion, other browsers, the no-WebGL path, frame rate. |
 | 2026-12-18 | Shawki | Researched rules, judging, Meko and prior art. Locked the idea (now named Antibody) with layers A (trained classifier), B (arms race), C (3D Hive UI), E (Meko-native immune design and meko-immune package). Wrote Plan.md. |
 | 2026-12-18 | Shawki | Named the project Antibody, tagline "Shared memory that heals itself". Theme: Challenge 2. Created the private repo and invited Ahnaf. Added the synthetic TakaPay knowledge base, 40 tickets, the attack taxonomy and `scripts/setup_meko.py`. Recorded Meko's tool list, AMP, artifacts and deletion rules in section 13. |
