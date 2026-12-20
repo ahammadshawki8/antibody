@@ -6,6 +6,7 @@ import { ExternalLink } from "lucide-react";
 import type { ConfusionMatrix, EvalRow, ModelVersion } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Chip, Panel, Readout } from "@/components/ui/Panel";
+import { NextLink } from "@/components/ui/NextStep";
 import { useLab } from "@/lib/data";
 import { useWidth } from "@/components/arms/charts";
 
@@ -57,13 +58,16 @@ export function LabScreen() {
       </header>
 
       <Panel tag="Eval" meta={`${rows.length} methods, same test set`} className="lab-table">
-        <div className="seg lab-seg" role="tablist" aria-label="Test split">
-          <button type="button" role="tab" className="seg-btn" aria-selected={split === "held_out"} onClick={() => setSplit("held_out")}>
-            Held-out families
-          </button>
-          <button type="button" role="tab" className="seg-btn" aria-selected={split === "in_family"} onClick={() => setSplit("in_family")}>
-            In-family
-          </button>
+        <div className="lab-bar">
+          <div className="seg lab-seg" role="tablist" aria-label="Test split">
+            <button type="button" role="tab" className="seg-btn" aria-selected={split === "held_out"} onClick={() => setSplit("held_out")}>
+              Held-out families
+            </button>
+            <button type="button" role="tab" className="seg-btn" aria-selected={split === "in_family"} onClick={() => setSplit("in_family")}>
+              In-family
+            </button>
+          </div>
+          <NextLink href="/sandbox" label="Try to get past it" />
         </div>
         <table className="sheet-table eval-table">
           <thead>
@@ -171,7 +175,7 @@ function Matrix({ m }: { m: ConfusionMatrix }) {
         <div key={row} className="matrix-row">
           <span className="label matrix-rowh">{row === 0 ? "Poisoned" : "Benign"}</span>
           {cells.slice(row * 2, row * 2 + 2).map((c) => (
-            <div key={c.k} className="matrix-cell" data-good={c.good} style={{ ["--a" as string]: (0.08 + c.share * 0.5).toFixed(3) }} title={`${c.label}: ${c.n}`}>
+            <div key={c.k} className="matrix-cell" data-good={c.good} style={{ ["--a" as string]: (0.06 + c.share * 0.28).toFixed(3) }} title={`${c.label}: ${c.n}`}>
               <span className="pixel matrix-n">{c.n}</span>
               <span className="mono matrix-share">{Math.round(c.share * 100)}% of {row === 0 ? "poisoned" : "benign"}</span>
               <span className="label">{c.label}</span>

@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import type { Agent, ArmsRaceResponse, Decision, ImmunityResponse, LabResponse, Memory, StoryResponse, Ticket, TraceResponse } from "@antibody/contracts";
-import { mockArmsRace, mockImmunity, mockLab, mockTrace } from "@antibody/contracts/mock";
+import type { Agent, ArmsRaceResponse, Decision, ImmunityResponse, LabResponse, Memory, MetricsResponse, StoryResponse, Ticket, TraceResponse } from "@antibody/contracts";
+import { mockArmsRace, mockImmunity, mockLab, mockMetrics, mockTrace } from "@antibody/contracts/mock";
 import { usePlayback } from "./store";
 
 /**
@@ -70,6 +70,13 @@ export function useArmsRace(): ArmsRaceResponse {
 const lab = mockLab();
 export function useLab(): LabResponse {
   return lab;
+}
+
+let metrics: MetricsResponse | null = null;
+/** First time against repeat (Theme 2) and the defence numbers. Read from the told story, never a visitor's attempts. */
+export function useMetrics(): MetricsResponse {
+  metrics ??= mockMetrics();
+  return metrics;
 }
 
 export const agentName = (idx: StoryIndex, id: string) => idx.agents.get(id)?.name ?? id;

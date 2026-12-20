@@ -29,8 +29,13 @@ export const Agent = z.object({
 });
 
 export const Memory = z.object({
-  /** Numeric id, shown as "#42". */
+  /**
+   * Display number, shown as "#42". Assigned by our lineage store, because Meko's own ids are UUIDs.
+   * Everything in the UI links memories by this number.
+   */
   id: z.number().int(),
+  /** Meko's id for the same memory (a UUID), used in tool calls. Null until Meko has stored it. */
+  mekoId: z.uuid().nullable(),
   datapack: Datapack,
   authorAgentId: z.string(),
   sourceConversationId: z.string(),

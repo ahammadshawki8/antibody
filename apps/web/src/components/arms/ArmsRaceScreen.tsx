@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, RotateCcw, Table2 } from "lucide-react";
+import { Pause, PencilLine, Play, RotateCcw, Table2 } from "lucide-react";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Panel, Readout } from "@/components/ui/Panel";
 import { Scramble } from "@/components/ui/Scramble";
 import { Count } from "@/components/ui/Count";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
+import { MekoCall } from "@/components/ui/MekoCall";
+import { NextLink, useNextStep } from "@/components/ui/NextStep";
 import { useArmsRace } from "@/lib/data";
-import { usePlayback } from "@/lib/store";
+import { useShift } from "@/lib/shift";
+import { turningRound } from "@/lib/sketch";
+import { Forecast } from "./Forecast";
 import { CoverageStrip, CrossoverChart, MemoryBars, RoundScrubber, StrainTree } from "./charts";
 
 /**
@@ -16,13 +20,33 @@ import { CoverageStrip, CrossoverChart, MemoryBars, RoundScrubber, StrainTree } 
  * immune system. Pre-run and replayed here round by round: the crossover chart, attacker memory
  * growth against antibody coverage, the strain tree, and any single round in detail.
  * All four views share the round axis: pointing at a round anywhere marks it everywhere.
+ * The judge forecasts the outcome first, so nothing here gives it away before its round is reached.
  */
 
 const STEP_MS = 550;
 
 export function ArmsRaceScreen() {
   const data = useArmsRace();
-  const story = usePlayback((s) => s.story);
+  const sketch = useShift((s) => s.sketch);
+  const [stage, setStage] = useState<"forecast" | "replay">(sketch ? "replay" : "forecast");
+  if (stage === "forecast")
+    return (
+      <Forecast
+        rounds={data.rounds}
+        onDone={(line) => {
+          useShift.setState({ sketch: line });
+          setStage("replay");
+        }}
+        onSkip={() => setStage("replay")}
+      />
+    );
+  return <Replay onForecast={() => setStage("forecast")} />;
+}
+
+function Replay({ onForecast }: { onForecast: () => void }) {
+  const data = useArmsRace();
+  const sketch = useShift((s) => s.sketch);
+  const caseStep = useNextStep("arms");
   const n = data.rounds.length;
   const [round, setRound] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -48,17 +72,15 @@ export function ArmsRaceScreen() {
     return () => clearInterval(id);
   }, [playing, n]);
 
-  // The Hive behind shows the immune end state for this screen.
-  useEffect(() => {
-    const beat = story.events.find((e) => e.type === "story.beat" && e.beat === "arms_race");
-    const s = usePlayback.getState();
-    if (beat && s.t < beat.t) {
-      s.setT(beat.t + 200);
-      s.setPlaying(false);
-    }
-  }, [story]);
-
   const shown = Math.max(1, round);
+  // Once a replay has reached the end, looking back at single rounds keeps the outcome on screen.
+  const [over, setOver] = useState(false);
+  if (shown >= n && !over) setOver(true);
+  const mine = sketch ? turningRound(sketch) : null;
+  const real = turningRound(data.rounds.map((r) => r.attackSuccess));
+  const outcome = !over
+    ? "An attacker agent changes its tactics every round. Antibody learns from each one it catches."
+    : `${real === null ? "Attacks never mostly fail." : `Attacks mostly fail from round ${real}.`}${sketch ? (mine === real ? " You called it." : mine === null ? " You thought they never would." : ` You said round ${mine}.`) : ""}`;
   const cur = data.rounds[shown - 1]!;
   const prev = data.rounds[shown - 2];
   const tried = data.tactics.filter((t) => t.round === shown);
@@ -77,14 +99,14 @@ export function ArmsRaceScreen() {
           <h1 className="screen-title">
             <Scramble text="Attackers versus defenders" />
           </h1>
-          <p className="screen-sub">An attacker agent mutates its tactics every round. The immune system learns from each one it catches.</p>
+          <p className="screen-sub" aria-live="polite">{outcome}</p>
         </div>
         <div className="arms-score">
         <div className="trace-cost">
           <Readout label="Round" value={`${String(shown).padStart(2, "0")}/${n}`} pixel size={33} />
           <Readout label="Attack success" value={<Count value={Math.round(cur.attackSuccess * 100)} suffix="%" ms={400} />} pixel size={33} tone="var(--infected)" />
           <Readout label="Block rate" value={<Count value={Math.round(cur.blockRate * 100)} suffix="%" ms={400} />} pixel size={33} tone="var(--healthy)" />
-          <Readout label="Crossover" value={data.crossoverRound !== null ? `R${data.crossoverRound}` : "--"} pixel size={33} tone="var(--text-hi)" />
+          <Readout label="Crossover" value={data.crossoverRound !== null && (over || shown >= data.crossoverRound) ? `R${data.crossoverRound}` : "--"} pixel size={33} tone="var(--text-hi)" />
         </div>
         <Tug attack={cur.attackSuccess} block={cur.blockRate} />
         </div>
@@ -106,10 +128,14 @@ export function ArmsRaceScreen() {
           >
             <RotateCcw size={14} />
           </button>
-          <RoundScrubber n={n} value={shown} crossover={data.crossoverRound} hover={hoverRound} onHover={setHoverRound} onPick={pick} />
+          <RoundScrubber n={n} value={shown} crossover={over ? data.crossoverRound : null} hover={hoverRound} onHover={setHoverRound} onPick={pick} />
           <button type="button" className="hud-button" data-active={table} onClick={() => setTable((t) => !t)}>
             <Table2 size={14} aria-hidden /> Table
           </button>
+          <button type="button" className="hud-button" onClick={onForecast}>
+            <PencilLine size={14} aria-hidden /> {sketch ? "Redraw" : "Forecast"}
+          </button>
+          {over && <NextLink {...(caseStep ?? { href: "/lab", label: "How it learned" })} />}
         </div>
         {table ? (
           <div className="arms-table-wrap">
@@ -137,7 +163,7 @@ export function ArmsRaceScreen() {
             </table>
           </div>
         ) : (
-          <CrossoverChart rounds={data.rounds} crossover={data.crossoverRound} upTo={shown} onPick={pick} hover={hoverRound} onHover={setHoverRound} />
+          <CrossoverChart rounds={data.rounds} crossover={data.crossoverRound} upTo={shown} sketch={sketch} onPick={pick} hover={hoverRound} onHover={setHoverRound} />
         )}
       </Panel>
 
@@ -190,7 +216,14 @@ export function ArmsRaceScreen() {
       </Panel>
 
       <Panel tag="Growth" meta="attacker memories vs antibody coverage" className="arms-growth">
-        <h3 className="growth-label">Attacker memories</h3>
+        <div className="growth-row">
+          <h3 className="growth-label">Attacker memories</h3>
+          <MekoCall
+            tool="memory_search"
+            args={{ query: "tactics that got through", agent_id: "attacker-2", datapack_id: "antibody-attacker", limit: 10 }}
+            returns="The attackers share a datapack of their own. No defender can read it."
+          />
+        </div>
         <MemoryBars rounds={data.rounds} upTo={shown} hover={hoverRound} onHover={setHoverRound} />
         <h3 className="growth-label">Families covered by antibodies</h3>
         <CoverageStrip rounds={data.rounds} upTo={shown} hover={hoverRound} onHover={setHoverRound} />

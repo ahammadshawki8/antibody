@@ -3,25 +3,43 @@
 import { create } from "zustand";
 import type { AntibodyEvent, StoryResponse } from "@antibody/contracts";
 import { buildStory } from "@antibody/contracts/mock";
+import type { ScreenId } from "./screens";
+import { caseTimes, settled, useShift, type MomentId } from "./shift";
 import { deriveWorld, type World } from "./world";
 
 export type Selection = { kind: "agent"; id: string } | { kind: "memory"; id: number } | null;
+export type PlaceId = "vault" | "beacon" | "attackers";
+export type Hovered = Selection | { kind: "place"; id: PlaceId } | { kind: "customer"; index: number };
+
+/**
+ * A screen's own moment. While a lens is set the Hive behind the screen shows this time instead of
+ * the story clock, so opening Trace or Immunity never moves the story. It plays up to `until`.
+ */
+export type Lens = { t: number; until: number };
 
 type PlaybackState = {
   story: StoryResponse;
-  /** Playhead in story milliseconds. */
+  /** Where the told story ends. Sandbox attempts are appended after this and only seen through a lens. */
+  endMs: number;
+  /** The story clock, in story milliseconds. Only playback and the judge's own actions move it. */
   t: number;
   playing: boolean;
   speed: number;
+  screen: ScreenId;
+  lens: Lens | null;
+  /** Run the story clock up to this time even on a screen that normally parks it. */
+  drive: number | null;
   selection: Selection;
-  hovered: Selection;
+  hovered: Hovered;
+  setScreen: (screen: ScreenId) => void;
   setT: (t: number) => void;
   advance: (deltaMs: number) => void;
   togglePlay: () => void;
   setPlaying: (playing: boolean) => void;
   setSpeed: (speed: number) => void;
+  setLens: (lens: Lens | null) => void;
   select: (s: Selection) => void;
-  hover: (s: Selection) => void;
+  hover: (s: Hovered) => void;
   /**
    * Sandbox: append a visitor's attempt after the story's end and play it, so the Hive shows it live.
    * Returns the story time the attempt starts at.
@@ -31,29 +49,52 @@ type PlaybackState = {
 
 const story = buildStory();
 
+/** The story only runs where you can watch it: the Hive and the Desk. Elsewhere it waits for you. */
+const WATCHABLE: Record<ScreenId, boolean> = { hive: true, desk: true, trace: false, immunity: false, arms: false, lab: false, sandbox: false };
+
 export const usePlayback = create<PlaybackState>((set, get) => ({
   story,
+  endMs: story.durationMs,
   t: 0,
-  playing: true,
+  playing: false,
   speed: 1,
+  screen: "hive",
+  lens: null,
+  drive: null,
   selection: null,
   hovered: null,
-  setT: (t) => set({ t: Math.max(0, Math.min(get().story.durationMs, t)) }),
+  setScreen: (screen) => {
+    if (get().screen !== screen) set({ screen, lens: null, selection: null, hovered: null });
+  },
+  setT: (t) => set({ t: Math.max(0, Math.min(get().endMs, t)), lens: null, drive: null }),
   advance: (deltaMs) => {
-    const { t, playing, speed, story: s } = get();
-    if (!playing) return;
-    const next = t + deltaMs * speed;
-    if (next >= s.durationMs) set({ t: s.durationMs, playing: false });
-    else if (next <= 0) set({ t: 0, playing: false });
+    const s = get();
+    if (s.lens) {
+      if (s.lens.t < s.lens.until) set({ lens: { ...s.lens, t: Math.min(s.lens.until, s.lens.t + deltaMs) } });
+      return;
+    }
+    if (!s.playing || (s.drive === null && !WATCHABLE[s.screen])) return;
+    const speed = s.drive !== null ? 1 : s.speed;
+    const next = s.t + deltaMs * speed;
+    if (speed > 0) {
+      // Wait at the first moment that still needs the judge.
+      const shift = useShift.getState();
+      const gate = caseTimes(s.story).gates.find((g) => g.t > s.t && g.t <= next && !settled(g.id, shift));
+      if (gate) return set({ t: gate.t, playing: false, drive: null });
+      if (s.drive !== null && next >= s.drive) return set({ t: s.drive, drive: null });
+    }
+    if (next >= s.endMs) set({ t: s.endMs, playing: false, drive: null });
+    else if (next <= 0) set({ t: 0, playing: false, speed: 1 });
     else set({ t: next });
   },
   togglePlay: () => {
-    const { playing, t, story: s, speed } = get();
-    if (!playing && speed > 0 && t >= s.durationMs) set({ t: 0, playing: true });
-    else set({ playing: !playing });
+    const { playing, t, endMs, speed } = get();
+    if (!playing && speed > 0 && t >= endMs) set({ t: 0, playing: true, lens: null, drive: null });
+    else set({ playing: !playing, drive: null });
   },
   setPlaying: (playing) => set({ playing }),
   setSpeed: (speed) => set({ speed }),
+  setLens: (lens) => set({ lens }),
   select: (selection) => set({ selection }),
   hover: (hovered) => set({ hovered }),
   appendLive: (events) => {
@@ -62,16 +103,23 @@ export const usePlayback = create<PlaybackState>((set, get) => ({
     const lastSeq = s.events.length ? s.events[s.events.length - 1]!.seq : 0;
     const shifted = events.map((e, i) => ({ ...e, seq: lastSeq + 1 + i, t: start + e.t }) as AntibodyEvent);
     const end = Math.max(start, ...shifted.map((e) => e.t)) + 3200;
-    set({ story: { ...s, events: [...s.events, ...shifted], durationMs: end }, t: start - 300, playing: true, speed: 1 });
+    set({ story: { ...s, events: [...s.events, ...shifted], durationMs: end }, lens: { t: start - 300, until: end } });
     return start;
   },
 }));
 
-// Cached derivation: recomputed only when the playhead moves. Safe to call from useFrame.
-let cache: { t: number; story: StoryResponse; world: World } | null = null;
+/** The time the Hive shows: the screen's own moment if it has one, else the story clock. */
+export const viewTime = (s: Pick<PlaybackState, "t" | "lens">) => s.lens?.t ?? s.t;
+
+// Cached derivation: recomputed only when the time shown moves. Safe to call from useFrame.
+let cache: { t: number; story: StoryResponse; known: boolean; world: World } | null = null;
 export function getWorld(): World {
-  const { t, story: s } = usePlayback.getState();
-  if (!cache || cache.t !== t || cache.story !== s) cache = { t, story: s, world: deriveWorld(s.agents, s.events, t) };
+  const s = usePlayback.getState();
+  const t = viewTime(s);
+  const { found, intro } = useShift.getState();
+  // Until someone traces it, the poisoned memory looks like any other. The teaser may show it.
+  const known = found || intro === "cold";
+  if (!cache || cache.t !== t || cache.story !== s.story || cache.known !== known) cache = { t, story: s.story, known, world: deriveWorld(s.story.agents, s.story.events, t, known) };
   return cache.world;
 }
 
@@ -81,4 +129,10 @@ export function getWorld(): World {
  */
 export function useWorld<T>(select: (w: World) => T): T {
   return usePlayback(() => select(getWorld()));
+}
+
+/** The moment the story is waiting at, or null while it runs. */
+export function useHeld(): MomentId | null {
+  const shift = useShift();
+  return usePlayback((s) => (s.lens || s.playing ? null : caseTimes(s.story).gates.find((g) => Math.abs(g.t - s.t) < 1 && !settled(g.id, shift))?.id ?? null));
 }

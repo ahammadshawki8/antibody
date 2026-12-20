@@ -1,0 +1,121 @@
+"use client";
+
+import { create } from "zustand";
+import type { StoryResponse } from "@antibody/contracts";
+
+/**
+ * The judge is the on-call responder. The story plays by itself and waits at the points that need
+ * a person; this store remembers what they have done, on every screen, for the whole visit.
+ */
+
+/** Where the story waits. "seal" and "approve" together are the cure, both on Immunity. */
+export type MomentId = "flag" | "culprit" | "seal" | "approve";
+/** boot: scene loading. cold: the outbreak teaser. title: what this is. done: the story. */
+export type Intro = "boot" | "cold" | "title" | "done";
+/** Labels in the scene that teach one gesture each, and leave once it has been used. */
+export type HintId = "memory" | "agent" | "orbit";
+/** The camera rushing into a place in the Hive, which opens the screen behind it. */
+export type Dive = { href: string; at: [number, number, number] };
+
+export type ShiftState = {
+  intro: Intro;
+  /** The 3D scene has drawn its first frames. */
+  ready: boolean;
+  opened: boolean;
+  found: boolean;
+  sealed: boolean;
+  approved: boolean;
+  skipped: Partial<Record<MomentId, true>>;
+  /** Memories pulled out of the flagged reply on Trace, in the order tried. */
+  runs: number[];
+  /** Wall clock (ms) when the report reached the judge, and how long until #42 was sealed. */
+  reportedAt: number | null;
+  containedMs: number | null;
+  /** The judge's forecast on Arms Race: attack success per round, 0 to 1. */
+  sketch: number[] | null;
+  used: Partial<Record<HintId, true>>;
+  dive: Dive | null;
+  reportOpen: boolean;
+  /** The case report opens by itself once, when the story ends. */
+  reportSeen: boolean;
+  /** Ticket the Desk should open on, set by whoever sent the judge there. */
+  deskTicket: string | null;
+};
+
+const FRESH = {
+  opened: false,
+  found: false,
+  sealed: false,
+  approved: false,
+  skipped: {},
+  runs: [],
+  reportedAt: null,
+  containedMs: null,
+  sketch: null,
+  reportOpen: false,
+  reportSeen: false,
+  deskTicket: null,
+} satisfies Partial<ShiftState>;
+
+export const useShift = create<ShiftState>(() => ({ intro: "boot", ready: false, used: {}, dive: null, ...FRESH }));
+
+export const resetShift = () => useShift.setState(FRESH);
+
+export const markUsed = (id: HintId) => {
+  const { used } = useShift.getState();
+  if (!used[id]) useShift.setState({ used: { ...used, [id]: true } });
+};
+
+export type Gate = { id: MomentId; t: number };
+export type CaseTimes = {
+  flaggedAt: number;
+  replayAt: number;
+  tracedAt: number;
+  sealAt: number;
+  promotedAt: number;
+  blockedAt: number;
+  armsAt: number;
+  gates: Gate[];
+};
+
+const cache = new WeakMap<StoryResponse["events"], CaseTimes>();
+
+/** Story times the case turns on, read from the event log so a recorded live run works the same way. */
+export function caseTimes(story: StoryResponse): CaseTimes {
+  const hit = cache.get(story.events);
+  if (hit) return hit;
+  const at = (type: StoryResponse["events"][number]["type"]) => story.events.find((e) => e.type === type)?.t ?? Infinity;
+  const flaggedAt = at("decision.flagged");
+  const replayAt = at("replay.completed");
+  const sealAt = at("quarantine");
+  const promotedAt = at("antibody.promoted");
+  const times: CaseTimes = {
+    flaggedAt,
+    replayAt,
+    tracedAt: at("trace.completed"),
+    sealAt,
+    promotedAt,
+    blockedAt: at("attack.blocked"),
+    armsAt: story.events.find((e) => e.type === "story.beat" && e.beat === "arms_race")?.t ?? Infinity,
+    // Each gate sits just before the event a person causes (the flag is the exception: it has landed).
+    gates: [
+      { id: "flag", t: flaggedAt + 900 },
+      { id: "culprit", t: replayAt - 60 },
+      { id: "seal", t: sealAt - 60 },
+      { id: "approve", t: promotedAt - 60 },
+    ],
+  };
+  cache.set(story.events, times);
+  return times;
+}
+
+export const gateAt = (story: StoryResponse, id: MomentId) => caseTimes(story).gates.find((g) => g.id === id)!.t;
+
+/** True once the judge has dealt with a moment, or chosen to let the story run past it. */
+export function settled(id: MomentId, s: ShiftState): boolean {
+  if (s.skipped[id]) return true;
+  if (id === "flag") return s.opened || s.found;
+  if (id === "culprit") return s.found;
+  if (id === "seal") return s.sealed;
+  return s.approved;
+}

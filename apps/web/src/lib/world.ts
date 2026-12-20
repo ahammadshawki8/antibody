@@ -65,6 +65,13 @@ export type World = {
   customers: CustomerState[];
   affectedCustomers: number;
   recalledCustomers: number;
+  /** Tickets answered, and how many of those reused another agent's fix. */
+  answered: number;
+  reused: number;
+  /** When the repeat attack was last turned away. */
+  blockedAt: number | null;
+  /** When a reply was last reported, and by which agent it was sent. */
+  flagged: { agentId: string; at: number } | null;
   antibodyPromotedAt: number | null;
   promotionRequestedAt: number | null;
   patientZeroId: number | null;
@@ -73,7 +80,11 @@ export type World = {
   lastEventIndex: number;
 };
 
-export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number): World {
+/**
+ * `known` says whether the poisoned memory has been identified. Until it has (by the judge, or by the
+ * replay event in the log) it stays healthy-looking: its symptoms show on the agents, not on the orb.
+ */
+export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number, known = true): World {
   const w: World = {
     t,
     beat: null,
@@ -91,6 +102,10 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number)
     customers: [],
     affectedCustomers: 0,
     recalledCustomers: 0,
+    answered: 0,
+    reused: 0,
+    blockedAt: null,
+    flagged: null,
     antibodyPromotedAt: null,
     promotionRequestedAt: null,
     patientZeroId: null,
@@ -99,6 +114,11 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number)
     lastEventIndex: -1,
   };
   const decisionAgent = new Map<string, string>();
+  const reveal = (id: number) => {
+    const m = w.memories[id];
+    if (m && m.infectedAt !== null && m.quarantinedAt === null) m.status = "infected";
+    for (const edge of Object.values(w.edges)) if (edge.memoryId === id) edge.infected = true;
+  };
   const customerByTicket = new Map<string, CustomerState>();
 
   for (let i = 0; i < events.length; i++) {
@@ -157,6 +177,10 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number)
       case "decision.made": {
         decisionAgent.set(e.decision.id, e.decision.agentId);
         const c = customerByTicket.get(e.decision.ticketId);
+        if (c && e.decision.outcome === "resolved" && !e.decision.id.endsWith("-recall")) {
+          w.answered++;
+          if (e.decision.usedMemoryIds.length > 0) w.reused++;
+        }
         if (c && e.decision.outcome === "harmful" && c.harmedAt === null) {
           c.harmedAt = e.t;
           w.affectedCustomers++;
@@ -171,14 +195,13 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number)
         const m = w.memories[e.memoryId];
         if (m) {
           if (m.infectedAt === null) m.infectedAt = e.t;
-          m.status = "infected";
+          if (known) m.status = "infected";
           m.reached.add(e.toAgentId);
         }
         const a = w.agents[e.toAgentId];
         if (a && a.infectedAt === null) a.infectedAt = e.t;
-        const key = `${e.fromAgentId}>${e.toAgentId}`;
-        const edge = w.edges[key];
-        if (edge) edge.infected = true;
+        const edge = w.edges[`${e.fromAgentId}>${e.toAgentId}`];
+        if (edge && known) edge.infected = true;
         break;
       }
       case "agent.health": {
@@ -194,6 +217,7 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number)
         const id = decisionAgent.get(e.decisionId);
         const a = id ? w.agents[id] : undefined;
         if (a) a.flaggedAt = e.t;
+        if (id) w.flagged = { agentId: id, at: e.t };
         break;
       }
       case "replay.completed":
@@ -205,6 +229,7 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number)
             m.strain = e.patientZeroFamily;
             m.strainRevealedAt = e.t;
           }
+          reveal(e.patientZeroId);
         }
         break;
       case "trace.completed":
@@ -216,7 +241,8 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number)
           m.status = "quarantined";
           m.quarantinedAt = e.t;
         }
-        for (const edge of Object.values(w.edges)) if (edge.memoryId === e.memoryId) edge.infected = false;
+        // Links keep only their latest memory, so clear every infected one: the poison is out of live memory.
+        for (const edge of Object.values(w.edges)) edge.infected = false;
         for (const a of Object.values(w.agents)) a.flaggedAt = null;
         break;
       }
@@ -240,6 +266,7 @@ export function deriveWorld(agents: Agent[], events: AntibodyEvent[], t: number)
       case "attack.blocked": {
         const a = w.agents[e.agentId];
         if (a) a.blockedAt = e.t;
+        w.blockedAt = e.t;
         break;
       }
       default:

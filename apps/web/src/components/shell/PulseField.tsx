@@ -163,6 +163,8 @@ export function PulseField({ kind, color }: { kind: Texture; color: string }) {
     };
 
     const draw = () => {
+      // The canvas can measure 0 while a screen is entering; drawImage throws on an empty source.
+      if (!base.width || !base.height) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(base, 0, 0);

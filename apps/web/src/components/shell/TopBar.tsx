@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
+import { Volume2, VolumeX } from "lucide-react";
+import { useNavNotes } from "@/lib/nav";
+import { toggleSound, useSound } from "@/lib/sound";
 import { usePlayback } from "@/lib/store";
 import { Chip } from "@/components/ui/Panel";
 import { BrandMark } from "./Brand";
@@ -21,6 +24,8 @@ export const SCREENS = [
 export function TopBar() {
   const path = usePathname();
   const source = usePlayback((s) => s.story.source);
+  const notes = useNavNotes();
+  const sound = useSound((s) => s.on);
   return (
     <header className="topbar">
       <Link href="/" className="wordmark" aria-label="Antibody home">
@@ -28,15 +33,35 @@ export function TopBar() {
         <span>Antibody</span>
       </Link>
       <nav className="nav" aria-label="Screens">
-        {SCREENS.map((s) => (
-          <Link key={s.href} href={s.href} className="nav-link" data-active={path === s.href} aria-current={path === s.href ? "page" : undefined}>
-            {s.label}
-            {path === s.href && <motion.span layoutId="nav-ink" className="nav-ink" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
-          </Link>
-        ))}
+        {SCREENS.map((s) => {
+          // A tab only speaks up when something is waiting behind it, and never about itself.
+          const note = path === s.href ? undefined : notes[s.href];
+          return (
+            <Link key={s.href} href={s.href} className="nav-link" data-active={path === s.href} aria-current={path === s.href ? "page" : undefined}>
+              {s.label}
+              {note && (
+                <motion.span
+                  key={note.text}
+                  className="nav-note"
+                  data-call={note.call}
+                  style={{ ["--tone" as string]: note.tone }}
+                  initial={{ opacity: 0, x: -6 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <span>{note.text}</span>
+                </motion.span>
+              )}
+              {path === s.href && <motion.span layoutId="nav-ink" className="nav-ink" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
+            </Link>
+          );
+        })}
       </nav>
-      <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
+      <div className="topbar-end">
         {source === "mock" && <Chip tone="var(--suspicious)">Mock data</Chip>}
+        <button type="button" className="hud-button sound-toggle" aria-pressed={sound} aria-label="Sound" title={sound ? "Turn sound off" : "Turn sound on"} data-active={sound} onClick={toggleSound}>
+          {sound ? <Volume2 size={14} /> : <VolumeX size={14} />}
+        </button>
       </div>
     </header>
   );

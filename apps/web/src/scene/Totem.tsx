@@ -7,6 +7,8 @@ import * as THREE from "three";
 import type { Agent, AttackFamilyId } from "@antibody/contracts";
 import { palette } from "@/lib/palette";
 import { agentPosition } from "@/lib/hive";
+import { diveTo } from "@/lib/go";
+import { markUsed } from "@/lib/shift";
 import { getWorld, usePlayback } from "@/lib/store";
 import { plinthGeometry, totemGeometry, totemHeight } from "./geometries";
 import { brushedNormalMap, glassNormalMap, glassRoughnessMap } from "./textures";
@@ -147,6 +149,9 @@ export function Totem({ agent }: { agent: Agent }) {
     [],
   );
   const glassTint = useMemo(() => new THREE.Color("#1a6a94"), []);
+  const goldTint = useMemo(() => new THREE.Color("#c98a2b"), []);
+  const cyan = useMemo(() => new THREE.Color(palette.healthy), []);
+  const gold = useMemo(() => new THREE.Color(palette.antibody), []);
   const sickTint = useMemo(() => new THREE.Color(palette.infected).multiplyScalar(0.55), []);
 
   useFrame((state, delta) => {
@@ -165,8 +170,12 @@ export function Totem({ agent }: { agent: Agent }) {
     s.sel += ((isSel ? 1 : 0) - s.sel) * k * 2;
 
     // Infection tints the glass itself, not only the core.
-    glass.attenuationColor.copy(glassTint).lerp(sickTint, Math.min(1, s.infect * 1.4));
-    glass.emissive.copy(sickTint).multiplyScalar(s.infect * 0.6);
+    // Immunity does the same in gold: the glass warms, then the core and the floor ring follow.
+    const immune = s.immune * (1 - s.infect);
+    glass.attenuationColor.copy(glassTint).lerp(goldTint, immune * 0.9).lerp(sickTint, Math.min(1, s.infect * 1.4));
+    glass.emissive.copy(goldTint).multiplyScalar(immune * 0.16).lerp(sickTint, s.infect * 0.6);
+    (core.uniforms.uHealthy!.value as THREE.Color).copy(cyan).lerp(gold, immune);
+    (ring.uniforms.uHealthy!.value as THREE.Color).copy(cyan).lerp(gold, immune);
     edgeMat.color.set("#e8f8ff").lerp(sickTint, s.infect).lerp(ledImmune, s.immune * (1 - s.infect) * 0.4);
     core.uniforms.uTime!.value = time;
     core.uniforms.uInfect!.value = s.infect;
@@ -199,7 +208,10 @@ export function Totem({ agent }: { agent: Agent }) {
         ref={group}
         onClick={(e) => {
           e.stopPropagation();
+          // The agent that sent the reported reply is the way into its trace.
+          if (getWorld().agents[agent.id]?.flaggedAt != null) return diveTo("/trace", position);
           select({ kind: "agent", id: agent.id });
+          markUsed("agent");
         }}
         onPointerOver={(e) => {
           e.stopPropagation();

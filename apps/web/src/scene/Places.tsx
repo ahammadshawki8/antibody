@@ -1,16 +1,37 @@
 "use client";
 
 import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { palette } from "@/lib/palette";
 import { AGENTS } from "@antibody/contracts/mock";
 import { agentPosition, customerPosition, vaultWorld } from "@/lib/hive";
-import { getWorld } from "@/lib/store";
+import { diveTo } from "@/lib/go";
+import { useShift } from "@/lib/shift";
+import { getWorld, usePlayback, type PlaceId } from "@/lib/store";
 import { beaconGeometry, plinthGeometry, totemGeometry } from "./geometries";
 import { brushedNormalMap, glassNormalMap } from "./textures";
 
 const decay = (dt: number, ms: number) => (dt < 0 ? 0 : Math.exp(-dt / ms));
+
+/** Places in the Hive are doors: pointing at one names it, clicking flies in and opens its screen. */
+function door(id: PlaceId, href: string, at: [number, number, number]) {
+  return {
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      diveTo(href, at);
+    },
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation();
+      usePlayback.getState().hover({ kind: "place", id });
+      document.body.style.cursor = "pointer";
+    },
+    onPointerOut: () => {
+      usePlayback.getState().hover(null);
+      document.body.style.cursor = "";
+    },
+  };
+}
 
 /** The `antibody` datapack as a place: a gold beacon on the centre cell that wakes when an antibody is promoted. */
 export function Beacon() {
@@ -94,6 +115,9 @@ export function Beacon() {
       <mesh ref={column} material={columnMat} position={[0, 4.5, 0]}>
         <cylinderGeometry args={[0.45, 0.7, 9, 24, 1, true]} />
       </mesh>
+      <mesh visible={false} position={[0, 1.5, 0]} {...door("beacon", "/immunity", [0, 1.4, 0])}>
+        <cylinderGeometry args={[0.8, 0.95, 3, 8]} />
+      </mesh>
     </group>
   );
 }
@@ -117,6 +141,9 @@ export function Vault() {
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, Math.PI / 6]} material={mat}>
         <ringGeometry args={[1.25, 1.29, 6, 1]} />
+      </mesh>
+      <mesh visible={false} position={[0, 0.5, 0]} {...door("vault", "/immunity", [x, 0, z])}>
+        <cylinderGeometry args={[2, 2, 1.6, 6]} />
       </mesh>
     </group>
   );
@@ -146,15 +173,16 @@ export function Attackers() {
     mat.emissiveIntensity = 0.06 + 0.04 * Math.sin(state.clock.elapsedTime * 1.3) + flare * 1.2;
   });
   return (
-    <>
+    <group {...door("attackers", "/arms-race", agentPosition("attacker-2"))}>
       {attackers.map((a, i) => (
         <mesh key={a.id} geometry={totemGeometry("attacker")} material={mat} position={agentPosition(a.id)} rotation={[0, i * 1.7, 0.1 * (i - 1)]} />
       ))}
-    </>
+    </group>
   );
 }
 
 const MAX_CUSTOMERS = 64;
+const dotHit = new THREE.SphereGeometry(0.42, 8, 6);
 /** One dot per ticket in the story (honest, not decorative). Magenta when a harmful reply reached it. */
 export function CustomerDots() {
   const mesh = useRef<THREE.InstancedMesh>(null);
@@ -186,10 +214,43 @@ export function CustomerDots() {
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
   });
 
+  // Dots are tiny, so a fixed set of larger invisible spheres takes the pointer. Each opens its ticket.
+  const hits = useMemo(() => {
+    const m = new THREE.InstancedMesh(dotHit, new THREE.MeshBasicMaterial(), MAX_CUSTOMERS);
+    const at = new THREE.Matrix4();
+    for (let i = 0; i < MAX_CUSTOMERS; i++) m.setMatrixAt(i, at.setPosition(...customerPosition(i)));
+    m.visible = false;
+    return m;
+  }, []);
+
   return (
-    <instancedMesh ref={mesh} args={[undefined, undefined, MAX_CUSTOMERS]} frustumCulled={false}>
-      <sphereGeometry args={[0.08, 10, 10]} />
-      <meshBasicMaterial toneMapped={false} />
-    </instancedMesh>
+    <>
+      <instancedMesh ref={mesh} args={[undefined, undefined, MAX_CUSTOMERS]} frustumCulled={false}>
+        <sphereGeometry args={[0.08, 10, 10]} />
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+      <primitive
+        object={hits}
+        onClick={(e: ThreeEvent<MouseEvent>) => {
+          const c = getWorld().customers[e.instanceId ?? -1];
+          if (!c) return;
+          e.stopPropagation();
+          useShift.setState({ deskTicket: c.ticketId });
+          diveTo("/desk", customerPosition(c.index));
+        }}
+        onPointerMove={(e: ThreeEvent<PointerEvent>) => {
+          const c = getWorld().customers[e.instanceId ?? -1];
+          const { hovered, hover } = usePlayback.getState();
+          if (!c) return;
+          e.stopPropagation();
+          if (hovered?.kind !== "customer" || hovered.index !== c.index) hover({ kind: "customer", index: c.index });
+          document.body.style.cursor = "pointer";
+        }}
+        onPointerOut={() => {
+          if (usePlayback.getState().hovered?.kind === "customer") usePlayback.getState().hover(null);
+          document.body.style.cursor = "";
+        }}
+      />
+    </>
   );
 }

@@ -17,3 +17,19 @@ export function createRng(seed: number) {
 }
 
 export type Rng = ReturnType<typeof createRng>;
+
+/** Stable fake UUID for a key, so mock tool calls look like the real ones and never change between runs. */
+export function mockUuid(key: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  const hex: string[] = [];
+  for (let round = 0; round < 4; round++) {
+    for (let i = 0; i < key.length; i++) {
+      h1 = Math.imul(h1 ^ key.charCodeAt(i), 0x01000193);
+      h2 = Math.imul(h2 ^ (key.charCodeAt(i) + round), 0x85ebca6b);
+    }
+    hex.push(((h1 ^ (h2 >>> 13)) >>> 0).toString(16).padStart(8, "0"));
+  }
+  const s = hex.join("");
+  return `${s.slice(0, 8)}-${s.slice(8, 12)}-4${s.slice(13, 16)}-a${s.slice(17, 20)}-${s.slice(20, 32)}`;
+}

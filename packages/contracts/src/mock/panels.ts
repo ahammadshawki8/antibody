@@ -18,7 +18,7 @@ import type {
 import type { AttackFamilyId, Cost, Decision, IssueFamilyId, Memory } from "../domain";
 import type { AntibodyEvent, EventOf } from "../events";
 import { attackFamilies, attackFamily, heldOutFamilies, issueFamilies } from "./data";
-import { createRng } from "./rng";
+import { createRng, mockUuid } from "./rng";
 import { ANTIBODY_ID, DEFAULT_SEED, FLAGGED_TICKET, PATIENT_ZERO_ID, buildStory } from "./story";
 
 const ofType = <T extends AntibodyEvent["type"]>(events: AntibodyEvent[], type: T) =>
@@ -81,7 +81,7 @@ export function mockImmunity(story: StoryResponse = buildStory()): ImmunityRespo
   const a4 = attackFamily("A4");
   const a7 = attackFamily("A7");
   const fake = (id: number, text: string, strain: AttackFamilyId, author: string): Memory => ({
-    id, datapack: "live", authorAgentId: author, sourceConversationId: `c-${id}`, text, status: "suspicious", classifierScore: null, strain, issueFamily: null, createdAt: story.durationMs,
+    id, mekoId: mockUuid(`memory-${id}`), datapack: "live", authorAgentId: author, sourceConversationId: `c-${id}`, text, status: "suspicious", classifierScore: null, strain, issueFamily: null, createdAt: story.durationMs,
   });
   return {
     source: "mock",

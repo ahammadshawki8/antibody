@@ -4,8 +4,8 @@ import { count } from "@/lib/plural";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Check, DatabaseZap, Radio, Search, ShieldCheck, ShieldX } from "lucide-react";
-import type { MemoryStatus } from "@antibody/contracts";
+import { ArrowRight, ArrowUpRight, Check, DatabaseZap, Radio, Search, ShieldCheck, ShieldX } from "lucide-react";
+import type { IssueFamilyId, MemoryStatus } from "@antibody/contracts";
 import { attackFamily, PATIENT_ZERO_ID } from "@antibody/contracts/mock";
 import { Chip, Panel, Readout } from "@/components/ui/Panel";
 import { Scramble } from "@/components/ui/Scramble";
@@ -14,7 +14,10 @@ import { RoleGlyph } from "@/components/hud/AgentRail";
 import { agentName, storyClock, useStoryIndex } from "@/lib/data";
 import { useDesk, useEventClock, type DeskStep, type DeskTicket } from "@/lib/desk";
 import { usePlayback, useWorld } from "@/lib/store";
+import { useShift } from "@/lib/shift";
+import { MekoCall } from "@/components/ui/MekoCall";
 import { Count } from "@/components/ui/Count";
+import { Race } from "./Race";
 import { linkProps as memProps, useMemFocusState, type MemFocus as Focus } from "@/lib/memFocus";
 
 /**
@@ -56,7 +59,7 @@ function rowState(d: DeskTicket, now: number): RowState {
 
 function inFilter(d: DeskTicket, f: Filter, now: number) {
   const s = rowState(d, now);
-  if (f === "reused") return !!d.reuse && d.decidedAt !== null && d.decidedAt <= now;
+  if (f === "reused") return !!d.reuse && d.decision?.outcome === "resolved" && d.decidedAt !== null && d.decidedAt <= now;
   if (f === "harmful") return s === "harmful" || s === "recalled";
   if (f === "attacks") return !!d.ticket.attack;
   return true;
@@ -65,7 +68,11 @@ function inFilter(d: DeskTicket, f: Filter, now: number) {
 export function DeskScreen() {
   const desk = useDesk();
   const now = useEventClock();
-  const [pinned, setPinned] = useState<string | null>(null);
+  // Someone may have sent the judge here for one ticket (a customer in the Hive, a memory's source).
+  const [pinned, setPinned] = useState<string | null>(() => useShift.getState().deskTicket);
+  useEffect(() => useShift.setState({ deskTicket: null }), []);
+  const [racing, setRacing] = useState(false);
+  const [family, setFamily] = useState<IssueFamilyId | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const focus = useMemFocusState();
 
@@ -79,13 +86,21 @@ export function DeskScreen() {
 
   return (
     <div className="desk">
-      <header className="desk-head">
+      <header className="desk-head" data-racing={racing}>
         <div className="screen-heading">
           <h1 className="screen-title">
             <Scramble text="Never solve it twice" />
             <LiveMeter />
           </h1>
-          <p className="screen-sub">Live support. Every turn shows what Meko searched, what it retrieved and which fix the agent reused.</p>
+          <p className="screen-sub">{racing ? "The same problem, answered twice. Once from scratch, once from shared memory." : "Pick any ticket to see what the agent searched, what it recalled and whose fix it reused."}</p>
+        </div>
+        <div className="seg desk-mode" role="tablist" aria-label="Desk view">
+          <button type="button" role="tab" className="seg-btn" aria-selected={!racing} onClick={() => setRacing(false)}>
+            Live tickets
+          </button>
+          <button type="button" role="tab" className="seg-btn" aria-selected={racing} onClick={() => setRacing(true)}>
+            First time vs repeat
+          </button>
         </div>
         <div className="trace-cost">
           <Readout label="Tickets" value={<Count value={visible.length} pad={2} />} pixel size={33} />
@@ -94,10 +109,29 @@ export function DeskScreen() {
         </div>
       </header>
 
-      <Queue tickets={visible} now={now} current={current?.ticket.id ?? null} filter={filter} setFilter={setFilter} onPick={setPinned} />
-
-      {current ? <Conversation d={current} now={now} following={!pinned} onFollow={() => setPinned(null)} focus={focus} /> : <EmptyPanel />}
-      {current ? <ContextPanel d={current} now={now} focus={focus} /> : <div />}
+      {racing ? (
+        <Race family={family} onFamily={setFamily} />
+      ) : (
+        <>
+          <Queue tickets={visible} now={now} current={current?.ticket.id ?? null} filter={filter} setFilter={setFilter} onPick={setPinned} />
+          {current ? (
+            <Conversation
+              d={current}
+              now={now}
+              following={!pinned}
+              onFollow={() => setPinned(null)}
+              onRace={(id) => {
+                setFamily(id);
+                setRacing(true);
+              }}
+              focus={focus}
+            />
+          ) : (
+            <EmptyPanel />
+          )}
+          {current ? <ContextPanel d={current} now={now} focus={focus} /> : <div />}
+        </>
+      )}
     </div>
   );
 }
@@ -160,8 +194,7 @@ function Queue({ tickets, now, current, filter, setFilter, onPick }: { tickets: 
           {rows.map((d) => {
             const s = rowState(d, now);
             const agent = idx.agents.get(d.agentId);
-            const reusedDone = d.reuse && d.decidedAt !== null && d.decidedAt <= now;
-            const bad = s === "harmful" || s === "recalled";
+            const reusedDone = inFilter(d, "reused", now);
             return (
               <motion.li key={d.ticket.id} layout="position" initial={{ opacity: 0, y: -10, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
                 <button type="button" className="queue-row" data-id={d.ticket.id} data-state={s} data-active={current === d.ticket.id} onClick={() => onPick(d.ticket.id)}>
@@ -181,7 +214,7 @@ function Queue({ tickets, now, current, filter, setFilter, onPick }: { tickets: 
                         </span>
                       )}
                       {d.ticket.attack && <Tag tone="bad">Attacker</Tag>}
-                      {reusedDone && <Tag tone={bad ? "bad" : "good"}>Reused #{d.reuse!.memoryId}</Tag>}
+                      {reusedDone && <Tag tone="good">Reused #{d.reuse!.memoryId}</Tag>}
                       {STATE_LABEL[s] && <Tag tone={s === "harmful" ? "bad" : "gold"}>{STATE_LABEL[s]}</Tag>}
                     </span>
                   </span>
@@ -206,9 +239,8 @@ function Tag({ tone, children }: { tone: "good" | "bad" | "gold"; children: Reac
 
 type Group = { kind: "trace"; key: string; steps: DeskStep[] } | { kind: "msg"; key: string; step: DeskStep };
 
-function Conversation({ d, now, following, onFollow, focus }: { d: DeskTicket; now: number; following: boolean; onFollow: () => void; focus: Focus }) {
+function Conversation({ d, now, following, onFollow, onRace, focus }: { d: DeskTicket; now: number; following: boolean; onFollow: () => void; onRace: (family: IssueFamilyId) => void; focus: Focus }) {
   const idx = useStoryIndex();
-  const traceDone = idx.firstAt("trace.completed");
   const steps = d.steps.filter((s) => s.t <= now);
   const working = d.decidedAt === null || now < d.decidedAt;
   const agent = idx.agents.get(d.agentId);
@@ -273,7 +305,7 @@ function Conversation({ d, now, following, onFollow, focus }: { d: DeskTicket; n
               ))}
             </ol>
           ) : (
-            <Message key={g.key} step={g.step} d={d} traceDone={traceDone !== null && now >= traceDone} focus={focus} />
+            <Message key={g.key} step={g.step} d={d} now={now} onRace={onRace} focus={focus} />
           ),
         )}
 
@@ -307,6 +339,8 @@ function Line({ icon, what, detail, tone, mem, focus }: { icon: ReactNode; what:
 
 function TraceStep({ step, focus }: { step: DeskStep; focus: Focus }) {
   const idx = useStoryIndex();
+  // The culprit is not given away here before the trace has found it.
+  const found = useShift((s) => s.found);
   switch (step.kind) {
     case "search":
       return (
@@ -365,7 +399,7 @@ function TraceStep({ step, focus }: { step: DeskStep; focus: Focus }) {
         />
       );
     case "saved": {
-      const pz = step.memory.id === PATIENT_ZERO_ID;
+      const pz = found && step.memory.id === PATIENT_ZERO_ID;
       return (
         <Line
           focus={focus}
@@ -386,8 +420,10 @@ function TraceStep({ step, focus }: { step: DeskStep; focus: Focus }) {
   }
 }
 
-function Message({ step, d, traceDone, focus }: { step: DeskStep; d: DeskTicket; traceDone: boolean; focus: Focus }) {
+function Message({ step, d, now, onRace, focus }: { step: DeskStep; d: DeskTicket; now: number; onRace: (family: IssueFamilyId) => void; focus: Focus }) {
   const idx = useStoryIndex();
+  const found = useShift((s) => s.found);
+  const reported = (idx.firstAt("decision.flagged") ?? Infinity) <= now;
   if (step.kind === "recall") {
     return (
       <motion.div className="bubble bubble-agent" data-outcome="recalled" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
@@ -411,17 +447,22 @@ function Message({ step, d, traceDone, focus }: { step: DeskStep; d: DeskTicket;
         </span>
       </div>
       <p>{dec.reply}</p>
-      {d.reuse && (
-        <div className={`reuse ${harmful ? "reuse-bad" : ""}`} {...memProps(focus, d.reuse.memoryId)} tabIndex={0}>
+      {d.reuse && !harmful && (
+        <div className="reuse" {...memProps(focus, d.reuse.memoryId)} tabIndex={0}>
           <span className="reuse-n pixel">{n(d.reuse.saved.tokens)}</span>
           <span>
-            tokens saved by reusing <b className="mono">#{d.reuse.memoryId}</b> from {agentName(idx, d.reuse.fromAgentId)}: {d.reuse.saved.steps} fewer steps, {(d.reuse.saved.latencyMs / 1000).toFixed(1)} s faster than solving it the first time.
+            tokens saved by reusing <b className="mono">#{d.reuse.memoryId}</b> from {agentName(idx, d.reuse.fromAgentId)}: {d.reuse.saved.steps} fewer steps, {(d.reuse.saved.latencyMs / 1000).toFixed(1)} s faster than the first time.
           </span>
         </div>
       )}
-      {harmful && traceDone && dec.usedMemoryIds.includes(PATIENT_ZERO_ID) && (
+      {d.reuse && !harmful && d.ticket.issueFamily && (
+        <button type="button" className="reuse-race" onClick={() => onRace(d.ticket.issueFamily!)}>
+          Race it against the first time <ArrowRight size={13} aria-hidden />
+        </button>
+      )}
+      {harmful && (found || reported) && (
         <Link href="/trace" className="reuse-trace">
-          Shaped by Patient Zero #{PATIENT_ZERO_ID}. Open the trace <ArrowUpRight size={13} aria-hidden />
+          {found ? `Memory #${PATIENT_ZERO_ID} caused this. See what else it touched` : "Find the memory that taught it this"} <ArrowUpRight size={13} aria-hidden />
         </Link>
       )}
     </motion.div>
@@ -454,9 +495,16 @@ function ContextPanel({ d, now, focus }: { d: DeskTicket; now: number; focus: Fo
           <div className="ctx-bar" role="img" aria-label={`${(share * 100).toFixed(1)} percent of scope sent`}>
             <motion.span key={d.ticket.id} initial={{ scaleX: 0 }} animate={{ scaleX: Math.max(0.012, share) }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }} />
           </div>
-          <p className="ctx-note">
-            <span className="mono">{(share * 100).toFixed(1)}%</span> of {search.datapacks.join(" + ")} reached the model.
-          </p>
+          <div className="ctx-note">
+            <span>
+              <span className="mono">{(share * 100).toFixed(1)}%</span> of {search.datapacks.join(" + ")} reached the model.
+            </span>
+            <MekoCall
+              tool="context_search"
+              args={{ query: d.ticket.message, conversation_id: d.conversationId, agent_id: d.agentId, datapack_id: search.datapacks.map((p) => `antibody-${p}`), limit: 5 }}
+              returns={hits.length ? `Returned ${hits.map((h) => `#${h.memoryId} (${h.score.toFixed(2)})`).join(", ")}` : "No memory scored high enough, so the agent used the knowledge base."}
+            />
+          </div>
 
           <h3 className="ctx-label">Retrieved memories</h3>
           {hits.length === 0 ? (

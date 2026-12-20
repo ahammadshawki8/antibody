@@ -8,8 +8,10 @@ import { BlendFunction, ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import { AGENTS } from "@antibody/contracts/mock";
 import { palette } from "@/lib/palette";
-import { usePlayback } from "@/lib/store";
-import { agentPosition } from "@/lib/hive";
+import { getWorld, useHeld, usePlayback } from "@/lib/store";
+import { agentPosition, vaultWorld } from "@/lib/hive";
+import { markUsed, useShift } from "@/lib/shift";
+import type { ScreenId } from "@/lib/screens";
 import { HexFloor } from "./HexFloor";
 import { Totem } from "./Totem";
 import { Orbs } from "./Orbs";
@@ -17,11 +19,17 @@ import { Edges } from "./Edges";
 import { Attackers, Beacon, CustomerDots, Vault } from "./Places";
 import { Spores } from "./Spores";
 import { BlockedAttacks } from "./Props";
+import { Labels } from "./Labels";
 
 /** Advances the story playhead with the render loop. */
 function Clock() {
   const advance = usePlayback((s) => s.advance);
-  useFrame((_, delta) => advance(Math.min(delta, 0.1) * 1000));
+  const frames = useRef(0);
+  useFrame((_, delta) => {
+    advance(Math.min(delta, 0.1) * 1000);
+    // The opening waits until the scene is really on screen.
+    if (frames.current < 12 && ++frames.current === 12) useShift.setState({ ready: true });
+  });
   return null;
 }
 
@@ -54,14 +62,15 @@ function Framing() {
   useEffect(() => () => camera.clearViewOffset(), [camera]);
   useFrame(() => {
     const W = size.width;
-    const path = window.location.pathname;
+    const { screen, selection } = usePlayback.getState();
+    const { intro, dive, reportOpen } = useShift.getState();
     let left = 0;
     let right = 0;
-    if (W > 900) {
-      if (path === "/") {
-        left = 330;
-        right = usePlayback.getState().selection ? 408 : 0;
-      } else if (path === "/sandbox") {
+    if (W > 900 && !dive && intro !== "cold" && intro !== "boot") {
+      if (screen === "hive") {
+        left = intro === "title" ? W * 0.42 : 360;
+        right = selection || reportOpen ? 408 : 0;
+      } else if (screen === "sandbox") {
         left = Math.min(520, W * 0.38) + 24;
         right = 364;
       } else left = W * 0.2;
@@ -77,14 +86,51 @@ function Framing() {
   return null;
 }
 
-/** Orbit controls with a slow idle drift; selecting an agent flies the camera in to it. */
+/** Where the camera rests behind each screen: on the place that screen is about. */
+const REST: Partial<Record<ScreenId, { at: [number, number, number]; distance: number }>> = {
+  trace: { at: agentPosition("triage-2"), distance: 22 },
+  immunity: { at: vaultWorld(), distance: 26 },
+  arms: { at: agentPosition("attacker-2"), distance: 28 },
+};
+
+/**
+ * Orbit controls with a slow idle drift. The camera goes where the story needs eyes: the agent you
+ * select, the reply that was just reported, or straight into a place when it opens a screen.
+ */
 function Camera() {
   const controls = useRef<CameraControls>(null);
   const selection = usePlayback((s) => s.selection);
+  const screen = usePlayback((s) => s.screen);
+  const intro = useShift((s) => s.intro);
+  const dive = useShift((s) => s.dive);
+  const held = useHeld();
   useEffect(() => {
     const c = controls.current;
     if (!c) return;
-    if (selection?.kind === "agent") {
+    c.minDistance = dive ? 2 : 10;
+    c.smoothTime = dive ? 0.22 : 0.6;
+    if (dive) {
+      void c.moveTo(dive.at[0], dive.at[1] + 0.8, dive.at[2], true);
+      void c.dollyTo(3, true);
+      return;
+    }
+    if (intro === "boot" || intro === "cold") {
+      void c.moveTo(0, 0, 0, intro === "cold");
+      void c.dollyTo(intro === "cold" ? 30 : 24, intro === "cold");
+      return;
+    }
+    if (screen !== "hive") {
+      const rest = REST[screen];
+      void c.moveTo(...(rest?.at ?? ([0, 0, 0] as const)), true);
+      void c.dollyTo(rest?.distance ?? 36, true);
+      return;
+    }
+    const flagged = held === "flag" ? getWorld().flagged?.agentId : undefined;
+    if (!selection && flagged) {
+      const [x, , z] = agentPosition(flagged);
+      void c.moveTo(x * 0.7, 0.4, z * 0.7, true);
+      void c.dollyTo(27, true);
+    } else if (selection?.kind === "agent") {
       const [x, , z] = agentPosition(selection.id);
       void c.moveTo(x, 0.8, z, true);
       void c.dollyTo(27, true);
@@ -92,11 +138,11 @@ function Camera() {
       void c.moveTo(0, 0, 0, true);
       void c.dollyTo(36, true);
     }
-  }, [selection]);
+  }, [selection, screen, intro, dive, held]);
   useFrame((state, delta) => {
     // A slow drift keeps the scene alive when nobody is touching it.
     const c = controls.current;
-    if (c && !usePlayback.getState().selection) c.azimuthAngle += delta * 0.012;
+    if (c && !usePlayback.getState().selection && !useShift.getState().dive) c.azimuthAngle += delta * (intro === "cold" ? 0.09 : 0.012);
   });
   return (
     <CameraControls
@@ -108,6 +154,7 @@ function Camera() {
       maxDistance={42}
       smoothTime={0.6}
       dollySpeed={0.4}
+      onControl={() => markUsed("orbit")}
     />
   );
 }
@@ -168,6 +215,7 @@ export default function HiveCanvas() {
       <Orbs />
       <Spores />
       <BlockedAttacks />
+      <Labels />
       <Post />
     </Canvas>
   );

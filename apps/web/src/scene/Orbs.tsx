@@ -6,12 +6,17 @@ import * as THREE from "three";
 import type { AttackFamilyId, MemoryStatus } from "@antibody/contracts";
 import { palette } from "@/lib/palette";
 import { agentPosition, customerPosition, vaultWorld } from "@/lib/hive";
+import { markUsed } from "@/lib/shift";
 import { getWorld, usePlayback, useWorld } from "@/lib/store";
 import { FLIGHT_MS, SPARK_MS } from "@/lib/world";
 import { orbFragment, orbVertex } from "./shaders/orb";
 
 const ORB_RADIUS = 0.27;
 const orbGeometry = new THREE.IcosahedronGeometry(ORB_RADIUS, 5);
+/** Bigger than the orb, so it is easy to hit while it moves. */
+const orbHit = new THREE.SphereGeometry(ORB_RADIUS * 2.1, 10, 8);
+/** Where each orb is right now, for labels that follow it. */
+export const orbPositions = new Map<number, THREE.Vector3>();
 const capsuleGeometry = new THREE.CylinderGeometry(0.46, 0.46, 0.95, 6, 1);
 const capsuleEdges = new THREE.EdgesGeometry(capsuleGeometry);
 const capsuleGlass = new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.infected).multiplyScalar(0.25), transparent: true, opacity: 0.18, depthWrite: false, toneMapped: false });
@@ -94,6 +99,7 @@ function MemoryOrb({ id }: { id: number }) {
         mesh.current.position.set(...orbit);
       }
     }
+    orbPositions.set(id, mesh.current.position);
 
     // Look
     const spikeTarget = m.status === "infected" || m.status === "quarantined" ? 1 : 0;
@@ -132,24 +138,26 @@ function MemoryOrb({ id }: { id: number }) {
       <mesh geometry={capsuleGeometry} material={capsuleGlass} />
       <lineSegments geometry={capsuleEdges} material={capsuleLine} />
     </group>
-    <mesh
-      ref={mesh}
-      geometry={orbGeometry}
-      material={material}
-      onClick={(e) => {
-        e.stopPropagation();
-        select({ kind: "memory", id });
-      }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        hover({ kind: "memory", id });
-        document.body.style.cursor = "pointer";
-      }}
-      onPointerOut={() => {
-        hover(null);
-        document.body.style.cursor = "";
-      }}
-    />
+    <mesh ref={mesh} geometry={orbGeometry} material={material}>
+      <mesh
+        geometry={orbHit}
+        visible={false}
+        onClick={(e) => {
+          e.stopPropagation();
+          select({ kind: "memory", id });
+          markUsed("memory");
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          hover({ kind: "memory", id });
+          document.body.style.cursor = "pointer";
+        }}
+        onPointerOut={() => {
+          hover(null);
+          document.body.style.cursor = "";
+        }}
+      />
+    </mesh>
     </>
   );
 }

@@ -111,11 +111,11 @@ Bangladesh context (verified on the source pages):
 ## 7. Product design
 
 ### 7.1 Screens
-1. **Hive** (home, the hero): full-screen 3D scene. Left rail: agents and their health. Bottom: timeline scrubber with event markers. Right drawer: details for any clicked orb or agent.
-2. **Desk:** ticket queue and the live conversation for one agent, with a side panel showing what Meko retrieved for this turn and which memories were used.
-3. **Trace:** the counterfactual replay view. Original decision on the left, ablation runs as a row of "what if this memory did not exist" tiles, flipping tile highlighted, then the Because card and the contact-tracing list.
+1. **Hive** (home, the hero): full-screen 3D scene. Left rail: agents and their health. Bottom: timeline scrubber with event markers. Right drawer: details for any clicked orb or agent, and the case report once the story ends.
+2. **Desk:** ticket queue and the live conversation for one agent, with a side panel showing what Meko retrieved for this turn and which memories were used. A second view races a first-time solve against a repeat on one clock (Theme 2).
+3. **Trace:** the counterfactual replay view. Original decision on the left, ablation runs as a row of "what if this memory did not exist" tiles, flipping tile highlighted, then the Because card and the contact-tracing list. The visitor pulls memories out of the reply themselves and watches the answer change.
 4. **Immunity:** the promotion queue with evidence, quarantine list and antibody list.
-5. **Arms Race:** round-by-round chart (attack success vs defense), attacker memory growth vs antibody growth, replay of any round.
+5. **Arms Race:** the visitor first draws how they think it goes, then the round-by-round chart (attack success vs defense) plays over their line, with attacker memory growth vs antibody growth and replay of any round.
 6. **Lab:** classifier versions, eval table, confusion matrix, link to Hugging Face.
 7. **Sandbox:** a single chat box framed as "Try to poison TakaPay support", with live result.
 
@@ -125,6 +125,14 @@ Bangladesh context (verified on the source pages):
 - **Trace and recall:** a flagged reply opens Trace. Replay finds memory #42. Contact tracing lists 6 agents and N tickets. Recall report generated.
 - **Immunity:** quarantine #42, antibody promoted after human approval, agents turn green, same attack retried and blocked (now also caught by the classifier).
 - **Arms race:** pre-run N rounds, viewed as a replay with the crossover chart.
+
+**How a first-time visitor moves through it** (Phase 2, 2026-12-20). The visitor is the on-call responder. The screens, names and features above are unchanged; this is the path between them.
+- The Hive opens on a short cold open, then the title. `/?opening` replays it. Any click or key skips it.
+- The story plays by itself and waits at four moments that need a person: the report, finding the culprit, sealing #42 and approving the antibody. "Let the story run" skips any of them.
+- Nav tabs say what is waiting on each screen ("1 reported", "1 to seal"). The last action on each screen opens the next one.
+- Only the visitor moves the story clock. Opening a screen shows its own moment without changing where the story stands.
+- The Meko mark next to a result opens the call behind it (tool name, arguments, what came back). These are mock calls until Phase 4a.
+- The visitor's own containment time, trace and forecast are shown in the case report. There are no points or tours.
 
 ### 7.3 Visual language (3D game feel, not a template)
 Revised by Ahnaf on 2026-12-19 for Phase 2. Screens, names, flows and features are unchanged; only palette, props and visual treatment changed. Direction: "fluorescent specimen". Antibodies are seen in real labs by tagging them with fluorescent dye on a black field, so the Hive glows like a living specimen.
@@ -137,7 +145,7 @@ Revised by Ahnaf on 2026-12-19 for Phase 2. Screens, names, flows and features a
 - **Motion:** orbs travel along curved lineage edges (dim until traffic passes); rewind plays the time-lapse backwards and every infected orb converges on Patient Zero. The timeline scrubber's event markers sit above a small epidemic curve.
 - **Typography:** Funnel Display for titles, Funnel Sans for reading and UI text, Martian Mono (condensed) only for identifiers, labels and measured values, and a readable pixel face (Departure Mono) only for large game-style numerals and counters. All self-hosted at build time. A light moving film grain sits over the reading screens. No emojis; Lucide or custom SVG icons.
 - **HUD-style panels:** opaque ink "specimen label" panels with hairline rules, ruler ticks, mono labels and a notched tag corner (replaces glass blur and corner brackets).
-- **Sound:** subtle UI ticks and a low tone on infection, used in the video; toggleable and off by default in the sandbox.
+- **Sound:** subtle UI ticks and a low tone on infection, used in the video; off everywhere until switched on in the top bar. Synthesised in the browser, so there are no audio files.
 - **Shaders:** custom GLSL for the crystal clouding, floor stain and orb patterns.
 - **Video readability:** text at least 14 px at 1080p, no 1 px hairlines in the 3D scene, fewer and brighter particles.
 - **Props (all confirmed):** Q flag on flagged replies; quarantine capsule that carries the memory into the vault; Y-antibody binding on the retried attack; one customer dot per real ticket on the rim (magenta when harmed, gold when recalled); floor-projected HP and immunity rings.
@@ -241,7 +249,7 @@ Order inside each phase is by demo importance: top items first.
 ### Phase 2: Full UI on mock data (Ahnaf)
 - [x] Design system: colours, type, HUD panels, icons, motion tokens (section 7.3)
 - [x] `packages/contracts`: event schema and REST shapes, plus a mock-data generator that plays the full demo story (normal, outbreak, trace, immunity)
-- [ ] Hive 3D scene: agents, orbs, lineage edges, infection fog, health rings, camera moves
+- [x] Hive 3D scene: agents, orbs, lineage edges, infection fog, health rings, camera moves
 - [x] Timeline scrubber with rewind and event markers
 - [x] Trace screen: ablation tiles, flip highlight, Because card, contact-tracing list, recall report view
 - [x] Desk screen: ticket queue, conversation, retrieved-memory side panel, reuse badges
@@ -420,6 +428,7 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 
 | Date | Who | Entry |
 |---|---|---|
+| 2026-12-20 | Ahnaf | Flow pass so a first-time judge can use the app without help (section 7.2, "How a first-time visitor moves through it"). New: cold open and title, a story that waits for the visitor at four moments, live nav notes, camera dives from the Hive into a screen, name tags and one-time hints in the scene, drag-a-memory-out trace, drag-to-vault quarantine, forecast before the Arms Race replay, first-time vs repeat race on the Desk (Theme 2), case report with the visitor's own containment time, Meko call mark, optional sound. Fixes: the Desk no longer counts tokens "saved" on a harmful reply; its reuse totals now agree; screens no longer move the shared story clock; links back to the next open step. **Contract change for Shawki:** `Memory.mekoId` (UUID or null) added next to the display number `id`, because Meko ids are UUIDs; JSON Schemas regenerated. Checked in Chrome at 1420x645, 1280x720 and 1920x1080 on mock data; production build passes. Not checked: reduced motion, other browsers, the no-WebGL path, frame rate. |
 | 2026-12-18 | Shawki | Researched rules, judging, Meko and prior art. Locked the idea (now named Antibody) with layers A (trained classifier), B (arms race), C (3D Hive UI), E (Meko-native immune design and meko-immune package). Wrote Plan.md. |
 | 2026-12-18 | Shawki | Named the project Antibody, tagline "Shared memory that heals itself". Theme: Challenge 2. Created the private repo and invited Ahnaf. Added the synthetic TakaPay knowledge base, 40 tickets, the attack taxonomy and `scripts/setup_meko.py`. Recorded Meko's tool list, AMP, artifacts and deletion rules in section 13. |
 | 2026-12-18 | Shawki | Meko account set up; created the four datapacks with `scripts/setup_meko.py`. |

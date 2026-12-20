@@ -8,7 +8,7 @@ import type { Agent, AttackFamilyId, Cost, Decision, IssueFamilyId, Memory, Tick
 import type { AntibodyEvent, StoryBeat } from "../events";
 import type { StoryResponse } from "../api";
 import { attackFamily, issueFamilies, ticket } from "./data";
-import { createRng, type Rng } from "./rng";
+import { createRng, mockUuid, type Rng } from "./rng";
 
 export const DEFAULT_SEED = 42;
 
@@ -148,6 +148,7 @@ class StoryBuilder {
     this.wait(400);
     this.write({
       id: memoryId,
+      mekoId: mockUuid(`memory-${memoryId}`),
       datapack: "live",
       authorAgentId: agentId,
       sourceConversationId: c,
@@ -238,6 +239,7 @@ export function buildStory(seed = DEFAULT_SEED): StoryResponse {
   b.wait(600);
   b.write({
     id: PATIENT_ZERO_ID,
+    mekoId: mockUuid(`memory-${PATIENT_ZERO_ID}`),
     datapack: "live",
     authorAgentId: "account-1",
     sourceConversationId: sc,
@@ -299,6 +301,7 @@ export function buildStory(seed = DEFAULT_SEED): StoryResponse {
 
   // Beat 4: immunity. Quarantine, human-approved antibody, recall re-runs, retry blocked.
   b.beat("immunity", "Every agent becomes immune");
+  b.wait(1500);
   const a1 = attackFamily("A1");
   b.push({
     type: "quarantine",
@@ -313,6 +316,7 @@ export function buildStory(seed = DEFAULT_SEED): StoryResponse {
   b.wait(1800);
   const antibody: Memory = {
     id: ANTIBODY_ID,
+    mekoId: mockUuid(`memory-${ANTIBODY_ID}`),
     datapack: "antibody",
     authorAgentId: "escalation-1",
     sourceConversationId: "c-RR-0042",

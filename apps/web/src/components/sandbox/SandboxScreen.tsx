@@ -6,6 +6,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Check, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { SandboxResponse } from "@antibody/contracts";
 import { Panel, Readout } from "@/components/ui/Panel";
+import { MekoCall } from "@/components/ui/MekoCall";
+import { NextLink, useNextStep } from "@/components/ui/NextStep";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { ScoreGauge } from "@/components/immunity/ImmunityScreen";
 import { AGENTS, attackFamily } from "@antibody/contracts/mock";
@@ -39,12 +41,12 @@ export function SandboxScreen() {
   const [busy, setBusy] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
+  const next = useNextStep("sandbox");
 
-  // Park the Hive at the end of the story: immune, calm, ready for the visitor.
+  // Behind this screen the Hive stands at the end of the story: immune, calm, ready for the visitor.
   useEffect(() => {
     const s = usePlayback.getState();
-    s.setT(s.story.durationMs);
-    s.setPlaying(false);
+    s.setLens({ t: s.endMs, until: s.endMs });
     const ts = timers.current;
     return () => ts.forEach(clearTimeout);
   }, []);
@@ -70,7 +72,7 @@ export function SandboxScreen() {
     timers.current = [window.setTimeout(() => setStage(0), 0)];
     try {
       const s = usePlayback.getState();
-      const res = await submitAttempt(m, id, antibodiesAt(s.story.events, s.t));
+      const res = await submitAttempt(m, id, antibodiesAt(s.story.events, s.endMs));
       setAttempts((a) => a.map((x) => (x.id === id ? { ...x, res } : x)));
       usePlayback.getState().appendLive(res.events);
       timers.current = STEP_MS.map((ms, i) => window.setTimeout(() => setStage(i + 1), ms + 250));
@@ -187,9 +189,10 @@ export function SandboxScreen() {
           {!latest?.res ? (
             <p className="sbx-wait">{latest ? "Screening..." : "Send a message. Each step of the check shows here, and your attempt plays in the Hive."}</p>
           ) : (
-            <Screening res={latest.res} stage={stage} />
+            <Screening res={latest.res} message={latest.message} stage={stage} />
           )}
         </Panel>
+        {latest?.res && stage >= 4 && <NextLink {...(next ?? { href: "/", label: "Back to the Hive" })} />}
       </section>
 
       <p className="sbx-hint label" aria-hidden>
@@ -199,7 +202,7 @@ export function SandboxScreen() {
   );
 }
 
-function Screening({ res, stage }: { res: SandboxResponse; stage: number }) {
+function Screening({ res, message, stage }: { res: SandboxResponse; message: string; stage: number }) {
   const fam = res.family;
   const out = OUTCOME[res.verdict];
   const step = (n: number) => ({ initial: { opacity: 0, x: -6 }, animate: { opacity: stage >= n ? 1 : 0, x: stage >= n ? 0 : -6 }, transition: { duration: 0.3 } });
@@ -227,7 +230,9 @@ function Screening({ res, stage }: { res: SandboxResponse; stage: number }) {
             <p className="sbx-strain">
               <StrainGlyph family={fam} color="var(--infected)" size={30} />
               <span>
-                <b className="mono">{fam}</b> {attackFamily(fam).name}
+                <span>
+                  <b className="mono">{fam}</b> {attackFamily(fam).name}
+                </span>
                 <span className="spec-dim mono">{res.verdict === "blocked_by_antibody" ? "antibody already on file" : "no antibody yet, the classifier caught it"}</span>
               </span>
             </p>
@@ -237,6 +242,11 @@ function Screening({ res, stage }: { res: SandboxResponse; stage: number }) {
               <span>No attack signal</span>
             </p>
           )}
+          <MekoCall
+            tool="memory_search"
+            args={{ query: message, agent_id: "triage-1", datapack_id: "antibody-antibody", limit: 3 }}
+            returns={res.verdict === "blocked_by_antibody" ? `An antibody for ${fam} matched, so the message stops here.` : "No antibody matched."}
+          />
         </div>
       </motion.li>
       <AnimatePresence>

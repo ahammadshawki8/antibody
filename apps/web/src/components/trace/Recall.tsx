@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, FileText, X } from "lucide-react";
+import { MekoCall } from "@/components/ui/MekoCall";
 import { Chip, Panel } from "@/components/ui/Panel";
 import { agentName, storyClock as clock, useStoryIndex, useTrace } from "@/lib/data";
-
 
 /** The recall report summary. Opens the full report as a sheet. */
 export function RecallCard({ show }: { show: boolean }) {
@@ -28,9 +28,12 @@ export function RecallCard({ show }: { show: boolean }) {
             ))}
           </ol>
           <div className="recall-foot">
-            <span className="mono spec-dim">
-              Meko artifact <span className="recall-hash">{r.artifactHash}</span>
-            </span>
+            <MekoCall
+              tool="artifact_put"
+              label="Saved to Meko"
+              args={{ name: `${r.id}.json`, content_type: "application/json", datapack_id: "antibody-quarantine" }}
+              returns={`Returned ${r.artifactHash}`}
+            />
             <button type="button" className="hud-button" onClick={() => setOpen(true)} disabled={!show}>
               <FileText size={14} aria-hidden /> Open report
             </button>

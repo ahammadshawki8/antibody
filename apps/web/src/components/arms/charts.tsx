@@ -52,7 +52,7 @@ function Tooltip({ tip }: { tip: Tip }) {
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 /** Attack success vs block rate per round, with the crossover marked. Revealed up to `upTo`. */
-export function CrossoverChart({ rounds, crossover, upTo, onPick, hover, onHover }: { rounds: ArmsRaceRound[]; crossover: number | null; upTo: number; onPick: (r: number) => void; hover: number | null; onHover: (r: number | null) => void }) {
+export function CrossoverChart({ rounds, crossover, upTo, sketch, onPick, hover, onHover }: { rounds: ArmsRaceRound[]; crossover: number | null; upTo: number; sketch: number[] | null; onPick: (r: number) => void; hover: number | null; onHover: (r: number | null) => void }) {
   const [wrap, width] = useWidth<HTMLDivElement>();
   const setHover = onHover;
   const H = 230;
@@ -68,14 +68,18 @@ export function CrossoverChart({ rounds, crossover, upTo, onPick, hover, onHover
   const cross = crossover !== null && upTo >= crossover ? rounds.find((r) => r.round === crossover) : undefined;
   const hovered = hover !== null ? rounds.find((r) => r.round === hover) : undefined;
 
-  // End labels: keep at least 16 px apart so they never collide near the crossover.
-  let ya = last ? y(last.attackSuccess) : 0;
-  let yb = last ? y(last.blockRate) : 0;
-  if (last && Math.abs(ya - yb) < 16) {
-    const mid = (ya + yb) / 2;
-    const up = last.attackSuccess >= last.blockRate;
-    ya = mid + (up ? -8 : 8);
-    yb = mid + (up ? 8 : -8);
+  // End labels that share an edge are pushed at least 16 px apart.
+  const ends = last
+    ? [
+        { id: "attack", text: "Attack success", value: last.attackSuccess, x: x(last.round), y: y(last.attackSuccess) },
+        { id: "block", text: "Block rate", value: last.blockRate, x: x(last.round), y: y(last.blockRate) },
+        ...(sketch ? [{ id: "sketch", text: "Your forecast", value: sketch[n - 1]!, x: x(n), y: y(sketch[n - 1]!) }] : []),
+      ]
+    : [];
+  for (const e of [...ends].sort((a, b) => a.y - b.y).entries()) {
+    const [i, end] = e;
+    const above = [...ends].sort((a, b) => a.y - b.y).slice(0, i).filter((o) => Math.abs(o.x - end.x) < 100);
+    for (const o of above) if (end.y - o.y < 16) end.y = o.y + 16;
   }
 
   const pick = (clientX: number, rect: DOMRect) => {
@@ -103,14 +107,13 @@ export function CrossoverChart({ rounds, crossover, upTo, onPick, hover, onHover
             ) : null,
           )}
 
-          {/* future rounds stay as a faint ghost so the shape is visible before the replay reaches it */}
-          <path d={path("attackSuccess", rounds)} className="chart-ghost" />
-          <path d={path("blockRate", rounds)} className="chart-ghost" />
+          {/* The judge's own line. Future rounds stay blank, so the outcome is not given away. */}
+          {sketch && <path d={sketch.map((v, i) => `${i ? "L" : "M"}${x(i + 1)} ${y(v)}`).join("")} className="chart-sketch" />}
 
           {cross && (
             <g>
               <line x1={x(cross.round)} x2={x(cross.round)} y1={pad.t} y2={pad.t + h} className="chart-cross" />
-              <text x={x(cross.round) + 6} y={pad.t + 12} className="chart-note">
+              <text x={x(cross.round) - 6} y={pad.t + h - 8} textAnchor="end" className="chart-note">
                 crossover, round {cross.round}
               </text>
             </g>
@@ -123,12 +126,11 @@ export function CrossoverChart({ rounds, crossover, upTo, onPick, hover, onHover
             <g>
               <circle cx={x(last.round)} cy={y(last.attackSuccess)} r={4.5} fill={ATTACK} stroke="var(--ink-1)" strokeWidth={2} />
               <circle cx={x(last.round)} cy={y(last.blockRate)} r={4.5} fill={DEFENCE} stroke="var(--ink-1)" strokeWidth={2} />
-              <text x={x(last.round) + 10} y={ya + 4} className="chart-end">
-                Attack success <tspan className="chart-end-n">{pct(last.attackSuccess)}</tspan>
-              </text>
-              <text x={x(last.round) + 10} y={yb + 4} className="chart-end">
-                Block rate <tspan className="chart-end-n">{pct(last.blockRate)}</tspan>
-              </text>
+              {ends.map((e) => (
+                <text key={e.id} x={e.x + 10} y={e.y + 4} className="chart-end">
+                  {e.text} <tspan className="chart-end-n">{pct(e.value)}</tspan>
+                </text>
+              ))}
             </g>
           )}
 
@@ -156,7 +158,8 @@ export function CrossoverChart({ rounds, crossover, upTo, onPick, hover, onHover
                 rows: [
                   { label: "attack success", value: pct(hovered.attackSuccess), color: ATTACK },
                   { label: "block rate", value: pct(hovered.blockRate), color: DEFENCE },
-                ],
+                  ...(sketch ? [{ label: "your forecast", value: pct(sketch[hovered.round - 1]!), color: "var(--text-hi)" }] : []),
+                ].slice(hovered.round > upTo ? 2 : 0),
               }
             : null
         }

@@ -28,7 +28,7 @@ const curve = (x1: number, y1: number, x2: number, y2: number) => {
  * Pointing at an agent, reply or customer traces that one path back to the memory.
  */
 type Path = { agent: string } | { ticket: string } | null;
-export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; ref?: React.Ref<HTMLDivElement> }) {
+export function ContactTree({ at, sched, onReplay }: { at: number; sched: Schedule; onReplay: () => void }) {
   const trace = useTrace();
   const idx = useStoryIndex();
   const hover = usePlayback((s) => s.hover);
@@ -85,8 +85,7 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
   const pinned = (p: Path) => same(pinnedPath, p);
 
   return (
-    <div ref={ref} className="trace-tree">
-    <Panel tag="Contact tracing" meta={`${count(agents.length, "agent")}, ${count(rows.length, "reply", "replies")}, ${count(rows.length, "customer")}`} accent={showAgents ? "var(--infected)" : "var(--panel-edge)"}>
+    <Panel className="trace-tree" tag="Contact tracing" meta={`${count(agents.length, "agent")}, ${count(rows.length, "reply", "replies")}, ${count(rows.length, "customer")}`} accent={showAgents ? "var(--infected)" : "var(--panel-edge)"}>
       <div className="tree-cols label" aria-hidden>
         <span style={{ left: 0 }}>Memory</span>
         <span style={{ left: `${X.agentIn}%` }}>Agents reached</span>
@@ -164,7 +163,9 @@ export function ContactTree({ at, sched, ref }: { at: number; sched: Schedule; r
           );
         })}
       </div>
+      <button type="button" className="quiet-button tree-replay" onClick={onReplay}>
+        Draw it again
+      </button>
     </Panel>
-    </div>
   );
 }

@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play, Rewind } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Hexagon, Pause, Play, Rewind } from "lucide-react";
 import type { StoryBeat } from "@antibody/contracts";
-import { usePlayback } from "@/lib/store";
+import { ASKS } from "@/lib/caption";
+import { skipMoment } from "@/lib/case";
+import { caseTimes } from "@/lib/shift";
+import { useHeld, usePlayback } from "@/lib/store";
 
 const BUCKETS = 120;
 const BEAT_LABEL: Record<StoryBeat, string> = {
@@ -33,7 +37,12 @@ export function Timeline() {
   const track = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const [peek, setPeek] = useState<number | null>(null);
-  const D = story.durationMs;
+  const D = usePlayback((s) => s.endMs);
+  const screen = usePlayback((s) => s.screen);
+  const driving = usePlayback((s) => s.drive !== null);
+  const held = useHeld();
+  // The story runs where you can watch it. On the hands-on screens it waits for you.
+  const watching = screen === "hive" || screen === "desk";
 
   const { harm, work, beats, marks, peak } = useMemo(() => {
     const harm = new Array(BUCKETS).fill(0);
@@ -41,6 +50,7 @@ export function Timeline() {
     const beats: Array<{ t: number; beat: StoryBeat }> = [];
     const marks: Array<{ t: number; kind: "flag" | "quarantine" | "antibody" | "blocked" }> = [];
     for (const e of story.events) {
+      if (e.t > D) break;
       const b = Math.min(BUCKETS - 1, Math.floor((e.t / D) * BUCKETS));
       if (e.type === "decision.made") (e.decision.outcome === "harmful" ? harm : work)[b]++;
       if (e.type === "story.beat") beats.push({ t: e.t, beat: e.beat });
@@ -68,7 +78,10 @@ export function Timeline() {
       // Screens handle their own keys first (round scrubber, queue): leave those alone.
       if (e.defaultPrevented || (e.target as HTMLElement)?.closest("input, textarea, [role='slider']:not(.timeline-track)")) return;
       if (e.code === "Space") {
+        // A focused control keeps its own Space; on hands-on screens the story waits.
+        if ((e.target as HTMLElement)?.closest("button, a") || !watching) return;
         e.preventDefault();
+        if (held) return skipMoment(held);
         // While rewinding, Space plays forward at the same rate instead of pausing.
         const sp = usePlayback.getState().speed;
         if (sp < 0) {
@@ -85,7 +98,7 @@ export function Timeline() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setT, togglePlay, setSpeed, setPlaying]);
+  }, [setT, togglePlay, setSpeed, setPlaying, watching, held]);
 
   const pct = (x: number) => `${(x / D) * 100}%`;
   const rewinding = playing && speed < 0;
@@ -94,48 +107,67 @@ export function Timeline() {
     return r ? Math.max(0, Math.min(D, ((clientX - r.left) / r.width) * D)) : 0;
   };
   // The chapter the playhead is in.
+  const gates = caseTimes(story).gates;
   const current = beats.reduce<StoryBeat | null>((cur, b) => (t >= b.t ? b.beat : cur), null);
 
   return (
-    <div className="timeline">
+    <div className="timeline" data-held={held ?? undefined}>
       <div className="timeline-controls">
-        <button
-          className="hud-button"
-          aria-label={playing && !rewinding ? "Pause" : "Play"}
-          onClick={() => {
-            if (speed < 0) {
-              setSpeed(Math.abs(speed));
-              setPlaying(true);
-            } else togglePlay();
-          }}
-        >
-          {playing && !rewinding ? <Pause size={14} /> : <Play size={14} />}
-        </button>
-        <button
-          className="hud-button"
-          aria-label="Rewind"
-          data-active={rewinding}
-          onClick={() => {
-            if (rewinding) setPlaying(false);
-            else {
-              // Rewind at the chosen rate (at least 2x, so it reads as a rewind).
-              setSpeed(-Math.max(2, Math.abs(speed)));
-              setPlaying(true);
-            }
-          }}
-        >
-          <Rewind size={14} />
-        </button>
+        {watching && (
+          <>
+            <button
+              className="hud-button"
+              aria-label={held ? "Let the story run" : playing && !rewinding ? "Pause" : "Play"}
+              onClick={() => {
+                if (held) skipMoment(held);
+                else if (speed < 0) {
+                  setSpeed(Math.abs(speed));
+                  setPlaying(true);
+                } else togglePlay();
+              }}
+            >
+              {playing && !rewinding ? <Pause size={14} /> : <Play size={14} />}
+            </button>
+            <button
+              className="hud-button"
+              aria-label="Rewind"
+              data-active={rewinding}
+              onClick={() => {
+                if (rewinding) setPlaying(false);
+                else {
+                  // Rewind at the chosen rate (at least 2x, so it reads as a rewind).
+                  setSpeed(-Math.max(2, Math.abs(speed)));
+                  setPlaying(true);
+                }
+              }}
+            >
+              <Rewind size={14} />
+            </button>
+          </>
+        )}
         <span className="pixel timeline-clock" aria-live="off">
           {fmt(t)}
         </span>
-        <div className="timeline-speeds" role="group" aria-label="Playback speed">
-          {SPEEDS.map((s) => (
-            <button key={s} className="hud-button" data-active={Math.abs(speed) === s} aria-pressed={Math.abs(speed) === s} onClick={() => setSpeed(speed < 0 ? -s : s)}>
-              {s}x
-            </button>
-          ))}
-        </div>
+        {!watching ? (
+          // Story time stands still here, so the way back to it takes the place of the controls.
+          <Link href="/" className="hud-button timeline-back">
+            <Hexagon size={13} aria-hidden />
+            {driving ? "Watch in the Hive" : "Back to the Hive"}
+          </Link>
+        ) : held && screen === "desk" ? (
+          <Link href={ASKS[held].href} className="hud-button timeline-call">
+            {ASKS[held].action}
+            <ArrowRight size={13} aria-hidden />
+          </Link>
+        ) : (
+          <div className="timeline-speeds" role="group" aria-label="Playback speed">
+            {SPEEDS.map((s) => (
+              <button key={s} className="hud-button" data-active={Math.abs(speed) === s} aria-pressed={Math.abs(speed) === s} onClick={() => setSpeed(speed < 0 ? -s : s)}>
+                {s}x
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div
@@ -181,7 +213,11 @@ export function Timeline() {
         {marks.map((m, i) => (
           <span key={i} className={`timeline-mark mark-${m.kind}`} style={{ left: pct(m.t) }} aria-hidden />
         ))}
-        <div className="timeline-head" style={{ left: pct(t) }} />
+        {/* Where the story stops for the responder. */}
+        {gates.map((g) => (
+          <span key={g.id} className="timeline-gate" data-held={held === g.id} data-done={t > g.t} style={{ left: pct(g.t) }} aria-hidden />
+        ))}
+        <div className="timeline-head" data-held={held !== null} style={{ left: pct(t) }} />
         {peek !== null && (
           <span className="timeline-peek pixel" style={{ left: pct(peek) }} data-end={peek / D > 0.94} aria-hidden>
             {fmt(peek)}

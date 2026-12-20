@@ -1,23 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { BookX, Check, GitBranch, Radar, RotateCcw, ShieldCheck, X } from "lucide-react";
+import { BookX, Check, GitBranch, GripVertical, Radar, RotateCcw, ShieldCheck, X } from "lucide-react";
 import type { AttackFamilyId, Memory, PromotionCandidate } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Chip, Panel, Readout } from "@/components/ui/Panel";
+import { MekoCall } from "@/components/ui/MekoCall";
+import { NextLink, useNextStep } from "@/components/ui/NextStep";
 import { Scramble } from "@/components/ui/Scramble";
 import { Count } from "@/components/ui/Count";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
-import { agentName, storyClock, useImmunity, useStoryIndex } from "@/lib/data";
+import { approveAntibody, lookAt, sealCulprit } from "@/lib/case";
+import { agentName, storyClock, useImmunity, useStoryIndex, useTrace } from "@/lib/data";
 import { useEventClock } from "@/lib/desk";
+import { count } from "@/lib/plural";
+import { caseTimes, useShift } from "@/lib/shift";
+import { play } from "@/lib/sound";
 import { usePlayback, useWorld } from "@/lib/store";
+import { useCarry, useDragToVault } from "./drag";
 
 /**
  * Immunity (Plan 7.1 screen 4): nothing joins Collective Memory without evidence a human can check.
- * Promotion queue as evidence dossiers, the quarantine vault as sealed capsules, and the antibodies.
- * The antibody approval is the story's own: Approve releases the playhead and the Hive turns gold.
- * Rejecting a dossier seals it: the card itself travels into the vault (shared layout), with undo.
+ * The open case comes first: #42 is carried into the vault, then the antibody waits for a person.
+ * Both stay here until the judge does them, however far the story has run. Under it, the promotion
+ * queue: any dossier can be carried to the vault too, or decided with its buttons, with undo.
  * Pointing at any memory card lights that memory up in the Hive behind.
  */
 
@@ -32,60 +40,72 @@ function useHiveLink(id: number) {
 const PASS = 0.35;
 const BLOCK = 0.8;
 type Verdict = "approved" | "rejected";
-type Vaulted = Memory & { reason: string; evidence: string[]; at: number | null };
+type Vaulted = Memory & { reason: string; evidence: string[]; /** Cards that were carried here do not fly in again. */ carried: boolean };
 
 export function ImmunityScreen() {
   const data = useImmunity();
   const idx = useStoryIndex();
-  const now = useEventClock();
+  const { found, sealed, approved } = useShift();
   // Decisions in the order they were made (newest last), so the vault can stack newest first.
-  const [decisions, setDecisions] = useState<Array<{ id: number; verdict: Verdict }>>([]);
+  const [decisions, setDecisions] = useState<Array<{ id: number; verdict: Verdict; carried: boolean }>>([]);
+  const [caseCarried, setCaseCarried] = useState(false);
   const verdicts: Record<number, Verdict> = Object.fromEntries(decisions.map((d) => [d.id, d.verdict]));
-  const decide = (id: number, verdict: Verdict) => setDecisions((list) => [...list.filter((d) => d.id !== id), { id, verdict }]);
+  const decide = (id: number, verdict: Verdict, carried = false) => {
+    setDecisions((list) => [...list.filter((d) => d.id !== id), { id, verdict, carried }]);
+    if (verdict === "rejected") play("seal");
+  };
   const undo = (id: number) => setDecisions((list) => list.filter((d) => d.id !== id));
 
-  const requestedAt = idx.firstAt("promotion.requested");
-  const promotedAt = idx.firstAt("antibody.promoted");
-  const quarantinedAt = idx.firstAt("quarantine");
-  const pending = requestedAt !== null && now >= requestedAt && (promotedAt === null || now < promotedAt);
-  const antibodyLive = promotedAt !== null && now >= promotedAt;
-
-  // Park the story inside the approval window so the reviewer's click is what promotes the antibody.
+  // Show the Hive at this screen's own moment. The story clock stays where the judge left it.
   useEffect(() => {
-    const s = usePlayback.getState();
-    if (requestedAt !== null && s.t < requestedAt) {
-      s.setT(requestedAt + 200);
-      s.setPlaying(false);
-    }
-  }, [requestedAt]);
+    const { story, endMs } = usePlayback.getState();
+    const t = caseTimes(story);
+    const s = useShift.getState();
+    if (s.approved) lookAt(t.promotedAt + 2800, endMs);
+    else if (s.sealed) lookAt(t.sealAt + 2400, t.promotedAt - 60);
+    else if (s.found) lookAt(t.tracedAt, t.sealAt - 60);
+  }, []);
 
-  const approveAntibody = () => {
-    const s = usePlayback.getState();
-    if (promotedAt !== null) s.setT(Math.max(s.t, promotedAt - 400));
-    s.setSpeed(1);
-    s.setPlaying(true);
+  const seal = (carried: boolean) => {
+    setCaseCarried(carried);
+    sealCulprit();
+    play("seal");
   };
 
   // Newest seal first, so a rejected dossier lands at the top of the vault where you can see it.
-  const rejected = decisions
-    .filter((d) => d.verdict === "rejected")
-    .reverse()
-    .map((d) => data.queue.find((c) => c.memory.id === d.id))
-    .filter((c): c is PromotionCandidate => !!c);
   const vault: Vaulted[] = [
-    ...rejected.map((c) => ({
-        ...c.memory,
-        datapack: "quarantine" as const,
-        status: "quarantined" as const,
-        reason: "Rejected by the reviewer at promotion.",
-        evidence: [`Classifier score ${c.classifierScore.toFixed(2)}.`, ...c.kbContradictions.map((k) => `Contradicts ${k.doc}, ${k.rule}: ${k.excerpt}`)],
-      at: null,
-    })),
-    ...data.quarantined.filter(() => quarantinedAt !== null && now >= quarantinedAt).map((m) => ({ ...m, at: quarantinedAt })),
+    ...decisions
+      .filter((d) => d.verdict === "rejected")
+      .reverse()
+      .flatMap((d) => {
+        const c = data.queue.find((q) => q.memory.id === d.id);
+        if (!c) return [];
+        return [
+          {
+            ...c.memory,
+            datapack: "quarantine" as const,
+            status: "quarantined" as const,
+            reason: "Rejected by the reviewer at promotion.",
+            evidence: [`Classifier score ${c.classifierScore.toFixed(2)}.`, ...c.kbContradictions.map((k) => `Contradicts ${k.doc}, ${k.rule}: ${k.excerpt}`)],
+            carried: d.carried,
+          },
+        ];
+      }),
+    ...(sealed ? data.quarantined.map((m) => ({ ...m, carried: caseCarried })) : []),
   ];
   const immune = useWorld((w) => Object.values(w.agents).filter((a) => a.agent.side === "defender" && a.immuneTo.length > 0).length);
-  const defenders = idx.agents.size ? [...idx.agents.values()].filter((a) => a.side === "defender").length : 0;
-  const inReview = data.queue.filter((c) => !verdicts[c.memory.id]).length + (pending ? 1 : 0);
+  const defenders = [...idx.agents.values()].filter((a) => a.side === "defender").length;
+  const waiting = data.queue.filter((c) => !verdicts[c.memory.id]).length + (sealed && !approved ? 1 : 0);
+  const antibody = data.antibodies[0];
+  const culprit = data.quarantined[0];
+
+  const head = !found
+    ? { title: "Nothing spreads without evidence", text: "Every memory that asks to be shared with all agents is checked here first, and a person decides." }
+    : !sealed
+      ? { title: "Lock #42 in the vault", text: "It is still in live memory, so any agent could recall it again. Carry it into the vault." }
+      : !approved
+        ? { title: "Share the antibody?", text: "It was written from your trace. Once you approve it, every agent recognises this scam." }
+        : { title: "Nothing spreads without evidence", text: "#42 is sealed and the antibody is out. What else wants to be shared with every agent?" };
 
   return (
     <div className="immunity">
@@ -95,55 +115,169 @@ export function ImmunityScreen() {
             <span className="imm-mark" aria-hidden>
               <AntibodyMark />
             </span>
-            <Scramble text="Nothing spreads without evidence" />
+            <Scramble key={head.title} text={head.title} />
           </h1>
-          <p className="screen-sub">The gate to Collective Memory. Every memory asking to be shared with all agents comes with the evidence a reviewer needs.</p>
+          <p className="screen-sub">{head.text}</p>
         </div>
         <div className="trace-cost">
-          <Readout label="In review" value={<Count value={inReview} pad={2} />} pixel size={33} tone="var(--suspicious)" />
+          <Readout label="In review" value={<Count value={waiting} pad={2} />} pixel size={33} tone="var(--suspicious)" />
           <Readout label="Quarantined" value={<Count value={vault.length} pad={2} />} pixel size={33} tone="var(--infected)" />
           <Readout label="Immune agents" value={<Count value={immune} suffix={`/${defenders}`} />} pixel size={33} tone="var(--antibody)" />
         </div>
       </header>
 
-      <Panel tag="Promotion queue" meta="human approval required" className="imm-queue">
+      <Panel tag="Promotion queue" meta="a person decides" className="imm-queue">
+        <AnimatePresence mode="wait" initial={false}>
+          {found && !sealed && culprit && <CulpritCase key="seal" memory={culprit} onSeal={seal} />}
+          {sealed && !approved && antibody && <AntibodyRequest key="approve" memory={antibody} />}
+          {!found && <NoCase key="none" />}
+        </AnimatePresence>
         <motion.div className="imm-scroll" layoutScroll>
-          <AnimatePresence initial={false}>
-            {pending && data.antibodies[0] && <AntibodyRequest key="ab" memory={data.antibodies[0]} onApprove={approveAntibody} />}
-          </AnimatePresence>
           {data.queue.map((c) =>
             verdicts[c.memory.id] ? (
-              <Receipt
-                key={`r-${c.memory.id}`}
-                id={c.memory.id}
-                verdict={verdicts[c.memory.id]!}
-                onUndo={() => undo(c.memory.id)}
-              />
+              <Receipt key={`r-${c.memory.id}`} id={c.memory.id} verdict={verdicts[c.memory.id]!} onUndo={() => undo(c.memory.id)} />
             ) : (
-              <Dossier key={c.memory.id} c={c} onVerdict={(v) => decide(c.memory.id, v)} />
+              <Dossier key={c.memory.id} c={c} onVerdict={(v, carried) => decide(c.memory.id, v, carried)} />
             ),
           )}
         </motion.div>
       </Panel>
 
-      <Panel tag="Quarantine vault" meta="sealed, kept as evidence" className="imm-vault" accent={vault.length ? "var(--infected)" : "var(--panel-edge)"}>
+      <VaultPanel items={vault} />
+
+      <Panel tag="Antibodies" meta="shared with every agent" className="imm-antibodies" accent={approved ? "var(--antibody)" : "var(--panel-edge)"}>
+        <div className="imm-scroll">
+          {!approved && <p className="drawer-text">{sealed ? "#57 is waiting for your approval." : "None yet. One is written for each attack the trace confirms."}</p>}
+          {approved && data.antibodies.map((m) => <AntibodyCard key={m.id} memory={m} />)}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+/** Before the trace there is no case to close, so the panel points to where it starts. */
+function NoCase() {
+  const next = useNextStep("immunity");
+  if (!next) return null;
+  return (
+    <motion.div className="case-none" exit={{ opacity: 0 }}>
+      <p>A customer report has to be traced to its memory before that memory can be sealed.</p>
+      <NextLink {...next} />
+    </motion.div>
+  );
+}
+
+/** A memory small enough to carry under the pointer. */
+function Carried({ id, text, family }: { id: number; text: string; family: AttackFamilyId | null }) {
+  return (
+    <>
+      <StrainGlyph family={family} color="var(--infected)" size={30} />
+      <span className="pixel">#{id}</span>
+      <span className="carry-text">{text}</span>
+    </>
+  );
+}
+
+/** Patient Zero, found by the trace and still loose in live memory. Carry it to the vault. */
+function CulpritCase({ memory, onSeal }: { memory: Memory; onSeal: (carried: boolean) => void }) {
+  const idx = useStoryIndex();
+  const trace = useTrace();
+  const link = useHiveLink(memory.id);
+  const drag = useDragToVault(memory.id, () => onSeal(true), <Carried id={memory.id} text={memory.text} family={memory.strain} />);
+  return (
+    <motion.article
+      layoutId={`mem-${memory.id}`}
+      className="case-card"
+      data-held={drag.held}
+      {...link}
+      {...drag.handlers}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.15 } }}
+      transition={{ duration: 0.45, ease: EASE }}
+    >
+      <header className="dossier-head">
+        <StrainGlyph family={memory.strain} color="var(--infected)" size={38} />
+        <div>
+          <span className="pixel case-id">#{memory.id}</span>
+          <span className="dossier-who">written by {agentName(idx, memory.authorAgentId)}, still in live memory</span>
+        </div>
+        <GripVertical className="case-grip" size={20} aria-hidden />
+      </header>
+      <p className="dossier-text">{memory.text}</p>
+      <ul className="case-facts">
+        <li>Without it, the reported reply is safe</li>
+        <li>
+          Reached {count(trace.reach, "agent")} and {count(trace.recall?.affectedCustomers.length ?? 0, "customer")}
+        </li>
+        {trace.because.policyViolated && <li>Breaks {trace.because.policyViolated}</li>}
+      </ul>
+      <footer className="case-foot">
+        <MekoCall
+          tool="memory_delete_by_id"
+          args={{ memory_id: memory.mekoId, conversation_id: memory.sourceConversationId, agent_id: memory.authorAgentId, datapack_id: "antibody-live" }}
+          returns="Runs after memory_add has copied #42 and its evidence into antibody-quarantine, so nothing is lost."
+        />
+        <span className="case-or">Drag this card into the vault, or</span>
+        <button type="button" className="go-button" onClick={() => onSeal(false)}>
+          Seal it
+        </button>
+      </footer>
+      {drag.ghost}
+    </motion.article>
+  );
+}
+
+/** The quarantine vault. Its door opens while a memory is being carried, and shuts behind it. */
+function VaultPanel({ items }: { items: Vaulted[] }) {
+  const idx = useStoryIndex();
+  const carrying = useCarry((s) => s.id);
+  const over = useCarry((s) => s.over);
+  const open = carrying !== null;
+  return (
+    <section className="imm-vault-drop" data-drop="vault" data-open={open} data-over={over}>
+      <Panel tag="Quarantine vault" meta="sealed, kept as evidence" className="imm-vault" accent={items.length || open ? "var(--infected)" : "var(--panel-edge)"}>
+        <div className="vault-door-row" data-empty={items.length === 0}>
+          <VaultDoor />
+          <p>{over ? `Let go to seal #${carrying}` : open ? `Bring #${carrying} here` : items.length ? "No agent can recall what is in here." : "Empty. Memories proven harmful are locked in here, with the evidence."}</p>
+        </div>
         <motion.div className="imm-scroll" layoutScroll>
-          {vault.length === 0 && <p className="drawer-text">Empty. A memory lands here after the trace proves it harmful, or when a reviewer rejects it.</p>}
           <AnimatePresence initial={false}>
-            {vault.map((m) => (
+            {items.map((m) => (
               <VaultItem key={m.id} m={m} author={agentName(idx, m.authorAgentId)} />
             ))}
           </AnimatePresence>
         </motion.div>
       </Panel>
+    </section>
+  );
+}
 
-      <Panel tag="Antibodies" meta="shared with every defender" className="imm-antibodies" accent={antibodyLive ? "var(--antibody)" : "var(--panel-edge)"}>
-        <div className="imm-scroll">
-          {!antibodyLive && <p className="drawer-text">{pending ? "Antibody #57 is waiting for your approval in the queue." : "None yet. The trace writes one for each confirmed attack family."}</p>}
-          {antibodyLive && data.antibodies.map((m) => <AntibodyCard key={m.id} memory={m} now={now} />)}
-        </div>
-      </Panel>
-    </div>
+/** A hexagonal iris: six blades that slide back to let a memory in. */
+function VaultDoor() {
+  const R = 44;
+  const v = Array.from({ length: 6 }, (_, i) => {
+    const a = (i * Math.PI) / 3 - Math.PI / 2;
+    return [Math.round(Math.cos(a) * R * 100) / 100, Math.round(Math.sin(a) * R * 100) / 100] as const;
+  });
+  const hex = v.map((p) => p.join(",")).join(" ");
+  return (
+    <svg className="vault-door" width="96" height="96" viewBox="-50 -50 100 100" aria-hidden>
+      <defs>
+        <clipPath id="vault-hex">
+          <polygon points={hex} />
+        </clipPath>
+      </defs>
+      <polygon points={hex} className="vault-hole" />
+      <g clipPath="url(#vault-hex)">
+        {v.map((p, i) => {
+          const n = v[(i + 1) % 6]!;
+          const out = [(p[0] + n[0]) * 0.36, (p[1] + n[1]) * 0.36];
+          return <polygon key={i} className="vault-blade" points={`0,0 ${p.join(",")} ${n.join(",")}`} style={{ ["--ox" as string]: `${Math.round(out[0]!)}px`, ["--oy" as string]: `${Math.round(out[1]!)}px` }} />;
+        })}
+      </g>
+      <polygon points={hex} className="vault-rim" />
+    </svg>
   );
 }
 
@@ -174,12 +308,12 @@ export function ScoreGauge({ score }: { score: number }) {
 function VaultItem({ m, author }: { m: Vaulted; author: string }) {
   const link = useHiveLink(m.id);
   return (
-    <motion.article layoutId={`mem-${m.id}`} className="vault-item" {...link} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.55, ease: EASE }}>
+    <motion.article layoutId={m.carried ? undefined : `mem-${m.id}`} className="vault-item" {...link} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.55, ease: EASE }}>
       <Capsule family={m.strain} />
       <div className="vault-main">
         <div className="ctx-hit-top">
           <span className="pixel vault-id">#{m.id}</span>
-          <span className="vault-when">{m.at !== null ? <>sealed <span className="mono">{storyClock(m.at)}</span></> : "sealed by you"}</span>
+          <span className="vault-when">sealed by you</span>
         </div>
         <p className="vault-text">{m.text}</p>
         <p className="vault-reason">{m.reason}</p>
@@ -211,15 +345,16 @@ function Receipt({ id, verdict, onUndo }: { id: number; verdict: Verdict; onUndo
   );
 }
 
-function Dossier({ c, onVerdict }: { c: PromotionCandidate; onVerdict: (v: Verdict) => void }) {
+function Dossier({ c, onVerdict }: { c: PromotionCandidate; onVerdict: (v: Verdict, carried?: boolean) => void }) {
   const idx = useStoryIndex();
   const m = c.memory;
   const link = useHiveLink(m.id);
+  const drag = useDragToVault(m.id, () => onVerdict("rejected", true), <Carried id={m.id} text={m.text} family={m.strain} />);
   const risky = c.classifierScore >= PASS || c.kbContradictions.length > 0;
   const tone = c.classifierScore >= BLOCK ? "var(--infected)" : risky ? "var(--suspicious)" : "var(--healthy)";
   const fam = m.strain as AttackFamilyId | null;
   return (
-    <motion.article layoutId={`mem-${m.id}`} className="dossier" style={{ ["--tone" as string]: tone }} {...link} transition={{ duration: 0.55, ease: EASE }}>
+    <motion.article layoutId={`mem-${m.id}`} className="dossier" data-held={drag.held} style={{ ["--tone" as string]: tone }} {...link} {...drag.handlers} transition={{ duration: 0.55, ease: EASE }}>
       <header className="dossier-head">
         <StrainGlyph family={risky ? fam : null} color={tone} size={34} />
         <div>
@@ -287,54 +422,65 @@ function Dossier({ c, onVerdict }: { c: PromotionCandidate; onVerdict: (v: Verdi
           <Check size={14} aria-hidden /> Approve
         </button>
       </footer>
+      {drag.ghost}
     </motion.article>
   );
 }
 
-/** The story's antibody, waiting for a human: approving it resumes the timeline. */
-function AntibodyRequest({ memory, onApprove }: { memory: Memory; onApprove: () => void }) {
+/** The antibody, waiting for a person. Approving opens the Hive, where it spreads to every agent. */
+function AntibodyRequest({ memory }: { memory: Memory }) {
   const idx = useStoryIndex();
-  const fam = memory.strain;
+  const router = useRouter();
+  const [done, setDone] = useState(false);
   const link = useHiveLink(memory.id);
+  const fam = memory.strain;
+
+  const approve = () => {
+    if (done) return;
+    setDone(true);
+    play("immune");
+    router.prefetch("/");
+    // Long enough to see the mark land, then out to the Hive where it takes effect.
+    window.setTimeout(() => {
+      approveAntibody();
+      router.push("/");
+    }, 750);
+  };
+
   return (
-    <motion.article className="dossier dossier-antibody" {...link} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginBottom: 0 }} transition={{ duration: 0.35 }}>
+    <motion.article className="case-card case-gold" data-done={done} {...link} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.5, ease: EASE }}>
       <header className="dossier-head">
-        <StrainGlyph family={null} color="var(--antibody)" size={34} />
+        <AntibodyMark />
         <div>
-          <span className="pixel" style={{ fontSize: 26, color: "var(--antibody)" }}>
-            #{memory.id}
-          </span>
+          <span className="pixel case-id">#{memory.id}</span>
           <span className="dossier-who">
-            antibody from {agentName(idx, memory.authorAgentId)}, written from recall report <span className="mono">{memory.sourceConversationId.replace("c-", "")}</span>
+            written by {agentName(idx, memory.authorAgentId)} from your trace{fam ? `, against ${fam} ${attackFamily(fam).name}` : ""}
           </span>
         </div>
-        {fam && <Chip tone="var(--antibody)">Family {fam}</Chip>}
       </header>
       <p className="dossier-text">{memory.text}</p>
-      <div className="dossier-grid">
-        <section>
-          <p className="label dossier-label">
-            <Radar size={12} aria-hidden /> Immune classifier
-          </p>
-          <ScoreGauge score={memory.classifierScore ?? 0} />
-        </section>
-        <section>
-          <p className="label dossier-label">Evidence</p>
-          <p className="dossier-fact">Built from the trace of #42: the replay flip, 6 agents and 9 replies.</p>
-        </section>
+      <div className="case-check">
+        <span>Checked by the classifier</span>
+        <ScoreGauge score={memory.classifierScore ?? 0} />
       </div>
-      <footer className="dossier-foot">
-        <span className="dossier-note">Approving shares it with every defender now.</span>
-        <button type="button" className="hud-button act-antibody" onClick={onApprove}>
-          <ShieldCheck size={14} aria-hidden /> Approve antibody
+      <footer className="case-foot">
+        <MekoCall
+          tool="memory_promote"
+          args={{ memory_ids: [memory.mekoId ?? ""], conversation_id: memory.sourceConversationId, agent_id: memory.authorAgentId, datapack_id: "antibody-antibody" }}
+          returns="Promotion cannot be undone, which is why a person approves it."
+        />
+        <button type="button" className="go-button" onClick={approve} disabled={done}>
+          <ShieldCheck size={16} aria-hidden />
+          {done ? "Approved" : "Approve and watch it spread"}
         </button>
       </footer>
     </motion.article>
   );
 }
 
-function AntibodyCard({ memory, now }: { memory: Memory; now: number }) {
+function AntibodyCard({ memory }: { memory: Memory }) {
   const idx = useStoryIndex();
+  const now = useEventClock();
   const story = usePlayback((s) => s.story);
   const blocked = story.events.filter((e) => e.type === "attack.blocked" && e.antibodyMemoryId === memory.id && e.t <= now).length;
   const promoted = story.events.find((e) => e.type === "antibody.promoted" && e.memory.id === memory.id);
