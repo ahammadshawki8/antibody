@@ -883,7 +883,22 @@ h1[tabindex="-1"]:focus {
   transition: opacity 0.8s var(--ease-out), visibility 0.8s;
 }
 .shell[data-intro="done"] :is(.timeline, .hive-left) {
-  transition-delay: 0.25s;
+  transition-delay: 0.3s;
+}
+/* The title leaves, then the panels rise into place one after another, and the first voice waits for the word to land. */
+.hive-left > * {
+  transition: translate 0.9s var(--ease-out);
+}
+.shell:not([data-intro="done"]) .hive-left > * {
+  translate: 0 22px;
+}
+.shell[data-intro="done"] .hive-left > :nth-child(1) { transition-delay: 0.3s; }
+.shell[data-intro="done"] .hive-left > :nth-child(2) { transition-delay: 0.42s; }
+.shell:not([data-intro="done"]) .pins {
+  opacity: 0;
+}
+.shell[data-intro="done"] .pins {
+  transition: opacity 0.45s var(--ease-out) 0.75s;
 }
 .stage {
   transition: opacity 0.5s var(--ease-in-out), filter 0.5s var(--ease-in-out);
@@ -905,60 +920,153 @@ h1[tabindex="-1"]:focus {
 .cold {
   position: absolute;
   inset: 0;
-  padding: max(64px, 11vh) 48px 0;
-  background: linear-gradient(90deg, rgb(4 6 10 / 0.82), rgb(4 6 10 / 0.5) 42%, transparent 68%);
+  overflow: hidden;
   pointer-events: auto;
   cursor: pointer;
 }
-.cold-line {
-  display: grid;
-  grid-template-columns: 104px auto;
-  justify-content: start;
-  align-items: baseline;
-  height: clamp(36px, 6.2vh, 58px);
-  animation: cold-in 0.45s var(--ease-out) both;
+.cold[data-leaving="true"] {
+  pointer-events: none;
 }
-.cold-who {
-  color: var(--text-mid);
-  font-size: 15px;
-}
-.cold-said {
-  color: var(--infected);
-  font-family: var(--font-display);
-  font-size: clamp(20px, 1.9vw, 32px);
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  white-space: nowrap;
-}
-/* The newest reply is the one to read. The rest are the same again. */
-.cold-line:last-child .cold-said {
-  color: var(--text-hi);
-}
-.cold-sum {
+/* The light goes down for the quote and again, from below, for the verdict. */
+.cold::before,
+.cold::after {
+  content: "";
   position: absolute;
-  left: 48px;
-  bottom: 56px;
-  max-width: 34ch;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out);
+}
+.cold::before {
+  background: var(--ink-0);
+}
+.cold::after {
+  background: linear-gradient(0deg, var(--ink-0) 22%, rgb(4 6 10 / 0.72) 52%, rgb(4 6 10 / 0.12) 78%, rgb(4 6 10 / 0.4));
+}
+.cold[data-cue="quote"]::before {
+  opacity: 0.72;
+}
+/* Not before the replies have rushed back into the memory. */
+.cold[data-cue="line"]::after {
+  opacity: 1;
+  transition-delay: 0.22s;
+}
+.cold[data-leaving="true"]::after {
+  opacity: 0;
+  transition-delay: 0s;
+}
+/* One reply, alone. It falls into the memory that will repeat it, which is exactly behind its centre. */
+.cold-quote {
+  position: absolute;
+  z-index: 1;
+  top: 48%;
+  left: 50%;
+  width: min(92vw, 17em);
+  font-size: clamp(34px, min(5vw, 10vh), 92px);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.cold-quote blockquote {
   color: var(--text-hi);
   font-family: var(--font-display);
-  font-size: clamp(22px, 2.1vw, 34px);
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
   text-wrap: balance;
-  opacity: 0;
+  animation: cold-speak 0.7s var(--ease-out) both;
+}
+.cold-quote figcaption {
+  margin-top: 22px;
+  color: var(--text-mid);
+  font-size: 17px;
   transition: opacity 0.15s linear;
 }
-.cold-sum[data-on="true"] {
-  opacity: 1;
-  transition: opacity 0.5s var(--ease-out);
+.cold:not([data-cue="quote"]) .cold-quote {
+  animation: cold-fall 0.42s cubic-bezier(0.7, 0, 0.9, 0.45) forwards;
+}
+.cold:not([data-cue="quote"]) .cold-quote blockquote {
+  color: var(--infected);
+  transition: color 0.2s linear;
+}
+.cold:not([data-cue="quote"]) .cold-quote figcaption {
+  opacity: 0;
+}
+@keyframes cold-speak {
+  from { clip-path: inset(-10% 100% -20% 0); }
+  to { clip-path: inset(-10% -2% -20% 0); }
+}
+@keyframes cold-fall {
+  60% { opacity: 1; }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(0.015); }
+}
+/* The verdict. Three words carry the film; the rest of the sentence sits under them. */
+.cold-line {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 clamp(40px, 11vh, 130px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 32px;
+  text-align: center;
+}
+.cold-verdict {
+  color: var(--text-hi);
+  font-family: var(--font-display);
+  font-size: clamp(60px, min(11.5vw, 27vh), 250px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  white-space: nowrap;
+}
+.cold-verdict > span {
+  display: inline-block;
+  animation: cold-land 0.6s var(--ease-out) 0.36s both;
+}
+.cold-verdict > span:nth-child(2) {
+  animation-delay: 0.46s;
+}
+.cold-verdict > [data-carry] {
+  color: var(--infected);
+  transform-origin: 0 50%;
+  animation: cold-birth 0.75s var(--ease-out) 0.5s both;
+}
+.cold-rest {
+  margin-top: clamp(10px, 2.4vh, 28px);
+  color: var(--text-hi);
+  font-family: var(--font-display);
+  font-size: clamp(19px, min(2.1vw, 4.2vh), 40px);
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+  text-wrap: balance;
+  animation: cold-land 0.6s var(--ease-out) 0.95s both;
+}
+@keyframes cold-land {
+  from { opacity: 0; transform: translateY(0.3em); filter: blur(12px); }
+}
+/* "memory" comes out of the memory. */
+@keyframes cold-birth {
+  from { opacity: 0; transform: translateY(-32vh) scale(0.06); filter: blur(4px); }
+  30% { opacity: 1; }
+}
+/* Handing over: the word the title keeps is gone from here at once; the others burn off. */
+.cold[data-leaving="true"] [data-carry] {
+  visibility: hidden;
+}
+.cold[data-leaving="true"] :is(.cold-verdict > span, .cold-rest) {
+  animation: cold-burn 0.45s cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
+}
+@keyframes cold-burn {
+  from { opacity: 1; }
+  to { opacity: 0; color: var(--infected); transform: translateX(-0.35em); filter: blur(16px); }
 }
 .cold-skip {
   position: absolute;
+  z-index: 1;
   right: 48px;
-  bottom: 48px;
+  bottom: 32px;
 }
-@keyframes cold-in {
-  from { opacity: 0; transform: translateY(10px); }
+.cold[data-leaving="true"] .cold-skip {
+  opacity: 0;
 }
 .title-block {
   position: absolute;
@@ -975,6 +1083,57 @@ h1[tabindex="-1"]:focus {
   letter-spacing: -0.035em;
   line-height: 0.98;
   text-wrap: balance;
+}
+/* The words gather around "memory", then the rest of the page follows. */
+.title-block {
+  --wait: 0s;
+}
+.title-block[data-flying="true"] {
+  --wait: 0.5s;
+}
+.title-h > span {
+  display: inline-block;
+}
+.title-h > .title-carried {
+  position: relative;
+  z-index: 1;
+  transform-origin: 0 0;
+}
+.title-h > span:not(.title-carried),
+.title-block:not([data-flying="true"]) .title-carried,
+.title-block > :is(.title-p, .go-button),
+.title-p strong {
+  animation: title-gather 0.85s var(--ease-out) both;
+}
+.title-h > span:nth-child(1) { animation-delay: var(--wait); }
+.title-block:not([data-flying="true"]) .title-carried { animation-delay: 0.06s; }
+.title-h > span:nth-child(3) { animation-delay: calc(var(--wait) + 0.14s); }
+.title-h > span:nth-child(4) { animation-delay: calc(var(--wait) + 0.21s); }
+.title-h > span:nth-child(5) { animation-delay: calc(var(--wait) + 0.28s); }
+.title-block > .title-p { animation-delay: calc(var(--wait) + 0.4s); }
+.title-p strong { animation-delay: calc(var(--wait) + 0.52s); }
+.title-block > .go-button { animation-delay: calc(var(--wait) + 0.62s); }
+/* Off they go, clearing the space before the panels come up in it. */
+.title-block[data-leaving="true"] {
+  pointer-events: none;
+}
+.title-block[data-leaving="true"] .title-h > span:not(.title-carried),
+.title-block[data-leaving="true"] > :is(.title-p, .go-button) {
+  animation: title-scatter 0.3s cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
+}
+.title-block[data-leaving="true"] .title-p strong {
+  animation: none;
+}
+@keyframes title-scatter {
+  to { opacity: 0; transform: translateX(-18px); filter: blur(10px); }
+}
+@keyframes title-gather {
+  from { opacity: 0; transform: translateY(22px); filter: blur(10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .title-block * {
+    animation: none !important;
+  }
 }
 .title-p {
   margin-top: 24px;
@@ -1406,6 +1565,10 @@ h1[tabindex="-1"]:focus {
   inset: 0;
   pointer-events: none;
   background: linear-gradient(90deg, rgb(4 6 10 / 0.82), rgb(4 6 10 / 0.6) 22%, transparent 40%);
+  transition: opacity 0.8s var(--ease-out);
+}
+.shell:is([data-intro="boot"], [data-intro="cold"]) .screen[data-over="false"]::before {
+  opacity: 0;
 }
 .screen-heading {
   display: flex;

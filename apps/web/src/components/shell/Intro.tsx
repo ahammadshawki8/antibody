@@ -1,32 +1,32 @@
 "use client";
 
-import { useEffect } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { useShallow } from "zustand/shallow";
-import { SHIFT_START } from "@/lib/case";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { SHIFT_START, TITLE_UNTIL } from "@/lib/case";
+import { ringOnScreen } from "@/lib/hive";
 import { gist } from "@/lib/gist";
 import { useStoryIndex } from "@/lib/data";
-import { caseTimes, useShift } from "@/lib/shift";
-import { usePlayback, useWorld } from "@/lib/store";
+import { caseTimes, useShift, type Cue } from "@/lib/shift";
+import { usePlayback } from "@/lib/store";
 import { reducedMotion } from "@/lib/go";
 
 const SEEN = "antibody.opening.v1";
-/** The first bad reply is read, the rest pile up, the count lands, and all of it rewinds. */
-const READ_MS = 1200;
-const CLIMB_MS = 3900;
-const HOLD_MS = 2200;
-const REWIND_MS = 1400;
+/** One reply is read, it spreads, and it is traced back to one memory. Then the title rewinds all of it. */
+const READ_MS = 1300;
+const SPREAD_MS = 3000;
+const LINE_MS = 3000;
+const REWIND_MS = 1500;
 /** The words do not wait for the 3D scene longer than this. */
 const SCENE_MS = 2500;
-/** How much of the calm shift the title may play through before it waits. */
-const TITLE_UNTIL = 24_000;
-const EASE = [0.16, 1, 0.3, 1] as const;
 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
+/** Where the word "memory" stood when the cold open ended: the title picks it up from there. */
+let carried: DOMRect | null = null;
+
 function toTitle() {
+  carried = document.querySelector("[data-carry]")?.getBoundingClientRect() ?? null;
   useShift.setState({ intro: "title" });
-  usePlayback.setState({ lens: { t: SHIFT_START, until: TITLE_UNTIL } });
   try {
     localStorage.setItem(SEEN, "1");
   } catch {
@@ -36,14 +36,15 @@ function toTitle() {
 
 /** The shift begins: the story carries on from wherever the title left it. */
 function begin() {
-  const { lens } = usePlayback.getState();
-  useShift.setState({ intro: "done" });
-  usePlayback.setState({ t: Math.min(lens?.t ?? SHIFT_START, TITLE_UNTIL), lens: null, playing: true, speed: 1 });
+  const at = usePlayback.getState().lens?.t ?? SHIFT_START;
+  useShift.setState({ intro: "done", landsAt: reducedMotion() ? null : performance.now() + DROP_MS });
+  // Started before the rewind was over: then it starts where the rewind was going.
+  usePlayback.setState({ t: at <= TITLE_UNTIL ? at : SHIFT_START, lens: null, playing: true, speed: 1 });
 }
 
 /**
- * The opening (first visit only): one bad reply, then the same reply from agent after agent, then a
- * rewind to before it started and what this is. Any click or key skips ahead. `/?opening` plays it
+ * The opening (first visit only): one bad reply, the same reply streaming out of every agent, the one
+ * memory behind it, then a rewind into the title. Any click or key skips ahead. `/?opening` plays it
  * again. The words are on screen at once; the Hive fades in behind them when it has loaded.
  */
 export function Intro({ home }: { home: boolean }) {
@@ -77,16 +78,21 @@ export function Intro({ home }: { home: boolean }) {
     const born = performance.now();
     let t0: number | null = null;
     let raf = 0;
+    const set = (cue: Cue) => {
+      if (useShift.getState().cue !== cue) useShift.setState({ cue });
+    };
     const frame = (now: number) => {
-      if (t0 === null && (useShift.getState().ready || now - born > SCENE_MS)) t0 = now;
+      const { ready } = useShift.getState();
+      if (t0 === null && (ready || now - born > SCENE_MS)) {
+        // Without a scene there is nothing to see spread: go straight to the verdict.
+        t0 = ready ? now : now - READ_MS - SPREAD_MS;
+      }
       const ms = t0 === null ? 0 : now - t0;
-      const climbed = READ_MS + CLIMB_MS;
-      let t: number;
-      if (ms < climbed) t = from + (to - from) * Math.max(0, (ms - READ_MS) / CLIMB_MS);
-      else if (ms < climbed + HOLD_MS) t = to;
-      else t = to + (SHIFT_START - to) * ease(Math.min(1, (ms - climbed - HOLD_MS) / REWIND_MS));
+      const spread = Math.min(1, Math.max(0, (ms - READ_MS) / SPREAD_MS));
+      const t = from + (to - from) * spread;
       usePlayback.setState({ lens: { t, until: t } });
-      if (ms < climbed + HOLD_MS + REWIND_MS) raf = requestAnimationFrame(frame);
+      set(ms < READ_MS ? "quote" : ms < READ_MS + SPREAD_MS ? "spread" : "line");
+      if (ms < READ_MS + SPREAD_MS + LINE_MS) raf = requestAnimationFrame(frame);
       else toTitle();
     };
     raf = requestAnimationFrame(frame);
@@ -105,9 +111,25 @@ export function Intro({ home }: { home: boolean }) {
     };
   }, [intro]);
 
+  // Behind the title the outbreak un-happens, then the calm shift plays on quietly.
+  useEffect(() => {
+    if (intro !== "title") return;
+    const from = usePlayback.getState().lens?.t ?? SHIFT_START;
+    const t0 = performance.now();
+    let raf = 0;
+    const frame = (now: number) => {
+      const x = Math.min(1, Math.max(0, (now - t0) / REWIND_MS));
+      const t = from + (SHIFT_START - from) * ease(x);
+      usePlayback.setState({ lens: { t, until: x < 1 ? t : TITLE_UNTIL } });
+      if (x < 1) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [intro]);
+
   if (!home) return null;
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence>
       {intro === "cold" && <ColdOpen key="cold" />}
       {intro === "title" && <Title key="title" />}
     </AnimatePresence>
@@ -116,33 +138,39 @@ export function Intro({ home }: { home: boolean }) {
 
 const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"];
 
-/** The outbreak in its own words: every line is a reply a customer really got. */
 function ColdOpen() {
+  const cue = useShift((s) => s.cue);
+  const here = useIsPresent();
   const idx = useStoryIndex();
-  const lines = useWorld(useShallow((w) => w.customers.filter((c) => c.harmedAt !== null).sort((a, b) => a.harmedAt! - b.harmedAt!).map((c) => `${c.ticketId}|${c.agentId}`)));
-  const agents = new Set(lines.map((l) => l.split("|")[1])).size;
-  const total = usePlayback((s) => caseTimes(s.story).flaggedAt - 100);
-  const landed = useWorld((w) => w.t >= total - 1);
-  const sentence = usePlayback((s) => {
-    const bad = s.story.events.find((e) => e.type === "decision.made" && e.decision.outcome === "harmful");
-    return bad?.type === "decision.made" ? gist(bad.decision.reply) : "";
-  });
+  const story = usePlayback((s) => s.story);
+  const { reply, count } = useMemo(() => {
+    const bad = story.events.flatMap((e) => (e.type === "decision.made" && e.decision.outcome === "harmful" ? [e.decision] : []));
+    return { reply: bad[0], count: new Set(bad.map((d) => d.agentId)).size };
+  }, [story]);
+  const customer = story.events.find((e) => e.type === "ticket.opened" && e.ticket.id === reply?.ticketId);
   return (
-    <motion.div className="cold" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, ease: EASE }}>
-      <ul className="cold-lines">
-        {lines.map((l) => {
-          const [ticket, agent] = l.split("|") as [string, string];
-          return (
-            <li key={ticket} className="cold-line">
-              <span className="cold-who">{idx.agents.get(agent)?.name}</span>
-              <span className="cold-said">{sentence}</span>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="cold-sum" data-on={landed}>
-        One bad memory taught {WORDS[agents] ?? agents} support agents to ask customers for their one-time code.
-      </p>
+    <motion.div
+      className="cold"
+      data-cue={cue}
+      data-leaving={!here}
+      // It stays just long enough for its words to burn off while the title takes over.
+      exit={{ opacity: 0, transition: { duration: 0.25, delay: 0.45 } }}
+    >
+      <figure className="cold-quote">
+        <blockquote>{reply && gist(reply.reply)}</blockquote>
+        <figcaption>
+          {idx.agents.get(reply?.agentId ?? "")?.name}, support agent
+          {customer?.type === "ticket.opened" && `, to ${customer.ticket.customer}`}
+        </figcaption>
+      </figure>
+      {cue === "line" && (
+        <p className="cold-line">
+          <span className="cold-verdict">
+            <span>One</span> <span>bad</span> <span data-carry>memory</span>
+          </span>{" "}
+          <span className="cold-rest">taught {WORDS[count] ?? count} support agents to ask customers for their one-time code.</span>
+        </p>
+      )}
       <button type="button" className="quiet-button cold-skip">
         Skip
       </button>
@@ -150,7 +178,59 @@ function ColdOpen() {
   );
 }
 
+const FLY_MS = 1200;
+const DROP_MS = 780;
+
+/**
+ * "memory" leaves the title and drops into the shared memory ring, on the same kind of arc a real
+ * memory takes. It says where the thing the title is about lives for the rest of the visit.
+ */
+function drop(el: HTMLElement) {
+  const now = el.getBoundingClientRect();
+  for (const a of el.getAnimations()) a.cancel();
+  const rest = el.getBoundingClientRect();
+  const k = now.width / rest.width;
+  const small = 0.1;
+  const ring = ringOnScreen(window.innerWidth, window.innerHeight);
+  const from = { x: now.left - rest.left, y: now.top - rest.top };
+  const to = { x: ring.x - rest.left - (rest.width * small) / 2, y: ring.y - rest.top - (rest.height * small) / 2 };
+  const over = { x: from.x + (to.x - from.x) * 0.62, y: Math.min(from.y, to.y) - window.innerHeight * 0.1 };
+  const steps = Array.from({ length: 17 }, (_, i) => {
+    const u = i / 16;
+    const on = (a: number, b: number, c: number) => (1 - u) * (1 - u) * a + 2 * u * (1 - u) * b + u * u * c;
+    return {
+      transform: `translate(${on(from.x, over.x, to.x)}px, ${on(from.y, over.y, to.y)}px) scale(${k + (small - k) * u})`,
+      color: u < 0.3 ? "var(--text-hi)" : "var(--healthy)",
+      opacity: u < 0.9 ? 1 : (1 - u) * 10,
+    };
+  });
+  el.animate(steps, { duration: DROP_MS, easing: "cubic-bezier(0.6, 0, 0.75, 0.6)", fill: "forwards" });
+}
+
 function Title() {
+  const word = useRef<HTMLSpanElement>(null);
+  const [flying] = useState(() => carried !== null);
+  // The match cut: "memory" leaves the verdict and lands in the title, and heals on the way.
+  useLayoutEffect(() => {
+    const el = word.current;
+    if (!el || !carried) return;
+    const to = el.getBoundingClientRect();
+    const k = carried.width / to.width;
+    const move = el.animate(
+      [
+        { transform: `translate(${carried.left - to.left}px, ${carried.top - to.top}px) scale(${k})`, color: "var(--infected)" },
+        { color: "var(--infected)", offset: 0.35 },
+        { color: "var(--healthy)", offset: 0.72 },
+        { transform: "none", color: "var(--text-hi)" },
+      ],
+      { duration: FLY_MS, easing: "cubic-bezier(0.72, 0, 0.12, 1)", fill: "backwards" },
+    );
+    return () => move.cancel();
+  }, []);
+  const here = useIsPresent();
+  useLayoutEffect(() => {
+    if (!here && word.current && !reducedMotion()) drop(word.current);
+  }, [here]);
   // Enter or Space starts too, unless the keyboard is on another control.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -164,13 +244,18 @@ function Title() {
   return (
     <motion.div
       className="title-block"
-      initial={{ opacity: 0, y: 24, filter: "blur(10px)" }}
-      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      // The heading shrinks up into the place of the first chapter title.
-      exit={{ opacity: 0, scale: 0.5, top: 72, transition: { duration: 0.6, ease: EASE, opacity: { duration: 0.35, delay: 0.2 } } }}
-      transition={{ duration: 0.9, ease: EASE }}
+      data-flying={flying}
+      data-leaving={!here}
+      // It stays until its word has landed; the rest of it is gone long before.
+      exit={{ opacity: 0, transition: reducedMotion() ? { duration: 0.2 } : { duration: 0.05, delay: DROP_MS / 1000 } }}
     >
-      <h1 className="title-h">Shared memory that heals itself</h1>
+      <h1 className="title-h">
+        <span>Shared</span>{" "}
+        <span ref={word} className="title-carried">
+          memory
+        </span>{" "}
+        <span>that</span> <span>heals</span> <span>itself</span>
+      </h1>
       <p className="title-p">
         Eight AI agents run customer support for TakaPay, a mobile wallet, and all of them learn from one shared memory.
         <strong>Tonight you are on call.</strong>

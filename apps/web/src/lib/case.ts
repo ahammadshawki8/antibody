@@ -1,11 +1,15 @@
 "use client";
 
-import { caseTimes, gateAt, resetShift, useShift, type MomentId } from "./shift";
+import { caseTimes, gateAt, resetShift, useShift, type Intro, type MomentId } from "./shift";
 import { getWorld, usePlayback } from "./store";
 import { canSpot } from "./world";
 
 /** The shift is already under way when the judge takes over, so the first thing they see is a fix being reused. */
 export const SHIFT_START = 12_000;
+/** How much of the calm shift the title may play through before it waits. */
+export const TITLE_UNTIL = 24_000;
+/** False while the opening is still flying or rewinding: until then nothing small may cross its words. */
+export const settled = (intro: Intro) => intro === "done" || (intro === "title" && (usePlayback.getState().lens?.t ?? 0) <= TITLE_UNTIL);
 
 /** What the judge does, and what that does to the story. Every screen acts through these. */
 

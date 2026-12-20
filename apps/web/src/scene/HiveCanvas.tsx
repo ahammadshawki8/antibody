@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { AGENTS } from "@antibody/contracts/mock";
 import { palette } from "@/lib/palette";
 import { getWorld, useHeld, usePlayback } from "@/lib/store";
-import { agentPosition, vaultWorld } from "@/lib/hive";
+import { LEFT_PANEL, SCENE_LIFT, agentPosition, memoryPosition, vaultWorld } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
 import type { ScreenId } from "@/lib/screens";
 import { HexFloor } from "./HexFloor";
@@ -21,6 +21,7 @@ import { Spores } from "./Spores";
 import { BlockedAttacks } from "./Props";
 import { FloorNames } from "./FloorNames";
 import { Labels } from "./Labels";
+import { Streams } from "./Streams";
 import { TagProjector } from "./Tags";
 
 /** Advances the story playhead with the render loop. */
@@ -62,7 +63,7 @@ function Framing() {
   const size = useThree((s) => s.size);
   const current = useRef<number | null>(null);
   useEffect(() => () => camera.clearViewOffset(), [camera]);
-  useFrame(() => {
+  useFrame((_, delta) => {
     const W = size.width;
     const { screen, selection } = usePlayback.getState();
     const { intro, dive, reportOpen } = useShift.getState();
@@ -70,7 +71,8 @@ function Framing() {
     let right = 0;
     if (W > 900 && !dive) {
       if (screen === "hive") {
-        left = intro === "done" ? LEFT_PANEL : W * TITLE_SHARE;
+        // The cold open has the whole screen; the title moves the Hive over to make room for itself.
+        left = intro === "done" ? LEFT_PANEL : intro === "title" ? W * TITLE_SHARE : 0;
         right = selection || reportOpen ? 408 : 0;
       } else if (screen === "sandbox") {
         left = Math.min(520, W * 0.38) + 24;
@@ -79,16 +81,15 @@ function Framing() {
     }
     const target = (left - right) / 2;
     const prev = current.current ?? target;
-    const next = prev + (target - prev) * 0.08;
+    const next = prev + (target - prev) * (1 - Math.exp(-Math.min(delta, 0.05) * (intro === "title" ? 3 : 5)));
     if (current.current !== null && Math.abs(next - prev) < 0.05) return;
     current.current = next;
-    camera.setViewOffset(W, size.height, -next, size.height * 0.02, W, size.height);
+    camera.setViewOffset(W, size.height, -next, size.height * SCENE_LIFT, W, size.height);
     camera.updateProjectionMatrix();
   });
   return null;
 }
 
-const LEFT_PANEL = 416;
 /** How much of the width the opening's words take. */
 const TITLE_SHARE = 0.44;
 /** The resting view: from the south, with customers on the left, attackers on the horizon and the vault near on the right. */
@@ -99,6 +100,9 @@ const SWAY = { angle: 0.085, rate: 0.17 };
 
 /** Far enough back to keep customers and vault inside the free part of the screen. */
 const restDistance = (W: number, H: number, left: number) => THREE.MathUtils.clamp((34 * 980 * (H / 665)) / Math.max(1, W - left), 34.5, 49);
+
+/** The poisoned memory, which the cold open starts and ends on. */
+const SOURCE = memoryPosition("account-1", 1);
 
 /** Where the camera rests behind each screen: on the place that screen is about. */
 const REST: Partial<Record<ScreenId, { at: [number, number, number]; distance: number }>> = {
@@ -118,8 +122,10 @@ function Camera() {
   const selection = usePlayback((s) => s.selection);
   const screen = usePlayback((s) => s.screen);
   const intro = useShift((s) => s.intro);
+  const cue = useShift((s) => s.cue);
   const dive = useShift((s) => s.dive);
   const held = useHeld();
+  const placed = useRef(false);
   const size = useThree((s) => s.size);
   /** Seconds of sway since the camera last took up its resting view, so it always swings around that. */
   const swung = useRef(0);
@@ -132,18 +138,38 @@ function Camera() {
       void c.rotateTo(FACING, POLAR, true);
       swung.current = 0;
     };
-    c.minDistance = dive ? 2 : 10;
+    const opening = screen === "hive" && intro !== "done";
+    c.minDistance = dive || opening ? 2 : 10;
     c.smoothTime = dive ? 0.22 : 0.6;
     if (dive) {
       void c.moveTo(dive.at[0], dive.at[1] + 0.8, dive.at[2], true);
       void c.dollyTo(3, true);
       return;
     }
-    if (screen === "hive" && intro !== "done") {
-      void c.moveTo(0, 0, 0, intro !== "boot");
-      void c.dollyTo(intro === "title" ? restDistance(size.width, size.height, size.width * TITLE_SHARE) : 33, intro !== "boot");
-      if (intro === "boot") void c.rotateTo(-0.5, POLAR, false);
-      else if (intro === "title") face();
+    if (opening) {
+      const [x, y, z] = SOURCE;
+      // First frame: right on the memory. Everything after is one move away from it and back.
+      if (!placed.current) {
+        placed.current = true;
+        void c.moveTo(x, y, z, false);
+        void c.dollyTo(6, false);
+        void c.rotateTo(-0.55, POLAR, false);
+      }
+      if (intro === "title") {
+        c.smoothTime = 0.85;
+        void c.moveTo(0, 0, 0, true);
+        void c.dollyTo(restDistance(size.width, size.height, size.width * TITLE_SHARE), true);
+        face();
+      } else if (cue === "spread") {
+        c.smoothTime = 0.55;
+        void c.moveTo(0, 1.2, 0, true);
+        void c.dollyTo(27, true);
+      } else if (cue === "line") {
+        // Back onto the memory, held high so the words have the rest of the frame.
+        c.smoothTime = 0.38;
+        void c.moveTo(x, y - 1.15, z, true);
+        void c.dollyTo(6.4, true);
+      }
       return;
     }
     if (screen !== "hive") {
@@ -168,13 +194,13 @@ function Camera() {
       void c.moveTo(0, 0, 0, true);
       void c.dollyTo(home, true);
     }
-  }, [selection, screen, intro, dive, held, size]);
+  }, [selection, screen, intro, cue, dive, held, size]);
   useFrame((_, delta) => {
     const c = controls.current;
     if (c && !usePlayback.getState().selection && !useShift.getState().dive) {
       swung.current += delta;
       // Added to wherever the camera is heading, so it never cancels a move in progress.
-      void c.rotate(delta * (intro === "cold" ? 0.06 : SWAY.angle * SWAY.rate * Math.cos(swung.current * SWAY.rate)), 0, true);
+      void c.rotate(delta * (intro === "cold" ? (cue === "spread" ? 0.2 : 0.05) : SWAY.angle * SWAY.rate * Math.cos(swung.current * SWAY.rate)), 0, true);
     }
   });
   return (
@@ -208,6 +234,7 @@ function Post() {
 
 export default function HiveCanvas() {
   const select = usePlayback((s) => s.select);
+  const opening = useShift((s) => s.intro === "boot" || s.intro === "cold");
   // Adaptive resolution: start at 1.5x, step up on fast GPUs and down when frames drop.
   const [dpr, setDpr] = useState(1.5);
   return (
@@ -222,13 +249,16 @@ export default function HiveCanvas() {
           gl.setClearColor(new THREE.Color(palette.ink0));
         }}
       >
-        <PerformanceMonitor
-          bounds={(refresh) => (refresh > 90 ? [55, 110] : [48, 58])}
-          onIncline={() => setDpr((d) => Math.min(2, d + 0.25))}
-          onDecline={() => setDpr((d) => Math.max(1, d - 0.25))}
-          flipflops={4}
-          onFallback={() => setDpr(1.5)}
-        />
+        {/* A change of resolution costs a visible hitch, so never in the middle of the opening. */}
+        {!opening && (
+          <PerformanceMonitor
+            bounds={(refresh) => (refresh > 90 ? [55, 110] : [48, 58])}
+            onIncline={() => setDpr((d) => Math.min(2, d + 0.25))}
+            onDecline={() => setDpr((d) => Math.max(1, d - 0.25))}
+            flipflops={4}
+            onFallback={() => setDpr(1.5)}
+          />
+        )}
         <Clock />
         <Camera />
         <Framing />
@@ -248,6 +278,7 @@ export default function HiveCanvas() {
         <Orbs />
         <Spores />
         <BlockedAttacks />
+        <Streams />
         <TagProjector />
         <Post />
       </Canvas>

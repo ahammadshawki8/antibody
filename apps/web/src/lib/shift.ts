@@ -12,6 +12,8 @@ import type { StoryResponse } from "@antibody/contracts";
 export type MomentId = "flag" | "culprit" | "seal" | "approve";
 /** boot: scene loading. cold: the outbreak teaser. title: what this is. done: the story. */
 export type Intro = "boot" | "cold" | "title" | "done";
+/** Beats of the cold open: one reply, the same reply from everyone, then what caused it. */
+export type Cue = "quote" | "spread" | "line";
 /** The harmful reply the judge caught themselves, and how many customers it had reached by then. */
 export type Spotted = { agentId: string; decisionId: string; at: number; affected: number };
 /** The camera rushing into a place in the Hive, which opens the screen behind it. */
@@ -19,6 +21,9 @@ export type Dive = { href: string; at: [number, number, number] };
 
 export type ShiftState = {
   intro: Intro;
+  /** Wall clock (ms) when the title's word "memory" drops into the shared memory ring. */
+  landsAt: number | null;
+  cue: Cue;
   /** The 3D scene has drawn its first frames. */
   ready: boolean;
   opened: boolean;
@@ -61,7 +66,7 @@ const FRESH = {
   deskTicket: null,
 } satisfies Partial<ShiftState>;
 
-export const useShift = create<ShiftState>(() => ({ intro: "boot", ready: false, dive: null, ...FRESH }));
+export const useShift = create<ShiftState>(() => ({ intro: "boot", landsAt: null, cue: "quote", ready: false, dive: null, ...FRESH }));
 
 export const resetShift = () => useShift.setState(FRESH);
 

@@ -3,6 +3,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
+import { settled } from "@/lib/case";
 import { palette } from "@/lib/palette";
 import { AGENTS } from "@antibody/contracts/mock";
 import { agentPosition, customerPosition, vaultWorld } from "@/lib/hive";
@@ -276,6 +277,7 @@ const dotHit = new THREE.SphereGeometry(0.36, 8, 6);
 /** One dot per ticket in the story (honest, not decorative). Magenta when a harmful reply reached it. */
 export function CustomerDots() {
   const mesh = useRef<THREE.InstancedMesh>(null);
+  const grown = useRef(0);
   const color = useMemo(() => new THREE.Color(), []);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const dim = useMemo(() => new THREE.Color(palette.textLo).multiplyScalar(0.6), []);
@@ -283,18 +285,19 @@ export function CustomerDots() {
   const hurt = useMemo(() => new THREE.Color(palette.infected).multiplyScalar(2.5), []);
   const healed = useMemo(() => new THREE.Color(palette.antibody).multiplyScalar(1.4), []);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     const m = mesh.current;
     if (!m) return;
     const w = getWorld();
     // The opening tells this part in words, right where the dots stand.
-    const told = ["boot", "cold"].includes(useShift.getState().intro);
+    const told = !settled(useShift.getState().intro);
+    grown.current += ((told ? 0 : 1) - grown.current) * (told ? 1 : 1 - Math.exp(-delta * 6));
     for (let i = 0; i < MAX_CUSTOMERS; i++) {
       const c = w.customers[i];
       const [x, y, z] = customerPosition(i);
       dummy.position.set(x, y, z);
       const calling = c !== undefined && w.call?.ticketId === c.ticketId && w.t - w.call.at < 4000;
-      dummy.scale.setScalar(c && !told ? (c.harmedAt !== null && c.recalledAt === null ? 1.7 : 1.1) * (calling ? 1.45 : 1) : 0.0001);
+      dummy.scale.setScalar(c ? Math.max(0.0001, grown.current * (c.harmedAt !== null && c.recalledAt === null ? 1.7 : 1.1) * (calling ? 1.45 : 1)) : 0.0001);
       dummy.updateMatrix();
       m.setMatrixAt(i, dummy.matrix);
       if (!c) color.copy(dim);

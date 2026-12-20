@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { CUSTOMER_RING, MEMORY_RING, vaultWorld } from "@/lib/hive";
+import { settled } from "@/lib/case";
 import { palette } from "@/lib/palette";
 import { useShift } from "@/lib/shift";
 import { getWorld, usePlayback } from "@/lib/store";
@@ -99,7 +100,7 @@ function FloorName({ name }: { name: Name }) {
   useFrame((_, delta) => {
     const { screen } = usePlayback.getState();
     const { intro, dive } = useShift.getState();
-    const on = screen === "hive" && !dive && (intro === "title" || intro === "done");
+    const on = screen === "hive" && !dive && settled(intro);
     material.opacity += ((on ? name.dim : 0) - material.opacity) * (1 - Math.exp(-delta * 4));
   });
   return <mesh geometry={geometry} material={material} position={[name.at[0], 0.07, name.at[1]]} renderOrder={1} />;
@@ -114,7 +115,13 @@ export function FloorNames() {
     let last = -Infinity;
     for (const e of Object.values(w.edges)) last = Math.max(last, e.lastUsed);
     for (const m of Object.values(w.memories)) last = Math.max(last, m.writtenAt);
+    const { landsAt } = useShift.getState();
+    const since = landsAt === null ? -1 : performance.now() - landsAt;
     ringMat.opacity = 0.26 + 0.6 * Math.exp(-Math.max(0, w.t - last) / 900);
+    // The title's word landing in it: one bright ripple.
+    const ripple = since >= 0 && since < 1600 ? Math.exp(-since / 380) : 0;
+    ringMat.opacity = Math.min(1, ringMat.opacity + ripple);
+    ring.current?.scale.setScalar(1 + 0.16 * ripple * Math.sin(Math.min(1, since / 240) * Math.PI));
   });
   return (
     <>
