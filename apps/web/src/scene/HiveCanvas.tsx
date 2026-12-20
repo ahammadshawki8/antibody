@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CameraControls, Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
@@ -11,6 +11,7 @@ import { palette } from "@/lib/palette";
 import { getWorld, useHeld, usePlayback } from "@/lib/store";
 import { LEFT_PANEL, SCENE_LIFT, agentPosition, memoryPosition, vaultWorld } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
+import { useStage } from "@/lib/stage";
 import type { ScreenId } from "@/lib/screens";
 import { HexFloor } from "./HexFloor";
 import { Totem } from "./Totem";
@@ -21,6 +22,7 @@ import { Spores } from "./Spores";
 import { BlockedAttacks } from "./Props";
 import { FloorNames } from "./FloorNames";
 import { Labels } from "./Labels";
+import { StageProps, agentHeart } from "./Stage";
 import { Streams } from "./Streams";
 import { TagProjector } from "./Tags";
 
@@ -34,6 +36,12 @@ function Clock() {
     if (frames.current < 12 && ++frames.current === 12) useShift.setState({ ready: true });
   });
   return null;
+}
+
+/** Everything Desk and Trace have no use for. It leaves while one of them has the floor. */
+function Backstage({ children }: { children: ReactNode }) {
+  const away = usePlayback((s) => s.screen === "desk" || s.screen === "trace");
+  return <group visible={!away}>{children}</group>;
 }
 
 /** Studio lighting for the glass: soft panels, no network HDR fetch. */
@@ -61,15 +69,22 @@ function Studio() {
 function Framing() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const size = useThree((s) => s.size);
-  const current = useRef<number | null>(null);
+  const current = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => () => camera.clearViewOffset(), [camera]);
   useFrame((_, delta) => {
     const W = size.width;
     const { screen, selection } = usePlayback.getState();
     const { intro, dive, reportOpen } = useShift.getState();
+    const { slot } = useStage.getState();
     let left = 0;
     let right = 0;
-    if (W > 900 && !dive) {
+    let lift = size.height * SCENE_LIFT;
+    if (slot && !dive) {
+      // Desk and Trace leave a place for the agent: put it exactly there.
+      const r = slot.getBoundingClientRect();
+      left = r.left * 2 + r.width - W;
+      lift = size.height / 2 - (r.top + r.height / 2);
+    } else if (W > 900 && !dive) {
       if (screen === "hive") {
         // The cold open has the whole screen; the title moves the Hive over to make room for itself.
         left = intro === "done" ? LEFT_PANEL : intro === "title" ? W * TITLE_SHARE : 0;
@@ -77,14 +92,15 @@ function Framing() {
       } else if (screen === "sandbox") {
         left = Math.min(520, W * 0.38) + 24;
         right = 364;
-      } else left = W * 0.2;
+      } else if (screen !== "trace") left = W * 0.2;
     }
     const target = (left - right) / 2;
-    const prev = current.current ?? target;
-    const next = prev + (target - prev) * (1 - Math.exp(-Math.min(delta, 0.05) * (intro === "title" ? 3 : 5)));
-    if (current.current !== null && Math.abs(next - prev) < 0.05) return;
+    const prev = current.current ?? { x: target, y: lift };
+    const k = 1 - Math.exp(-Math.min(delta, 0.05) * (intro === "title" ? 3 : 5));
+    const next = { x: prev.x + (target - prev.x) * k, y: prev.y + (lift - prev.y) * k };
+    if (current.current !== null && Math.abs(next.x - prev.x) < 0.05 && Math.abs(next.y - prev.y) < 0.05) return;
     current.current = next;
-    camera.setViewOffset(W, size.height, -next, size.height * SCENE_LIFT, W, size.height);
+    camera.setViewOffset(W, size.height, -next.x, next.y, W, size.height);
     camera.updateProjectionMatrix();
   });
   return null;
@@ -95,6 +111,10 @@ const TITLE_SHARE = 0.44;
 /** The resting view: from the south, with customers on the left, attackers on the horizon and the vault near on the right. */
 const POLAR = 0.92;
 const FACING = 0.05;
+const MAX_POLAR = Math.PI / 2 - 0.6;
+const FOV = 34;
+/** Height that has to fit the agent's place on Desk and Trace: the tallest crystal's, with its plinth. */
+const AGENT_TALL = 2.9;
 /** A slow sway instead of a full turn, so every place stays where the eye learned it. */
 const SWAY = { angle: 0.085, rate: 0.17 };
 
@@ -106,7 +126,8 @@ const SOURCE = memoryPosition("account-1", 1);
 
 /** Where the camera rests behind each screen: on the place that screen is about. */
 const REST: Partial<Record<ScreenId, { at: [number, number, number]; distance: number }>> = {
-  trace: { at: agentPosition("triage-2"), distance: 22 },
+  // Once #42 is found: the whole Hive, showing how far it went.
+  trace: { at: [0, 0, 0], distance: 34 },
   immunity: { at: vaultWorld(), distance: 26 },
   arms: { at: agentPosition("attacker-2"), distance: 28 },
   // Between the two columns, clear of the words on the left.
@@ -125,6 +146,8 @@ function Camera() {
   const cue = useShift((s) => s.cue);
   const dive = useShift((s) => s.dive);
   const held = useHeld();
+  const onStage = useStage((s) => s.agentId);
+  const slot = useStage((s) => s.slot);
   const placed = useRef(false);
   const size = useThree((s) => s.size);
   /** Seconds of sway since the camera last took up its resting view, so it always swings around that. */
@@ -139,6 +162,7 @@ function Camera() {
       swung.current = 0;
     };
     const opening = screen === "hive" && intro !== "done";
+    c.maxPolarAngle = onStage && !dive ? 1.4 : MAX_POLAR;
     c.minDistance = dive || opening ? 2 : 10;
     c.smoothTime = dive ? 0.22 : 0.6;
     if (dive) {
@@ -172,6 +196,21 @@ function Camera() {
       }
       return;
     }
+    if (screen !== "hive" && onStage && slot) {
+      // Face to face with one agent, from outside the circle, so shared memory glows behind it.
+      const at = agentHeart(onStage, new THREE.Vector3());
+      c.normalizeRotations();
+      const out = Math.atan2(at.x, at.z);
+      const turn = Math.atan2(Math.sin(out - c.azimuthAngle), Math.cos(out - c.azimuthAngle));
+      const tall = Math.max(120, slot.getBoundingClientRect().height);
+      c.minDistance = 3;
+      c.smoothTime = 0.5;
+      void c.rotateTo(c.azimuthAngle + turn, 1.27, true);
+      void c.moveTo(at.x, at.y, at.z, true);
+      void c.dollyTo((AGENT_TALL * size.height) / (2 * Math.tan((FOV * Math.PI) / 360) * tall), true);
+      swung.current = 0;
+      return;
+    }
     if (screen !== "hive") {
       face();
       const rest = REST[screen];
@@ -194,7 +233,7 @@ function Camera() {
       void c.moveTo(0, 0, 0, true);
       void c.dollyTo(home, true);
     }
-  }, [selection, screen, intro, cue, dive, held, size]);
+  }, [selection, screen, intro, cue, dive, held, size, onStage, slot]);
   useFrame((_, delta) => {
     const c = controls.current;
     if (c && !usePlayback.getState().selection && !useShift.getState().dive) {
@@ -208,7 +247,7 @@ function Camera() {
       ref={controls}
       makeDefault
       minPolarAngle={0.35}
-      maxPolarAngle={Math.PI / 2 - 0.6}
+      maxPolarAngle={MAX_POLAR}
       minDistance={10}
       maxDistance={49}
       smoothTime={0.6}
@@ -243,10 +282,12 @@ export default function HiveCanvas() {
         flat
         dpr={dpr}
         gl={{ antialias: false, powerPreference: "high-performance" }}
-        camera={{ position: [0, 23, 28], fov: 34, near: 0.5, far: 200 }}
+        camera={{ position: [0, 23, 28], fov: FOV, near: 0.5, far: 200 }}
         onPointerMissed={() => select(null)}
         onCreated={({ gl }) => {
           gl.setClearColor(new THREE.Color(palette.ink0));
+          // What shows through the glass is already softened by its roughness, so half the pixels look the same.
+          gl.transmissionResolutionScale = 0.5;
         }}
       >
         {/* A change of resolution costs a visible hitch, so never in the middle of the opening. */}
@@ -267,18 +308,21 @@ export default function HiveCanvas() {
         </Suspense>
         <HexFloor />
         <FloorNames />
-        <Beacon />
-        <Vault />
-        <Attackers />
-        <CustomerDots />
+        <Backstage>
+          <Beacon />
+          <Vault />
+          <Attackers />
+          <CustomerDots />
+          <Edges />
+          <BlockedAttacks />
+        </Backstage>
         {AGENTS.filter((a) => a.side === "defender").map((a) => (
           <Totem key={a.id} agent={a} />
         ))}
-        <Edges />
         <Orbs />
         <Spores />
-        <BlockedAttacks />
         <Streams />
+        <StageProps />
         <TagProjector />
         <Post />
       </Canvas>

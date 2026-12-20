@@ -9,6 +9,7 @@ import { palette } from "@/lib/palette";
 import { agentPosition } from "@/lib/hive";
 import { diveTo } from "@/lib/go";
 import { useShift } from "@/lib/shift";
+import { offHive, useStage } from "@/lib/stage";
 import { getWorld, usePlayback } from "@/lib/store";
 import { plinthGeometry, totemGeometry, totemHeight } from "./geometries";
 import { brushedNormalMap, glassNormalMap, glassRoughnessMap } from "./textures";
@@ -37,6 +38,7 @@ function plinthMaterial() {
 export function Totem({ agent }: { agent: Agent }) {
   const group = useRef<THREE.Group>(null);
   const flag = useRef<THREE.Group>(null);
+  const whole = useRef<THREE.Group>(null);
   const geometry = totemGeometry(agent.role);
   const height = totemHeight(agent.role);
   const position = agentPosition(agent.id);
@@ -134,7 +136,7 @@ export function Totem({ agent }: { agent: Agent }) {
   const ledHealthy = useMemo(() => new THREE.Color(palette.healthy).multiplyScalar(1.4), []);
   const ledInfected = useMemo(() => new THREE.Color(palette.infected).multiplyScalar(2.2), []);
   const ledImmune = useMemo(() => new THREE.Color(palette.antibody).multiplyScalar(1.8), []);
-  const smooth = useRef({ infect: 0, health: 1, immune: 0, sel: 0 });
+  const smooth = useRef({ infect: 0, health: 1, immune: 0, sel: 0, active: 0, there: 1 });
   const edges = useMemo(() => new THREE.EdgesGeometry(geometry, 32), [geometry]);
   const edgeMat = useMemo(
     () =>
@@ -162,9 +164,13 @@ export function Totem({ agent }: { agent: Agent }) {
     const time = state.clock.elapsedTime;
     const k = 1 - Math.exp(-delta * 4);
     const s = smooth.current;
-    s.infect += (1 - a.health - s.infect) * k;
-    s.health += (a.health - s.health) * k;
-    const immuneTarget = a.immuneAt === null ? 0 : Math.min(1, (w.t - a.immuneAt) / 1400);
+    // On stage it looks the way it did in the turn on show; everywhere else, the way it is now.
+    const stage = useStage.getState();
+    const onStage = stage.agentId === agent.id;
+    const health = !onStage ? a.health : stage.mood === "infected" ? 0.15 : 1;
+    s.infect += (1 - health - s.infect) * k;
+    s.health += (health - s.health) * k;
+    const immuneTarget = onStage ? (stage.mood === "immune" ? 1 : 0) : a.immuneAt === null ? 0 : Math.min(1, (w.t - a.immuneAt) / 1400);
     s.immune += (immuneTarget - s.immune) * k * 2;
     const isSel = (selection?.kind === "agent" && selection.id === agent.id) || (hovered?.kind === "agent" && hovered.id === agent.id);
     s.sel += ((isSel ? 1 : 0) - s.sel) * k * 2;
@@ -173,13 +179,15 @@ export function Totem({ agent }: { agent: Agent }) {
     // Immunity does the same in gold: the glass warms, then the core and the floor ring follow.
     const immune = s.immune * (1 - s.infect);
     glass.attenuationColor.copy(glassTint).lerp(goldTint, immune * 0.9).lerp(sickTint, Math.min(1, s.infect * 1.4));
-    glass.emissive.copy(goldTint).multiplyScalar(immune * 0.16).lerp(sickTint, s.infect * 0.6);
+    glass.emissive.copy(goldTint).multiplyScalar(immune * 0.16).lerp(sickTint, s.infect * (onStage ? 0.22 : 0.6));
     (core.uniforms.uHealthy!.value as THREE.Color).copy(cyan).lerp(gold, immune);
     (ring.uniforms.uHealthy!.value as THREE.Color).copy(cyan).lerp(gold, immune);
     edgeMat.color.set("#e8f8ff").lerp(sickTint, s.infect).lerp(ledImmune, s.immune * (1 - s.infect) * 0.4);
     core.uniforms.uTime!.value = time;
     core.uniforms.uInfect!.value = s.infect;
-    core.uniforms.uActive!.value = a.lastActiveAt === null ? 0 : decay(w.t - a.lastActiveAt, 700) * 0.6;
+    const working = onStage && stage.busy ? 0.45 + 0.35 * Math.sin(time * 9) : 0;
+    s.active += (working - s.active) * k * 2;
+    core.uniforms.uActive!.value = Math.max(s.active, a.lastActiveAt === null ? 0 : decay(w.t - a.lastActiveAt, 700) * 0.6);
     core.uniforms.uBlocked!.value = a.blockedAt === null ? 0 : decay(w.t - a.blockedAt, 500);
     lattice.uniforms.uTime!.value = time;
     lattice.uniforms.uImmune!.value = s.immune;
@@ -191,12 +199,23 @@ export function Totem({ agent }: { agent: Agent }) {
     const mask = ring.uniforms.uImmuneMask!.value as number[];
     FAMILIES.forEach((f, i) => (mask[i] = a.immuneTo.includes(f) ? 1 : 0));
 
-    if (group.current) group.current.position.y = 0.2 + Math.sin(time * 0.9 + position[0]) * 0.05;
+    // On Desk and Trace only the agent on stage stands; nothing else gets behind the words.
+    if (whole.current) {
+      const there = offHive() && !onStage ? 0 : 1;
+      s.there += (there - s.there) * (1 - Math.exp(-delta * 9));
+      whole.current.visible = s.there > 0.02;
+      whole.current.scale.setScalar(Math.max(0.001, s.there));
+    }
+    if (group.current) {
+      group.current.position.y = 0.2 + Math.sin(time * 0.9 + position[0]) * 0.05;
+      // Up close it turns, so the cut faces catch the light; faster while it thinks.
+      if (onStage) group.current.rotation.y += delta * (0.22 + s.active * 1.6);
+    }
     if (flag.current) {
       // The story's report, or the judge's own, until the cause is sealed.
       const { spotted } = useShift.getState();
       const mine = spotted?.agentId === agent.id && w.t >= spotted.at && w.sealedAt === null;
-      const on = a.flaggedAt !== null || mine;
+      const on = (a.flaggedAt !== null || mine) && usePlayback.getState().screen === "hive";
       const target = on ? 1 : 0;
       const cur = flag.current.scale.x;
       const next = cur + (target - cur) * k * 2;
@@ -206,7 +225,7 @@ export function Totem({ agent }: { agent: Agent }) {
   });
 
   return (
-    <group position={position}>
+    <group ref={whole} position={position}>
       <group
         ref={group}
         onClick={(e) => {

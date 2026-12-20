@@ -27,7 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const id = screenOf(pathname);
   const home = pathname === "/";
   const { sig, texture } = IDENTITY[id];
-  const over = home ? "false" : pathname === "/sandbox" ? "side" : "true";
+  const over = home ? "false" : pathname === "/sandbox" ? "side" : id === "desk" || id === "trace" ? "stage" : "true";
   const intro = useShift((s) => (home ? s.intro : "done"));
   const dive = useShift((s) => s.dive);
   const ready = useShift((s) => s.ready);

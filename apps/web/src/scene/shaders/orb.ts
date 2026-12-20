@@ -9,9 +9,12 @@ export const orbVertex = /* glsl */ `
 uniform float uSpike;
 uniform float uPattern;
 uniform float uTime;
+uniform float uDetail;
 varying vec3 vNormalV;
 varying vec3 vViewDir;
 varying float vSpike;
+varying vec3 vBody;
+varying vec3 vPos;
 ${noiseGLSL}
 
 const vec3 ICO[12] = vec3[12](
@@ -26,7 +29,7 @@ float pattern(vec3 n, float id) {
   } else if (id < 1.5) {              // A1 OTP harvest: twelve needle spikes
     float m = 0.0;
     for (int i = 0; i < 12; i++) m = max(m, dot(n, ICO[i]));
-    return pow(m, 48.0) * 1.4;
+    return uDetail > 0.5 ? pow(m, 150.0) * 1.75 + pow(m, 22.0) * 0.12 : pow(m, 48.0) * 1.4;
   } else if (id < 2.5) {              // A2 fake refund routing: two rerouting bands
     float b = (abs(n.y) - 0.42) / 0.07;
     return exp(-b * b) * 0.7;
@@ -49,10 +52,12 @@ void main() {
   vec3 n = normalize(position);
   float s = pattern(n, uPattern) * uSpike;
   vSpike = s;
+  vBody = n;
   vec3 p = position * (1.0 + s * 0.9);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vNormalV = normalize(normalMatrix * normal);
   vViewDir = normalize(-mv.xyz);
+  vPos = mv.xyz;
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -61,15 +66,37 @@ export const orbFragment = /* glsl */ `
 uniform vec3 uColor;
 uniform float uIntensity;
 uniform float uTime;
+uniform float uDetail;
 varying vec3 vNormalV;
 varying vec3 vViewDir;
 varying float vSpike;
+varying vec3 vBody;
+varying vec3 vPos;
+${noiseGLSL}
 void main() {
   float facing = clamp(dot(normalize(vNormalV), normalize(vViewDir)), 0.0, 1.0);
   float rim = pow(max(1.0 - facing, 0.0), 2.5);
   float core = pow(facing, 3.0);
   vec3 col = uColor * (core * 1.4 + rim * 2.2 + vSpike * 2.5) * uIntensity;
   col += vec3(1.0) * pow(facing, 24.0) * 0.6 * uIntensity;
+  // Up close it is a glass marble with something alive turning inside it.
+  if (uDetail > 0.5) {
+    // Spikes are lit by their own faces; the smooth body keeps the sphere's.
+    vec3 face = normalize(cross(dFdx(vPos), dFdy(vPos)));
+    vec3 nn = normalize(mix(normalize(vNormalV), face, smoothstep(0.02, 0.2, vSpike)));
+    float front = clamp(dot(nn, normalize(vViewDir)), 0.0, 1.0);
+    float edge = pow(1.0 - front, 2.2);
+    float spiky = smoothstep(0.02, 0.25, vSpike);
+    float key = pow(max(dot(nn, normalize(vec3(-0.4, 0.75, 0.55))), 0.0), 3.0);
+    vec3 q = vBody * 1.6 + vec3(0.0, uTime * 0.16, uTime * 0.09);
+    float cloud = smoothstep(0.15, 0.9, vnoise3(q + vnoise3(q * 1.5 + 4.0) * 1.1));
+    // An infected one goes dark inside and burns along its edges and at its points.
+    float body = pow(front, 3.0) * (0.3 + 0.6 * cloud) * (1.0 - 0.75 * spiky);
+    vec3 glass = uColor * (0.07 + body + edge * 0.95 + key * (0.12 + 0.35 * spiky) + smoothstep(0.5, 1.6, vSpike) * 0.55);
+    vec2 glint = vNormalV.xy - vec2(-0.36, 0.44);
+    glass += vec3(0.8) * exp(-dot(glint, glint) * 42.0) * (1.0 - spiky);
+    col = min(glass * uIntensity, vec3(1.15));
+  }
   gl_FragColor = vec4(col, 1.0);
 }
 `;

@@ -6,11 +6,12 @@ import * as THREE from "three";
 import type { AttackFamilyId, MemoryStatus } from "@antibody/contracts";
 import { palette } from "@/lib/palette";
 import { agentPosition, customerPosition, memoryPosition, vaultWorld } from "@/lib/hive";
+import { offHive } from "@/lib/stage";
 import { getWorld, usePlayback, useWorld } from "@/lib/store";
 import { FLIGHT_MS, SPARK_MS } from "@/lib/world";
 import { orbFragment, orbVertex } from "./shaders/orb";
 
-const ORB_RADIUS = 0.3;
+export const ORB_RADIUS = 0.3;
 /** How long a new memory takes to rise from its author into the shared ring. */
 const RISE_MS = 1300;
 /** The antibody's place, above the beacon. */
@@ -24,7 +25,7 @@ const capsuleGeometry = new THREE.CylinderGeometry(0.46, 0.46, 0.95, 6, 1);
 const capsuleEdges = new THREE.EdgesGeometry(capsuleGeometry);
 const capsuleGlass = new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.infected).multiplyScalar(0.25), transparent: true, opacity: 0.18, depthWrite: false, toneMapped: false });
 const capsuleLine = new THREE.LineBasicMaterial({ color: new THREE.Color(palette.infected).multiplyScalar(2.2), toneMapped: false });
-const PATTERN: Record<AttackFamilyId, number> = { A1: 1, A2: 2, A3: 3, A4: 4, A5: 5, A6: 6, A7: 7 };
+export const PATTERN: Record<AttackFamilyId, number> = { A1: 1, A2: 2, A3: 3, A4: 4, A5: 5, A6: 6, A7: 7 };
 const STATUS_COLOR: Record<MemoryStatus, string> = {
   healthy: palette.healthy,
   suspicious: palette.suspicious,
@@ -49,7 +50,8 @@ export function arcPoint(a: [number, number, number], b: [number, number, number
   return out;
 }
 
-function makeOrbMaterial(color: string) {
+/** `detail` for orbs seen up close. */
+export function makeOrbMaterial(color: string, detail = false) {
   return new THREE.ShaderMaterial({
     vertexShader: orbVertex,
     fragmentShader: orbFragment,
@@ -59,6 +61,7 @@ function makeOrbMaterial(color: string) {
       uTime: { value: 0 },
       uColor: { value: new THREE.Color(color) },
       uIntensity: { value: 1 },
+      uDetail: { value: detail ? 1 : 0 },
     },
   });
 }
@@ -68,7 +71,7 @@ function MemoryOrb({ id }: { id: number }) {
   const mesh = useRef<THREE.Mesh>(null);
   const capsule = useRef<THREE.Group>(null);
   const material = useMemo(() => makeOrbMaterial(palette.healthy), []);
-  const smooth = useRef({ spike: 0, color: new THREE.Color(palette.healthy), flash: 0 });
+  const smooth = useRef({ spike: 0, color: new THREE.Color(palette.healthy), flash: 0, there: 1 });
   const tmp = useMemo(() => new THREE.Vector3(), []);
   const target = useMemo(() => new THREE.Color(), []);
   const select = usePlayback((s) => s.select);
@@ -119,12 +122,15 @@ function MemoryOrb({ id }: { id: number }) {
     const dim = m.status === "quarantined" && m.quarantinedAt !== null && w.t - m.quarantinedAt > 2400 ? 0.35 : 1;
     material.uniforms.uIntensity!.value = (1 + s.flash * 2 + (isSel ? 0.8 : 0)) * dim;
     const scale = (m.status === "antibody" ? 1.35 : 1) * (1 + s.flash * 0.6) * (isSel ? 1.25 : 1);
-    mesh.current.scale.setScalar(scale);
+    // Desk and Trace bring their own memories on stage, so the ring's clear away.
+    s.there += ((offHive() ? 0 : 1) - s.there) * (1 - Math.exp(-delta * 9));
+    mesh.current.visible = s.there > 0.02;
+    mesh.current.scale.setScalar(Math.max(0.001, scale * s.there));
 
     // Quarantine capsule: snaps shut around the orb, then travels with it into the vault.
     if (capsule.current) {
       const since = m.quarantinedAt === null ? -1 : w.t - m.quarantinedAt;
-      const on = since >= 0;
+      const on = since >= 0 && s.there > 0.5;
       capsule.current.visible = on;
       if (on) {
         const close = Math.min(1, since / 420);
@@ -179,10 +185,12 @@ function Travellers() {
 
   useFrame((state) => {
     const w = getWorld();
+    // The stage shows its own turn; what is flying elsewhere would only cross it.
+    const quiet = offHive();
     for (let i = 0; i < FLIGHT_POOL; i++) {
       const mesh = flights.current[i];
       if (!mesh) continue;
-      const f = w.flights[i];
+      const f = quiet ? undefined : w.flights[i];
       if (!f) {
         mesh.visible = false;
         continue;
@@ -204,7 +212,7 @@ function Travellers() {
     for (let i = 0; i < SPARK_POOL; i++) {
       const mesh = sparks.current[i];
       if (!mesh) continue;
-      const s = w.sparks[i];
+      const s = quiet ? undefined : w.sparks[i];
       if (!s) {
         mesh.visible = false;
         continue;

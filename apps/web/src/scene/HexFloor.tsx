@@ -5,6 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { palette } from "@/lib/palette";
 import { FLOOR_HEXES, HIVE_RADIUS, SQRT3, agentHex, axialToWorld, hexDistance, VAULT_HEX } from "@/lib/hive";
+import { offHive, useStage } from "@/lib/stage";
 import { getWorld } from "@/lib/store";
 import { AGENTS } from "@antibody/contracts/mock";
 import { hexPrismGeometry } from "./geometries";
@@ -57,6 +58,7 @@ export function HexFloor() {
           uAgents: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
           uAgentCol: { value: Array.from({ length: 8 }, () => new THREE.Color()) },
           uPointer: { value: new THREE.Vector4(0, 0, 0, 0) },
+          uStage: { value: new THREE.Vector3() },
           uPulse: { value: new THREE.Vector4(0, 0, -1, 0) },
         },
       }),
@@ -131,6 +133,17 @@ export function HexFloor() {
     material.uniforms.uTime!.value = state.clock.elapsedTime;
     material.uniforms.uRippleT!.value = w.antibodyPromotedAt === null ? -1 : (w.t - w.antibodyPromotedAt) / 1000;
 
+    const stage = useStage.getState();
+    const uS = material.uniforms.uStage!.value as THREE.Vector3;
+    // Trace's map and the race need no ground at all, so there the last pool goes out too.
+    const away = offHive();
+    uS.z += ((away ? 1 : 0) - uS.z) * 0.08;
+    const spot = stage.agentId ? agentHex(stage.agentId) : null;
+    if (spot) {
+      const [sx, sz] = axialToWorld(spot);
+      uS.set(uS.x + (sx - uS.x) * 0.12, uS.y + (sz - uS.y) * 0.12, uS.z);
+    }
+
     // Light pools under each totem follow its state colour.
     const pools = material.uniforms.uAgents!.value as THREE.Vector4[];
     const poolCols = material.uniforms.uAgentCol!.value as THREE.Color[];
@@ -139,17 +152,20 @@ export function HexFloor() {
       const hex = agentHex(id);
       if (!a || !hex || i >= 8) return;
       const [x, z] = axialToWorld(hex);
-      const sick = 1 - a.health;
-      const immune = a.immuneAt === null ? 0 : Math.min(1, (w.t - a.immuneAt) / 1400);
+      const onStage = stage.agentId === id;
+      const sick = onStage ? (stage.mood === "infected" ? 1 : 0) : 1 - a.health;
+      const immune = onStage ? (stage.mood === "immune" ? 1 : 0) : a.immuneAt === null ? 0 : Math.min(1, (w.t - a.immuneAt) / 1400);
       target.copy(healthy).lerp(sick > 0.05 ? infected : healthy, Math.min(1, sick * 1.5)).lerp(antibody, immune * (1 - sick) * 0.6);
       poolCols[i]!.lerp(target, 0.08);
-      pools[i]!.set(x, z, 1, 0);
+      const lit = away && !onStage ? 0 : 1;
+      pools[i]!.set(x, z, pools[i]!.z + (lit - pools[i]!.z) * 0.1, 0);
     });
 
     // Stain field: each infected agent spreads outward over time and recedes once healed.
     const sources: Array<{ q: number; r: number; radius: number; strength: number }> = [];
     for (const a of Object.values(w.agents)) {
-      if (a.infectedAt === null) continue;
+      // The stain belongs to the turn on show, not to the hour the story has reached.
+      if (a.infectedAt === null || (away && (!stage.agentId || stage.mood !== "infected"))) continue;
       const hex = agentHex(a.agent.id);
       if (!hex) continue;
       const grown = Math.min(MAX_SPREAD, ((w.t - a.infectedAt) / 1000) * SPREAD_HEX_PER_S + 0.6);

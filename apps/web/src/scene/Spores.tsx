@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { AGENTS } from "@antibody/contracts/mock";
 import { palette } from "@/lib/palette";
 import { agentPosition } from "@/lib/hive";
+import { useStage } from "@/lib/stage";
 import { getWorld } from "@/lib/store";
 
 const PER_AGENT = 46;
@@ -90,7 +91,8 @@ export function Spores() {
     const arr = material.uniforms.uInfect!.value as number[];
     defenders.forEach((a, i) => {
       const s = w.agents[a.id];
-      const target = s ? 1 - s.health : 0;
+      const stage = useStage.getState();
+      const target = stage.agentId ? (stage.agentId === a.id && stage.mood === "infected" ? 1 : 0) : s ? 1 - s.health : 0;
       smooth.current[i] = smooth.current[i]! + (target - smooth.current[i]!) * k;
       arr[i] = smooth.current[i]!;
     });

@@ -76,10 +76,10 @@ export function Timeline() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Screens handle their own keys first (round scrubber, queue): leave those alone.
-      if (e.defaultPrevented || (e.target as HTMLElement)?.closest("input, textarea, [role='slider']:not(.timeline-track)")) return;
+      if (e.defaultPrevented || !(e.target instanceof Element) || e.target.closest("input, textarea, [role='slider']:not(.timeline-track)")) return;
       if (e.code === "Space") {
         // A focused control keeps its own Space; on hands-on screens the story waits.
-        if ((e.target as HTMLElement)?.closest("button, a") || !watching) return;
+        if (e.target.closest("button, a") || !watching) return;
         e.preventDefault();
         if (held) return skipMoment(held);
         // While rewinding, Space plays forward at the same rate instead of pausing.

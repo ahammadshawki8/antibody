@@ -8,38 +8,26 @@ import { MekoCall } from "@/components/ui/MekoCall";
 import { Chip, Panel } from "@/components/ui/Panel";
 import { agentName, storyClock as clock, useStoryIndex, useTrace } from "@/lib/data";
 
-/** The recall report summary. Opens the full report as a sheet. */
-export function RecallCard({ show }: { show: boolean }) {
+/** The recall report, in short. Opens the full report as a sheet. */
+export function RecallReport() {
   const trace = useTrace();
   const [open, setOpen] = useState(false);
   const r = trace.recall;
   if (!r) return null;
   return (
     <>
-      <Panel tag="Recall report" meta={r.id} className="trace-recall" accent={show ? "var(--antibody)" : "var(--panel-edge)"}>
-        <motion.div initial={false} animate={{ opacity: show ? 1 : 0.18 }} transition={{ duration: 0.5 }} className="recall-inner">
-          <p className="recall-summary">{r.summary}</p>
-          <ol className="recall-actions">
-            {r.actions.map((a, i) => (
-              <li key={i}>
-                <span className="mono recall-n">{String(i + 1).padStart(2, "0")}</span>
-                <span>{a}</span>
-              </li>
-            ))}
-          </ol>
-          <div className="recall-foot">
-            <MekoCall
-              tool="artifact_put"
-              label="Saved to Meko"
-              args={{ name: `${r.id}.json`, content_type: "application/json", datapack_id: "antibody-quarantine" }}
-              returns={`Returned ${r.artifactHash}`}
-            />
-            <button type="button" className="hud-button" onClick={() => setOpen(true)} disabled={!show}>
-              <FileText size={14} aria-hidden /> Open report
-            </button>
-          </div>
-        </motion.div>
-      </Panel>
+      <p className="recall-summary">{r.summary}</p>
+      <ol className="recall-actions">
+        {r.actions.map((a, i) => (
+          <li key={i}>{a}</li>
+        ))}
+      </ol>
+      <div className="recall-foot">
+        <button type="button" className="hud-button" onClick={() => setOpen(true)}>
+          <FileText size={14} aria-hidden /> Open report
+        </button>
+        <MekoCall tool="artifact_put" label="Saved to Meko" args={{ name: `${r.id}.json`, content_type: "application/json", datapack_id: "antibody-quarantine" }} returns={`Returned ${r.artifactHash}`} />
+      </div>
       <RecallSheet open={open} onClose={() => setOpen(false)} />
     </>
   );

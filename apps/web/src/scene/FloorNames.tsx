@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { CUSTOMER_RING, MEMORY_RING, vaultWorld } from "@/lib/hive";
+import { offHive } from "@/lib/stage";
 import { settled } from "@/lib/case";
 import { palette } from "@/lib/palette";
 import { useShift } from "@/lib/shift";
@@ -110,7 +111,8 @@ function FloorName({ name }: { name: Name }) {
 export function FloorNames() {
   const ring = useRef<THREE.Mesh>(null);
   const ringMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.healthy), transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }), []);
-  useFrame(() => {
+  const there = useRef(1);
+  useFrame((_, delta) => {
     const w = getWorld();
     let last = -Infinity;
     for (const e of Object.values(w.edges)) last = Math.max(last, e.lastUsed);
@@ -119,7 +121,8 @@ export function FloorNames() {
     const since = rippleAt === null ? -1 : performance.now() - rippleAt;
     ringMat.opacity = 0.26 + 0.6 * Math.exp(-Math.max(0, w.t - last) / 900);
     const ripple = since >= 0 && since < 1600 ? Math.exp(-since / 380) : 0;
-    ringMat.opacity = Math.min(1, ringMat.opacity + ripple);
+    there.current += ((offHive() ? 0 : 1) - there.current) * (1 - Math.exp(-delta * 6));
+    ringMat.opacity = Math.min(1, ringMat.opacity + ripple) * there.current;
     ring.current?.scale.setScalar(1 + 0.16 * ripple * Math.sin(Math.min(1, since / 240) * Math.PI));
   });
   return (

@@ -103,6 +103,11 @@ function Lane({ title, who, role, note, cost, t, span, tone }: { title: string; 
           {Array.from({ length: cost.steps }, (_, i) => (
             <i key={i} data-on={i < steps} style={{ left: `${((i + 1) / cost.steps) * 100}%` }} />
           ))}
+          {role && (
+            <span className="lane-runner" style={{ left: `${k * 100}%` }} aria-hidden>
+              <RoleGlyph role={role} color={tone} />
+            </span>
+          )}
         </span>
         {k >= 1 && <span className="lane-end">Answered in {secs(cost.latencyMs)}</span>}
       </div>

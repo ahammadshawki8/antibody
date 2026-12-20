@@ -41,6 +41,7 @@ uniform vec3 uLine;
 uniform vec3 uInfected;
 uniform vec3 uAntibody;
 uniform vec3 uHealthy;
+uniform vec3 uStage;         // xy = the agent on stage, z = how far the rest of the floor is dimmed
 uniform vec4 uAgents[8];   // xz = position, z = light power, w = unused
 uniform vec3 uAgentCol[8];
 uniform vec4 uPointer;     // xz = cursor on the floor, z = strength
@@ -108,7 +109,7 @@ void main() {
       vec2 d = vWorld.xz - uAgents[i].xy;
       float fall = exp(-dot(d, d) * 0.55) * uAgents[i].z;
       // Contact shadow: the plinth sits on the floor instead of floating over it.
-      col *= 1.0 - 0.7 * exp(-dot(d, d) * 3.2);
+      col *= 1.0 - 0.7 * exp(-dot(d, d) * 3.2) * uAgents[i].z;
       col += uAgentCol[i] * fall * (0.022 + 0.3 * bevel * fres + 0.08 * line) * (1.0 - 0.6 * vInfect);
     }
 
@@ -153,6 +154,10 @@ void main() {
     col = uInk * 0.35 + uLine * lip * 0.18;
     col += uInfected * lip * vInfect * 0.25;
   }
+
+  // On Desk and Trace one agent has the light and the words around it need the dark.
+  vec2 ds = vWorld.xz - uStage.xy;
+  col *= mix(1.0, 0.04 + 0.96 * exp(-dot(ds, ds) * 0.36), uStage.z);
 
   // Fade the outermost rows into the void so the comb has no hard edge.
   col *= 1.0 - smoothstep(0.82, 1.0, radial) * 0.65;
