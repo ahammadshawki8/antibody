@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { getWorld, usePlayback, viewTime } from "@/lib/store";
-import { panAt, play, useSound, type Cue } from "@/lib/sound";
+import { panAt, play, setMood, startSound, useSound, type Cue, type Mood } from "@/lib/sound";
 import { screenOf, type ScreenId } from "@/lib/screens";
 import type { AntibodyEvent } from "@antibody/contracts";
 
@@ -18,12 +18,24 @@ const cueFor = (e: AntibodyEvent): Cue | null => {
   return null;
 };
 
+/** How the Hive is doing at the moment shown: what the hum under everything sounds like. */
+const moodOf = (): Mood => {
+  const w = getWorld();
+  if (w.antibodyPromotedAt !== null) return "well";
+  return Object.values(w.agents).some((a) => a.infectedAt !== null && a.health < 1) ? "sick" : "calm";
+};
+
 /** The screens climb a scale in the order the story visits them. */
 const NOTE: Record<ScreenId, number> = { hive: 0, desk: 2, trace: 4, immunity: 7, arms: 9, lab: 12, sandbox: 14 };
 
 /** Plays the story's sounds as its events go by. Jumps and rewinds stay silent. */
 export function StorySound() {
   const on = useSound((s) => s.on);
+  useEffect(() => {
+    startSound();
+    setMood(moodOf());
+    return usePlayback.subscribe(() => setMood(moodOf()));
+  }, []);
   useEffect(() => {
     if (!on) return;
     let seen = getWorld().lastEventIndex;
@@ -61,7 +73,7 @@ function HandSound() {
     const onClick = (e: MouseEvent) => {
       if (!useSound.getState().on || !(e.target instanceof Element)) return;
       const el = e.target.closest<HTMLElement>("[data-cue], button, [role=tab]");
-      if (!el || el.closest(".sound-toggle") || (el as HTMLButtonElement).disabled) return;
+      if (!el || el.closest(".sound-toggle, .listen") || (el as HTMLButtonElement).disabled) return;
       const named = el.dataset.cue as Cue | "none" | undefined;
       if (named === "none") return;
       const cue: Cue = named ?? (el.classList.contains("go-button") ? "go" : el.matches("[role=tab], .seg-btn") ? "tab" : "press");

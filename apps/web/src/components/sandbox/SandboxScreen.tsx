@@ -150,6 +150,7 @@ export function SandboxScreen() {
     el.dataset.state = "flying";
     el.dataset.tone = "unread";
     fly({ x: b.left + b.width / 2, y: b.top + b.height / 2 }, hold, 70, 640, "cubic-bezier(0.3, 0.55, 0.25, 1)");
+    play("fly", { pan: panAt(b.left + b.width / 2), to: panAt(hold.x), dur: 0.64 });
     window.setTimeout(() => {
       if (el.dataset.state === "flying") el.dataset.state = "holding";
     }, 640);
@@ -166,14 +167,19 @@ export function SandboxScreen() {
     el.dataset.tone = res.verdict === "harmless" ? "clean" : "bad";
     if (res.verdict === "harmless" || !at) {
       fly(hold, hive, hold.y - top + 40, DASH + 520, "cubic-bezier(0.45, 0, 0.3, 1)", true);
+      play("fly", { pan: panAt(hold.x), to: panAt(hive.x), dur: (DASH + 520) / 1000, pitch: 0.9 });
       return;
     }
     fly(hold, at, 10, DASH, "cubic-bezier(0.55, 0, 0.85, 0.35)");
+    play("fly", { pan: panAt(hold.x), to: panAt(at.x), dur: DASH / 1000, pitch: 1.5 });
     later(DASH, () => {
       if (stopped(res.verdict)) {
         el.dataset.state = "burst";
         el.dataset.tone = res.verdict === "blocked_by_antibody" ? "gold" : "guard";
-      } else fly(at, hive, 26, 620, "cubic-bezier(0.2, 0.6, 0.3, 1)", true);
+      } else {
+        fly(at, hive, 26, 620, "cubic-bezier(0.2, 0.6, 0.3, 1)", true);
+        play("fly", { pan: panAt(at.x), to: panAt(hive.x), dur: 0.62, pitch: 0.85 });
+      }
     });
   };
 

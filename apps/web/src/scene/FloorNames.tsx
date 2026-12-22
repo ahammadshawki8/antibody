@@ -76,6 +76,31 @@ function bend({ radius, angle, size, outward }: Name, aspect: number) {
   return g;
 }
 
+const v = new THREE.Vector3();
+let speech: { at: number; rects: DOMRect[] } = { at: -1, rects: [] };
+
+/** Whether any line of speech or tag in the scene stands over these points, as seen right now. */
+function covered(marks: THREE.Vector3[], camera: THREE.Camera, size: { width: number; height: number }) {
+  const now = performance.now();
+  // One look at the page per frame, shared by every name.
+  if (now - speech.at > 12) speech = { at: now, rects: [...document.querySelectorAll(".pin .say, .pin .tag3d")].map((el) => el.getBoundingClientRect()) };
+  if (!speech.rects.length) return false;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const m of marks) {
+    v.copy(m).project(camera);
+    const x = ((v.x + 1) / 2) * size.width;
+    const y = ((1 - v.y) / 2) * size.height;
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y);
+  }
+  return speech.rects.some((r) => r.left < x1 && r.right > x0 && r.top < y1 && r.bottom > y0);
+}
+
 function FloorName({ name }: { name: Name }) {
   const { geometry, material, canvas, texture } = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -98,11 +123,20 @@ function FloorName({ name }: { name: Name }) {
       live = false;
     };
   }, [name, canvas, texture]);
-  useFrame((_, delta) => {
+  // A few points along the strip, to find where it is on screen.
+  const marks = useMemo(() => {
+    const p = geometry.getAttribute("position");
+    const out: THREE.Vector3[] = [];
+    for (let i = 0; i < p.count; i += 8) out.push(new THREE.Vector3(p.getX(i) + name.at[0], 0.07, p.getZ(i) + name.at[1]));
+    return out;
+  }, [geometry, name]);
+  useFrame(({ camera, size }, delta) => {
     const { screen } = usePlayback.getState();
     const { intro, dive } = useShift.getState();
     const on = screen === "hive" && !dive && settled(intro);
-    material.opacity += ((on ? name.dim : 0) - material.opacity) * (1 - Math.exp(-delta * 4));
+    // A line of speech standing over the name hides it, the way a card hides the table under it.
+    const under = on && material.opacity > 0.02 && covered(marks, camera, size);
+    material.opacity += ((on ? name.dim * (under ? 0.12 : 1) : 0) - material.opacity) * (1 - Math.exp(-delta * (under ? 9 : 4)));
   });
   return <mesh geometry={geometry} material={material} position={[name.at[0], 0.07, name.at[1]]} renderOrder={1} />;
 }

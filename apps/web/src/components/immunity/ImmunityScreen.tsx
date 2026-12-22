@@ -116,6 +116,7 @@ export function ImmunityScreen() {
   const send = (item: Item, side: Side) => {
     if (flying) return;
     setFlying({ id: item.id, side });
+    play("fly", { pan: 0, to: side === "vault" ? -0.6 : 0.6, dur: ENTER_MS / 1000, pitch: item.kind === "antibody" ? 1.2 : 1 });
     setPicked(item.id);
     setToward(null);
     Object.assign(gate, { entering: side, hint: null, pull: 0 });

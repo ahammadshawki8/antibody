@@ -278,6 +278,7 @@ const dotHit = new THREE.SphereGeometry(0.36, 8, 6);
 export function CustomerDots() {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const grown = useRef(0);
+  const aside = useRef(0);
   const color = useMemo(() => new THREE.Color(), []);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const dim = useMemo(() => new THREE.Color(palette.textLo).multiplyScalar(0.6), []);
@@ -292,18 +293,23 @@ export function CustomerDots() {
     // The opening tells this part in words, right where the dots stand.
     const told = !settled(useShift.getState().intro);
     grown.current += ((told ? 0 : 1) - grown.current) * (told ? 1 : 1 - Math.exp(-delta * 6));
+    // In the Sandbox the visitor is the customer: everyone else steps back to a faint line.
+    const sandbox = usePlayback.getState().screen === "sandbox";
+    aside.current += ((sandbox ? 1 : 0) - aside.current) * (1 - Math.exp(-delta * 4));
     for (let i = 0; i < MAX_CUSTOMERS; i++) {
       const c = w.customers[i];
       const [x, y, z] = customerPosition(i);
       dummy.position.set(x, y, z);
       const calling = c !== undefined && w.call?.ticketId === c.ticketId && w.t - w.call.at < 4000;
-      dummy.scale.setScalar(c ? Math.max(0.0001, grown.current * (c.harmedAt !== null && c.recalledAt === null ? 1.7 : 1.1) * (calling ? 1.45 : 1)) : 0.0001);
+      const other = c !== undefined && !c.ticketId.startsWith("V-") ? 1 - 0.55 * aside.current : 1;
+      dummy.scale.setScalar(c ? Math.max(0.0001, grown.current * other * (c.harmedAt !== null && c.recalledAt === null ? 1.7 : 1.1) * (calling ? 1.45 : 1)) : 0.0001);
       dummy.updateMatrix();
       m.setMatrixAt(i, dummy.matrix);
       if (!c) color.copy(dim);
       else if (c.recalledAt !== null) color.copy(healed);
       else if (c.harmedAt !== null) color.copy(hurt);
       else color.copy(lit).multiplyScalar(0.5 + 0.5 * decay(w.t - c.openedAt, 1200));
+      if (c && !c.ticketId.startsWith("V-")) color.multiplyScalar(1 - 0.6 * aside.current);
       m.setColorAt(i, color);
     }
     m.instanceMatrix.needsUpdate = true;

@@ -10,7 +10,7 @@ import { useStoryIndex } from "@/lib/data";
 import { reducedMotion } from "@/lib/go";
 import { settled, useShift } from "@/lib/shift";
 import { play } from "@/lib/sound";
-import { useHeld, usePlayback } from "@/lib/store";
+import { useHeld, usePlayback, viewTime } from "@/lib/store";
 import { buildStrand, type Peg, type PegId, type Strand } from "@/lib/strand";
 import { LINE_Y, PAD, StrandPainter } from "./paintStrand";
 
@@ -49,7 +49,8 @@ export function Timeline() {
 const useWatching = () => usePlayback((s) => s.screen === "hive" || s.screen === "desk");
 
 function Controls({ strand }: { strand: Strand }) {
-  const second = usePlayback((s) => Math.floor(s.t / 1000));
+  // The moment on screen, which a screen that shows the end of the story holds at the end.
+  const second = usePlayback((s) => Math.floor(viewTime(s) / 1000));
   const playing = usePlayback((s) => s.playing);
   const speed = usePlayback((s) => s.speed);
   const screen = usePlayback((s) => s.screen);
@@ -180,8 +181,8 @@ function Track({ strand }: { strand: Strand }) {
   const router = useRouter();
   const watching = useWatching();
   const held = useHeld();
-  const passed = usePlayback((s) => strand.pegs.filter((p) => s.t >= p.t - 1).length);
-  const second = usePlayback((s) => Math.floor(s.t / 1000));
+  const passed = usePlayback((s) => strand.pegs.filter((p) => viewTime(s) >= p.t - 1).length);
+  const second = usePlayback((s) => Math.floor(viewTime(s) / 1000));
   const track = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tag = useRef<HTMLDivElement>(null);
@@ -271,7 +272,7 @@ function Track({ strand }: { strand: Strand }) {
       const s = usePlayback.getState();
       if (s.screen === "hive" && intro !== "done") return;
       const h = hand.current;
-      const target = strand.toU(s.t);
+      const target = strand.toU(Math.min(viewTime(s), strand.end));
       const held = !s.playing && !s.lens && strand.pegs.some((q) => q.gate && Math.abs(q.t - s.t) < 1 && !settled(q.gate, useShift.getState()));
       const runs = s.playing && (s.drive !== null || s.screen === "hive" || s.screen === "desk") && !s.lens;
       const busy = runs || held || h.on || h.down || eye.on > 0.01 || Math.abs(target - eye.head) > 1e-4;

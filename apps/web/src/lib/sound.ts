@@ -3,14 +3,19 @@
 import { create } from "zustand";
 
 /**
- * Sound, off until the visitor turns it on. Everything is synthesised here, so nothing has to load.
+ * Sound, on unless the visitor turns it off. A browser keeps a page silent until its first click or key,
+ * so the engine wakes on that touch, and the opening asks for it with its own button. Everything is
+ * synthesised here, so nothing has to load.
  *
- * One world in four materials, so the ear can tell what happened without looking:
- *   glass  memories. A drop when one is written, a ping when one is recalled.
- *   flesh  infection. Low, detuned and a little sour, never loud.
- *   metal  the defence. The vault's bolt, a ping off the shield, gold bells for immunity.
- *   wood   the hand. Presses, tabs and detents are dry and close, so they never cover the story.
- * Every sound is placed left to right where it happens on screen, and they all share one small room.
+ * The Hive is a machine that learns, so it sounds like one: clean sine and FM tones, moving air and short
+ * digital ticks, in four families the ear can tell apart without looking:
+ *   data    memories. A packet blips up when one is written; two blips come back when one is recalled.
+ *   fault   infection. Stepped, corrupted bursts over a low drop. Never loud.
+ *   shield  the defence. A magnetic lock for the vault, a zap off the shield, a clean chord for immunity.
+ *   hand    presses, tabs and detents: dry, short and close, so they never cover the story.
+ * Whatever flies (a message, a memory, the shield) is carried across the speakers as moving air, from
+ * where it leaves to where it lands. Under it all the Hive hums, quietly: an open fifth while it is well,
+ * a sour rub in an outbreak, and a brighter chord once every agent is immune.
  */
 export type Cue =
   // The story, as the Hive plays it.
@@ -31,6 +36,15 @@ export type Cue =
   | "nav"
   | "carry"
   | "power"
+  // Things in flight.
+  | "fly"
+  | "swarm"
+  | "land"
+  // The opening.
+  | "incoming"
+  | "type"
+  | "impact"
+  | "rewind"
   // Desk and Trace.
   | "reuse"
   | "same"
@@ -52,8 +66,11 @@ export type Cue =
   | "undo"
   | "whole";
 
-/** pan: -1 (left) to 1 (right). pitch and amount mean what each cue says they mean. */
-export type CueOptions = { pan?: number; pitch?: number; amount?: number };
+/**
+ * pan: -1 (left) to 1 (right), where it happens. A flight also has `to`, where it lands, and `dur`, how
+ * long it takes in seconds. pitch and amount mean what each cue says they mean.
+ */
+export type CueOptions = { pan?: number; pitch?: number; amount?: number; to?: number; dur?: number };
 
 const KEY = "antibody.sound.v1";
 let ctx: AudioContext | null = null;
@@ -61,7 +78,7 @@ let dry: AudioNode | null = null;
 let room: AudioNode | null = null;
 let grain: AudioBuffer | null = null;
 
-export const useSound = create<{ on: boolean }>(() => ({ on: false }));
+export const useSound = create<{ on: boolean }>(() => ({ on: true }));
 
 const clamp = (v: number, a = -1, b = 1) => Math.max(a, Math.min(b, v));
 
@@ -70,7 +87,7 @@ export const panAt = (x: number) => (typeof window === "undefined" ? 0 : clamp((
 
 function boot() {
   if (ctx) return ctx;
-  const c = new AudioContext();
+  const c = new AudioContext({ latencyHint: "interactive" });
   // Everything meets in a gentle compressor, so a burst of events gets denser, not louder.
   const glue = c.createDynamicsCompressor();
   glue.threshold.value = -22;
@@ -105,15 +122,91 @@ function boot() {
   return c;
 }
 
-export function toggleSound() {
-  const on = !useSound.getState().on;
-  useSound.setState({ on });
-  if (on) void boot().resume().then(() => play("power"));
+function remember(on: boolean) {
   try {
     localStorage.setItem(KEY, on ? "1" : "0");
   } catch {
-    // Private windows can refuse storage; the toggle still works for this visit.
+    // Private windows can refuse storage; the choice still holds for this visit.
   }
+}
+
+/** When the engine last woke from a touch, so the touch that woke it is not also read as "turn it off". */
+let wokeAt = -Infinity;
+
+/** Wakes the engine. Only works inside a click or key, or once the page has had one. */
+function wake() {
+  if (!useSound.getState().on) return;
+  const c = boot();
+  if (c.state === "running") return;
+  wokeAt = performance.now();
+  // Resolves once the browser lets it run.
+  void c.resume().then(() => hum(true));
+}
+
+let listening = false;
+
+/**
+ * Called once on the client: takes the visitor's choice from last time (on, unless they turned it off),
+ * and wakes the engine on their first touch anywhere. A hidden tab goes quiet.
+ */
+export function startSound() {
+  if (listening || typeof window === "undefined") return;
+  listening = true;
+  try {
+    if (localStorage.getItem(KEY) === "0") useSound.setState({ on: false });
+  } catch {
+    // Keep the default.
+  }
+  const touch = () => {
+    if (!ctx || ctx.state !== "running") wake();
+  };
+  for (const type of ["pointerdown", "keydown", "touchend"]) window.addEventListener(type, touch, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (!ctx) return;
+    if (document.hidden) void ctx.suspend();
+    else if (useSound.getState().on) void ctx.resume();
+  });
+  if (navigator.userActivation?.hasBeenActive) wake();
+}
+
+/** Whether the page can go on without asking for a click first: sound is off, or it can already be heard. */
+export function audible() {
+  startSound();
+  return !useSound.getState().on || ctx?.state === "running" || !!navigator.userActivation?.hasBeenActive;
+}
+
+/** The opening's own choice: wake with a short power-up, or stay quiet. Call it inside the press. */
+export function listen(on: boolean) {
+  useSound.setState({ on });
+  remember(on);
+  if (!on) return hum(false);
+  const c = boot();
+  void c.resume().then(() => {
+    hum(true);
+    play("power");
+  });
+}
+
+export function toggleSound() {
+  // Sound was on but silent until this very press: the press means "yes, sound", so say so.
+  if (useSound.getState().on && performance.now() - wokeAt < 800) {
+    wokeAt = -Infinity;
+    remember(true);
+    return void boot()
+      .resume()
+      .then(() => play("power"));
+  }
+  const on = !useSound.getState().on;
+  useSound.setState({ on });
+  remember(on);
+  if (on)
+    void boot()
+      .resume()
+      .then(() => {
+        hum(true);
+        play("power");
+      });
+  else hum(false);
 }
 
 type Place = { at?: number; pan?: number; send?: number };
@@ -224,6 +317,84 @@ function growl(o: Place & { f: number; cutoff: number; a?: number; d: number; le
   }
 }
 
+/**
+ * Air going past: noise through a band that rises as the thing comes and falls as it goes, carried
+ * across the speakers from where it left to where it lands. `tone` adds a faint carrier that glides with
+ * it, which is what makes the air sound like data and not like wind.
+ */
+function whoosh(o: { at?: number; dur: number; from: number; to: number; f: number; q?: number; peak?: number; level: number; send?: number; tone?: number }) {
+  const c = ctx!;
+  const t = c.currentTime + (o.at ?? 0);
+  const d = Math.max(0.08, o.dur);
+  const top = t + d * (o.peak ?? 0.62);
+  const pan = c.createStereoPanner();
+  pan.pan.setValueAtTime(clamp(o.from), t);
+  pan.pan.linearRampToValueAtTime(clamp(o.to), t + d);
+  pan.connect(dry!);
+  if (o.send) {
+    const s = c.createGain();
+    s.gain.value = o.send;
+    pan.connect(s).connect(room!);
+  }
+  const env = c.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(Math.max(0.0002, o.level * soft), top);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  env.connect(pan);
+  const src = c.createBufferSource();
+  src.buffer = grain;
+  src.loop = true;
+  const band = c.createBiquadFilter();
+  band.type = "bandpass";
+  band.Q.value = o.q ?? 1.4;
+  band.frequency.setValueAtTime(o.f * 0.32, t);
+  band.frequency.exponentialRampToValueAtTime(o.f, top);
+  band.frequency.exponentialRampToValueAtTime(o.f * 0.45, t + d);
+  src.connect(band).connect(env);
+  src.start(t, Math.random() * 1.5);
+  src.stop(t + d + 0.05);
+  if (o.tone) {
+    const osc = c.createOscillator();
+    osc.frequency.setValueAtTime(o.tone * 0.6, t);
+    osc.frequency.exponentialRampToValueAtTime(o.tone * 1.5, top);
+    osc.frequency.exponentialRampToValueAtTime(o.tone * 0.8, t + d);
+    const g = c.createGain();
+    g.gain.value = 0.16;
+    osc.connect(g).connect(env);
+    osc.start(t);
+    osc.stop(t + d + 0.05);
+  }
+}
+
+/** A corrupted signal: short stepped square bursts at sour intervals, with the top taken off. */
+function glitch(o: Place & { n: number; f: number; d: number; level: number; cutoff?: number }) {
+  const c = ctx!;
+  const t = c.currentTime + (o.at ?? 0);
+  const shade = c.createBiquadFilter();
+  shade.type = "lowpass";
+  shade.frequency.value = o.cutoff ?? 2000;
+  const env = c.createGain();
+  env.gain.value = o.level * soft;
+  shade.connect(env);
+  out(env, o);
+  const steps = [1, 1.414, 0.75, 1.06, 2.12, 0.53, 1.19];
+  for (let i = 0; i < o.n; i++) {
+    const at = t + (i / o.n) * o.d + Math.random() * 0.012;
+    const len = 0.01 + Math.random() * 0.022;
+    const osc = c.createOscillator();
+    osc.type = "square";
+    osc.frequency.value = o.f * steps[Math.floor(Math.random() * steps.length)]!;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(0.5 + Math.random() * 0.5, at + 0.002);
+    g.gain.setValueAtTime(0.5, at + len);
+    g.gain.linearRampToValueAtTime(0, at + len + 0.004);
+    osc.connect(g).connect(shade);
+    osc.start(at);
+    osc.stop(at + len + 0.01);
+  }
+}
+
 /** A few cents either way, so a run of the same hit never sounds like a machine. */
 const drift = (c: number) => 2 ** (((Math.random() * 2 - 1) * c) / 1200);
 
@@ -233,101 +404,158 @@ const step = (at: number) => {
   return 220 * 2 ** ((Math.floor(i / 5) * 12 + [0, 2, 4, 7, 9][((i % 5) + 5) % 5]!) / 12);
 };
 
+/** A clean data blip: FM at ratio 1 starts bright and settles into a sine. */
+const blip = (o: Place & { f: number; d: number; level: number; index?: number; a?: number }) => bell({ ratio: 1, index: o.index ?? 0.8, ...o });
+
 const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
-  // Glass: memories.
-  write: (pan) => tone({ f: 1050, to: 2100, glide: 0.045, d: 0.13, level: 0.055, pan, send: 0.35 }),
+  // Data: memories.
+  write: (pan) => {
+    tone({ f: 880, to: 2637, glide: 0.05, d: 0.09, level: 0.04, pan, send: 0.3 });
+    tone({ f: 3520, at: 0.045, d: 0.05, level: 0.008, pan: pan + 0.1, send: 0.4 });
+    whoosh({ dur: 0.16, from: pan - 0.1, to: pan + 0.12, f: 5200, q: 2, level: 0.012 });
+  },
   recall: (pan) => {
-    bell({ f: 1318.5, ratio: 3.5, index: 1.4, d: 0.45, level: 0.03, pan, send: 0.4 });
-    bell({ f: 1975.5, ratio: 3.5, index: 1, at: 0.07, d: 0.6, level: 0.024, pan: pan + 0.1, send: 0.5 });
+    blip({ f: 1760, d: 0.12, level: 0.028, pan, send: 0.35 });
+    blip({ f: 1318.5, index: 0.6, at: 0.065, d: 0.22, level: 0.024, pan: pan + 0.08, send: 0.45 });
   },
   reuse: (pan) => {
-    bell({ f: 1568, ratio: 3.5, index: 1.2, d: 0.5, level: 0.04, pan, send: 0.45 });
-    bell({ f: 2093, ratio: 3.5, index: 1, at: 0.06, d: 0.6, level: 0.035, pan: pan + 0.12, send: 0.5 });
-    tone({ f: 3136, at: 0.12, d: 0.22, level: 0.014, pan: pan + 0.2, send: 0.6 });
+    blip({ f: 1318.5, d: 0.12, level: 0.048, pan, send: 0.35 });
+    blip({ f: 1760, at: 0.06, d: 0.14, level: 0.045, pan: pan + 0.06, send: 0.4 });
+    blip({ f: 2637, index: 0.5, at: 0.12, d: 0.4, level: 0.036, pan: pan + 0.14, send: 0.55 });
   },
-  // Flesh: infection.
+  // Fault: infection.
   infect: (pan) => {
-    growl({ f: 73.4, cutoff: 520, d: 0.95, level: 0.06, pan, send: 0.25 });
-    tone({ f: 92, to: 48, d: 0.5, level: 0.09, pan });
+    glitch({ n: 7, f: 330, d: 0.22, level: 0.02, cutoff: 1800, pan, send: 0.2 });
+    tone({ f: 96, to: 44, d: 0.5, level: 0.085, pan });
+    growl({ f: 55, cutoff: 380, d: 0.7, level: 0.03, pan, send: 0.25 });
   },
   flag: (pan) => {
-    tone({ f: 622.3, type: "triangle", d: 0.17, level: 0.065, pan, send: 0.3 });
-    tone({ f: 440, type: "triangle", at: 0.15, d: 0.42, level: 0.065, pan, send: 0.3 });
+    tone({ f: 987.8, type: "triangle", d: 0.09, level: 0.065, pan, send: 0.25 });
+    tone({ f: 659.3, type: "triangle", at: 0.11, d: 0.32, level: 0.065, pan, send: 0.3 });
+    hiss({ kind: "highpass", f: 4000, d: 0.008, level: 0.02, pan });
   },
   wrong: (pan) => {
-    growl({ f: 58.3, cutoff: 700, d: 1.5, level: 0.085, pan, send: 0.35 });
-    growl({ f: 61.7, cutoff: 600, at: 0.05, d: 1.4, level: 0.055, pan: -pan, send: 0.35 });
-    tone({ f: 110, to: 41, d: 0.7, level: 0.12 });
+    glitch({ n: 14, f: 220, d: 0.6, level: 0.022, cutoff: 1400, pan, send: 0.3 });
+    growl({ f: 58.3, cutoff: 600, d: 1.3, level: 0.065, pan, send: 0.35 });
+    tone({ f: 110, to: 41, d: 0.7, level: 0.11 });
   },
-  // Metal: the defence.
+  // Shield: the defence.
   seal: (pan) => {
-    hiss({ kind: "lowpass", f: 320, d: 0.22, level: 0.2, pan });
-    tone({ f: 140, to: 46, d: 0.38, level: 0.2, pan });
-    hiss({ kind: "bandpass", f: 5200, q: 9, at: 0.07, d: 0.02, level: 0.09, pan: pan + 0.15 });
-    hiss({ kind: "bandpass", f: 3900, q: 9, at: 0.115, d: 0.025, level: 0.07, pan: pan - 0.1 });
-    bell({ f: 196, ratio: 2.76, index: 2, at: 0.06, d: 0.9, level: 0.022, pan, send: 0.4 });
+    hiss({ kind: "lowpass", f: 320, d: 0.22, level: 0.18, pan });
+    tone({ f: 140, to: 46, d: 0.38, level: 0.18, pan });
+    hiss({ kind: "bandpass", f: 5200, q: 9, at: 0.07, d: 0.02, level: 0.08, pan: pan + 0.15 });
+    hiss({ kind: "bandpass", f: 3900, q: 9, at: 0.115, d: 0.025, level: 0.06, pan: pan - 0.1 });
+    blip({ f: 1975.5, at: 0.2, d: 0.1, level: 0.016, pan, send: 0.4 });
+    blip({ f: 1318.5, at: 0.29, d: 0.22, level: 0.016, pan, send: 0.45 });
   },
   blocked: (pan) => {
-    bell({ f: 1568, ratio: 2.76, index: 2.4, d: 0.6, level: 0.08, pan, send: 0.4 });
-    hiss({ kind: "highpass", f: 4500, d: 0.015, level: 0.06, pan });
+    hiss({ kind: "bandpass", f: 6000, to: 1400, q: 4, d: 0.07, level: 0.075, pan });
+    bell({ f: 1568, ratio: 2, index: 1.6, d: 0.45, level: 0.11, pan, send: 0.4 });
+    tone({ f: 3136, d: 0.05, level: 0.014, pan });
   },
   immune: (pan) => {
-    [523.3, 659.3, 784, 987.8, 1174.7].forEach((f, i) => bell({ f, ratio: 2, index: 1.1, at: i * 0.06, a: 0.02, d: 1.9, level: 0.028, pan: pan + (i - 2) * 0.15, send: 0.7 }));
-    tone({ f: 261.6, a: 0.25, d: 1.6, level: 0.032, pan, send: 0.5 });
+    [659.3, 880, 1108.7, 1318.5, 1760].forEach((f, i) => blip({ f, index: 0.6, at: i * 0.055, a: 0.008, d: 0.9, level: 0.029, pan: pan + (i - 2) * 0.15, send: 0.6 }));
+    whoosh({ dur: 0.6, from: pan - 0.3, to: pan + 0.3, f: 6000, q: 1.5, level: 0.016, send: 0.5 });
+    tone({ f: 220, a: 0.2, d: 1.2, level: 0.03, pan, send: 0.5 });
   },
   whole: (pan) => {
-    [440, 554.4, 659.3, 830.6, 987.8].forEach((f, i) => bell({ f, ratio: 2, index: 0.9, at: i * 0.11, a: 0.05, d: 2.6, level: 0.026, pan: pan + (i - 2) * 0.18, send: 0.8 }));
+    [440, 554.4, 659.3, 880, 1108.7, 1318.5].forEach((f, i) => blip({ f, index: 0.5, at: i * 0.1, a: 0.02, d: 2.2, level: 0.022, pan: pan + (i - 2.5) * 0.15, send: 0.75 }));
+    whoosh({ dur: 1.4, from: -0.4, to: 0.4, f: 5200, q: 1.2, level: 0.02, send: 0.6 });
     tone({ f: 110, a: 0.6, d: 2.2, level: 0.05, send: 0.4 });
   },
   share: (pan) => {
-    tone({ f: 784, to: 1174.7, glide: 0.25, a: 0.03, d: 0.6, level: 0.04, pan, send: 0.6 });
-    bell({ f: 1568, ratio: 2, index: 0.8, at: 0.18, d: 0.9, level: 0.028, pan: pan + 0.2, send: 0.7 });
-    hiss({ kind: "highpass", f: 3000, a: 0.08, d: 0.4, level: 0.018, pan, send: 0.4 });
+    whoosh({ dur: 0.45, from: pan - 0.4, to: pan + 0.2, f: 3800, q: 1.4, level: 0.035, send: 0.4, tone: 1200 });
+    blip({ f: 1318.5, index: 0.6, at: 0.3, d: 0.6, level: 0.03, pan: pan + 0.2, send: 0.6 });
+    blip({ f: 1975.5, index: 0.5, at: 0.38, d: 0.8, level: 0.024, pan: pan + 0.3, send: 0.6 });
   },
   undo: (pan) => {
-    hiss({ kind: "bandpass", f: 3200, to: 500, q: 1.4, a: 0.02, d: 0.3, level: 0.055, pan });
-    tone({ f: 659.3, to: 392, d: 0.28, level: 0.032, pan, type: "triangle" });
+    whoosh({ dur: 0.3, from: pan + 0.25, to: pan - 0.25, f: 2400, q: 1.4, level: 0.045 });
+    tone({ f: 1318.5, to: 659.3, glide: 0.12, at: 0.08, d: 0.18, level: 0.026, pan, type: "triangle" });
   },
-  // Wood: the hand.
+  // Hand: the interface.
   press: (pan) => {
-    tone({ f: 1700, to: 850, glide: 0.03, d: 0.045, level: 0.03, pan });
-    hiss({ kind: "highpass", f: 3500, d: 0.008, level: 0.016, pan });
+    tone({ f: 2400 * drift(15), to: 1600, glide: 0.02, d: 0.03, level: 0.022, pan });
+    hiss({ kind: "highpass", f: 5000, d: 0.005, level: 0.02, pan });
   },
   tab: (pan) => {
-    tone({ f: 1318.5, d: 0.035, level: 0.026, pan });
-    tone({ f: 1760, at: 0.03, d: 0.05, level: 0.026, pan });
+    tone({ f: 1568, d: 0.025, level: 0.022, pan });
+    tone({ f: 2093, at: 0.035, d: 0.04, level: 0.02, pan });
   },
   /** pitch 0 to 1: where along the thing being scrubbed the hand is. */
-  detent: (pan, o) => tone({ f: 1900 + (o.pitch ?? 0.5) * 1400, d: 0.018, level: 0.026, pan }),
+  detent: (pan, o) => tone({ f: 2400 + (o.pitch ?? 0.5) * 1600, d: 0.012, level: 0.02, pan }),
   go: (pan) => {
-    tone({ f: 392, type: "triangle", d: 0.16, level: 0.055, pan, send: 0.25 });
-    tone({ f: 587.3, type: "triangle", at: 0.075, d: 0.38, level: 0.055, pan, send: 0.35 });
-    hiss({ kind: "bandpass", f: 900, to: 3200, q: 1.1, a: 0.05, d: 0.2, level: 0.03, pan });
+    blip({ f: 659.3, d: 0.1, level: 0.054, pan, send: 0.25 });
+    blip({ f: 987.8, at: 0.07, d: 0.3, level: 0.054, pan, send: 0.35 });
+    whoosh({ dur: 0.28, from: pan, to: pan + 0.3, f: 3200, q: 1.3, level: 0.022 });
   },
   flip: (pan) => {
-    hiss({ kind: "bandpass", f: 700, to: 3400, q: 1.3, a: 0.06, d: 0.22, level: 0.05, pan });
-    tone({ f: 380, to: 230, at: 0.27, d: 0.07, level: 0.045, pan });
-    hiss({ kind: "lowpass", f: 900, at: 0.27, d: 0.04, level: 0.035, pan });
+    whoosh({ dur: 0.34, from: pan - 0.2, to: pan + 0.2, f: 2600, q: 1.1, level: 0.045 });
+    tone({ f: 420, to: 240, at: 0.3, d: 0.06, level: 0.035, pan });
+    hiss({ kind: "highpass", f: 3500, at: 0.3, d: 0.008, level: 0.016, pan });
   },
   open: (pan) => {
-    hiss({ kind: "lowpass", f: 300, to: 2400, a: 0.12, d: 0.22, level: 0.04, pan });
-    tone({ f: 659.3, a: 0.06, d: 0.4, level: 0.022, pan, send: 0.5 });
+    whoosh({ dur: 0.3, from: pan - 0.1, to: pan + 0.1, f: 2200, q: 1, level: 0.03 });
+    blip({ f: 1318.5, index: 0.5, at: 0.12, d: 0.3, level: 0.018, pan, send: 0.5 });
   },
-  /** pitch: semitones above A3. The screens climb a scale in story order. */
+  /** pitch: semitones above A4. The camera moves and the screens climb a scale in story order. */
   nav: (_, o) => {
     const k = 2 ** ((o.pitch ?? 0) / 12);
-    hiss({ kind: "lowpass", f: 200, to: 1600, q: 2, a: 0.16, d: 0.38, level: 0.05 });
-    tone({ f: 220 * k, a: 0.12, d: 0.7, level: 0.03, pan: -0.15, send: 0.6 });
-    tone({ f: 329.6 * k, a: 0.18, d: 0.8, level: 0.018, pan: 0.15, send: 0.6 });
+    whoosh({ dur: 0.75, from: -0.5, to: 0.5, f: 1600, q: 0.9, level: 0.045, send: 0.3 });
+    whoosh({ dur: 0.7, at: 0.03, from: 0.4, to: -0.4, f: 640, q: 0.7, level: 0.028 });
+    blip({ f: 440 * k, index: 0.4, at: 0.42, a: 0.01, d: 0.7, level: 0.02, pan: -0.1, send: 0.6 });
+    blip({ f: 659.3 * k, index: 0.3, at: 0.48, a: 0.01, d: 0.8, level: 0.014, pan: 0.15, send: 0.6 });
   },
   carry: () => {
-    bell({ f: 880, ratio: 2.76, index: 3, a: 0.05, d: 1.3, level: 0.035, pan: -0.3, send: 0.6 });
-    hiss({ kind: "bandpass", f: 1200, to: 5200, q: 2, a: 0.4, d: 0.7, level: 0.03, pan: 0.2, send: 0.3 });
+    whoosh({ dur: 1.1, from: -0.6, to: 0.6, f: 1900, q: 1, level: 0.05, send: 0.4, tone: 520 });
+    whoosh({ dur: 1, at: 0.05, from: -0.4, to: 0.4, f: 500, q: 0.7, level: 0.035 });
+    bell({ f: 880, ratio: 2, index: 1.4, at: 0.85, d: 1.1, level: 0.026, pan: 0.5, send: 0.6 });
   },
   power: () => {
-    tone({ f: 220, to: 440, glide: 0.5, a: 0.2, d: 0.6, level: 0.035, send: 0.5 });
-    bell({ f: 880, ratio: 2, index: 1, at: 0.35, d: 1.2, level: 0.028, pan: -0.2, send: 0.6 });
-    bell({ f: 1318.5, ratio: 2, index: 1, at: 0.45, d: 1.2, level: 0.022, pan: 0.2, send: 0.6 });
+    whoosh({ dur: 0.9, from: -0.3, to: 0.3, f: 2600, q: 1.2, level: 0.03, send: 0.4 });
+    tone({ f: 110, to: 220, glide: 0.6, a: 0.3, d: 0.8, level: 0.04, send: 0.4 });
+    [880, 1108.7, 1318.5, 1760].forEach((f, i) => blip({ f, index: 0.6, at: 0.45 + i * 0.07, d: 0.5 + i * 0.15, level: 0.02, pan: -0.3 + i * 0.2, send: 0.6 }));
+  },
+  // Things in flight.
+  /** A message or a memory crossing the screen. to: where it lands; dur: seconds; pitch: lighter and faster above 1. */
+  fly: (pan, o) => {
+    const k = o.pitch ?? 1;
+    const d = o.dur ?? 0.6;
+    whoosh({ dur: d, from: pan, to: o.to ?? pan, f: 2400 * k, q: 1.5, level: 0.05, send: 0.25, tone: 760 * k });
+    whoosh({ dur: d * 0.95, from: pan, to: o.to ?? pan, f: 520 * k, q: 0.6, level: 0.026 });
+  },
+  /** amount: how many messages leave at once, spreading out from the middle. */
+  swarm: (pan, o) => {
+    const n = Math.round(clamp(o.amount ?? 6, 2, 10));
+    for (let i = 0; i < n; i++) {
+      const side = i % 2 ? 1 : -1;
+      whoosh({ at: i * 0.09, dur: 1 + Math.random() * 0.4, from: pan * 0.3, to: clamp(side * (0.3 + 0.1 * i)), f: 1500 + Math.random() * 1600, q: 1.6, level: 0.042, send: 0.3, tone: 480 + i * 80 });
+    }
+    hiss({ kind: "lowpass", f: 180, to: 900, a: 0.6, d: 0.9, level: 0.045, pan });
+  },
+  land: (pan) => {
+    tone({ f: 1318.5, to: 659.3, glide: 0.04, d: 0.08, level: 0.02, pan, send: 0.3 });
+    hiss({ kind: "lowpass", f: 600, d: 0.03, level: 0.03, pan });
+  },
+  // The opening.
+  incoming: (pan) => {
+    whoosh({ dur: 0.22, from: pan + 0.3, to: pan, f: 3600, q: 1.6, level: 0.018 });
+    blip({ f: 1318.5, at: 0.12, d: 0.08, level: 0.034, pan, send: 0.3 });
+    blip({ f: 1975.5, at: 0.2, d: 0.32, level: 0.028, pan, send: 0.45 });
+  },
+  type: (pan) => {
+    hiss({ kind: "highpass", f: 2800, d: 0.006, level: 0.03, pan });
+    tone({ f: 1800 * drift(40), d: 0.01, level: 0.008, pan });
+  },
+  impact: (pan) => {
+    tone({ f: 82, to: 36, glide: 0.5, a: 0.005, d: 0.9, level: 0.2, pan });
+    hiss({ kind: "lowpass", f: 180, d: 0.3, level: 0.14, pan });
+    glitch({ n: 9, f: 440, d: 0.35, level: 0.02, cutoff: 2400, pan, send: 0.3 });
+    bell({ f: 110, ratio: 1.41, index: 3, d: 1.6, level: 0.03, pan, send: 0.6 });
+  },
+  rewind: () => {
+    whoosh({ dur: 1.2, from: 0.5, to: -0.5, f: 3000, q: 2, level: 0.04, send: 0.3 });
+    tone({ f: 1800, to: 240, glide: 1.1, d: 1.15, type: "triangle", level: 0.01, send: 0.3 });
+    glitch({ n: 10, f: 660, d: 1.1, level: 0.008, cutoff: 3000 });
   },
   // Trace.
   same: (pan) => {
@@ -336,7 +564,8 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
   },
   found: (pan) => {
     tone({ f: 98, a: 0.3, d: 1.2, level: 0.07, send: 0.3 });
-    [659.3, 784, 987.8].forEach((f, i) => bell({ f, ratio: 3.5, index: 2.2, at: 0.12 + i * 0.09, d: 1.4, level: 0.032, pan: pan + (i - 1) * 0.2, send: 0.6 }));
+    whoosh({ dur: 0.7, from: pan - 0.3, to: pan + 0.3, f: 4200, q: 1.4, level: 0.02, send: 0.5 });
+    [659.3, 784, 987.8].forEach((f, i) => blip({ f, index: 0.9, at: 0.12 + i * 0.09, d: 1.2, level: 0.03, pan: pan + (i - 1) * 0.2, send: 0.6 }));
   },
   // Arms Race. A volley is soft rain on a membrane: thrown with a breath, stopped with a muted tap in the
   // cell's own note, and landing on the agents as a dull, wet thud. Nothing in it rings like metal.
@@ -358,7 +587,7 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
     hiss({ kind: "lowpass", f: 900, d: 0.02, level: 0.016, pan });
   },
   turn: () => {
-    hiss({ kind: "bandpass", f: 350, to: 2600, q: 1.2, a: 0.7, d: 0.5, level: 0.035, send: 0.4 });
+    whoosh({ dur: 1.2, from: -0.4, to: 0.4, f: 2600, q: 1.2, level: 0.03, send: 0.4 });
     [392, 493.9, 587.3].forEach((f, i) => tone({ f, a: 0.45, d: 1.4, level: 0.026, pan: (i - 1) * 0.4, send: 0.6 }));
     bell({ f: 1174.7, ratio: 2, index: 1.2, at: 0.6, d: 1.6, level: 0.03, send: 0.7 });
   },
@@ -382,16 +611,16 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
     hiss({ kind: "lowpass", f: 500, at: 0.9, a: 0.1, d: 0.35, level: 0.022, pan });
   },
   version: (pan) => {
-    bell({ f: 659.3, ratio: 2, index: 1, d: 0.6, level: 0.036, pan, send: 0.5 });
-    bell({ f: 987.8, ratio: 2, index: 1, at: 0.11, d: 0.9, level: 0.036, pan, send: 0.6 });
+    blip({ f: 659.3, index: 0.7, d: 0.6, level: 0.036, pan, send: 0.5 });
+    blip({ f: 987.8, index: 0.7, at: 0.11, d: 0.9, level: 0.036, pan, send: 0.6 });
   },
 };
 
 /** The least time between two of the same cue, in seconds, so a burst never piles up into noise. */
-const GAP: Partial<Record<Cue, number>> = { detent: 0.02, bet: 0.02, launch: 0.045, deflect: 0.06, pass: 0.09, patter: 0.3, nav: 0.25, turn: 1, whole: 1 };
+const GAP: Partial<Record<Cue, number>> = { detent: 0.02, bet: 0.02, type: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
 const last = new Map<Cue, number>();
 /** Cues that arrive in volleys. Each hit in a burst is a little quieter, so a volley thickens instead of getting loud. */
-const VOLLEY = new Set<Cue>(["launch", "deflect", "pass"]);
+const VOLLEY = new Set<Cue>(["launch", "deflect", "pass", "write", "recall", "infect"]);
 const crowd = new Map<Cue, { t: number; n: number }>();
 
 export function play(cue: Cue, o: CueOptions = {}) {
@@ -410,4 +639,102 @@ export function play(cue: Cue, o: CueOptions = {}) {
   } finally {
     soft = 1;
   }
+}
+
+/**
+ * The room tone. Each mood is a few soft voices that breathe at their own slow pace; moving between
+ * them is a long crossfade, so the change is felt more than heard.
+ *   calm  an open fifth on A, with a little air.
+ *   sick  a semitone rubbing against it, wobbling.
+ *   well  the major third and the octave above, high and still.
+ */
+export type Mood = "calm" | "sick" | "well";
+let room_: { out: GainNode; calm: GainNode; sick: GainNode; well: GainNode } | null = null;
+let mood_: Mood = "calm";
+/** How loud the hum is next to the cues. 0 turns it off. */
+const HUM = 0.25;
+
+function breathe(c: AudioContext, into: AudioNode, f: number, type: OscillatorType, level: number, rate: number, depth: number, detune = 0) {
+  const osc = c.createOscillator();
+  osc.type = type;
+  osc.frequency.value = f;
+  osc.detune.value = detune;
+  const g = c.createGain();
+  g.gain.value = level;
+  const lfo = c.createOscillator();
+  lfo.frequency.value = rate;
+  const amount = c.createGain();
+  amount.gain.value = level * depth;
+  lfo.connect(amount).connect(g.gain);
+  osc.connect(g).connect(into);
+  osc.start();
+  lfo.start();
+}
+
+function hum(on: boolean) {
+  if (!ctx || !HUM) return;
+  const c = ctx;
+  if (!room_) {
+    const out = c.createGain();
+    out.gain.value = 0.0001;
+    const shade = c.createBiquadFilter();
+    shade.type = "lowpass";
+    shade.frequency.value = 1500;
+    shade.Q.value = 0.4;
+    out.connect(shade).connect(dry!);
+    const wet = c.createGain();
+    wet.gain.value = 0.5;
+    shade.connect(wet).connect(room!);
+    const calm = c.createGain();
+    const sick = c.createGain();
+    const well = c.createGain();
+    for (const g of [calm, sick, well]) {
+      g.gain.value = 0;
+      g.connect(out);
+    }
+    breathe(c, calm, 220, "triangle", 0.009, 0.07, 0.4, -4);
+    breathe(c, calm, 220, "triangle", 0.007, 0.05, 0.4, 5);
+    breathe(c, calm, 329.6, "triangle", 0.0055, 0.09, 0.5, 3);
+    const air = c.createBufferSource();
+    air.buffer = grain;
+    air.loop = true;
+    const band = c.createBiquadFilter();
+    band.type = "bandpass";
+    band.frequency.value = 900;
+    band.Q.value = 0.6;
+    const sweep = c.createOscillator();
+    sweep.frequency.value = 0.05;
+    const reach = c.createGain();
+    reach.gain.value = 450;
+    sweep.connect(reach).connect(band.frequency);
+    const airLevel = c.createGain();
+    airLevel.gain.value = 0.005;
+    air.connect(band).connect(airLevel).connect(calm);
+    air.start();
+    sweep.start();
+    breathe(c, sick, 233.1, "triangle", 0.008, 1.3, 0.7);
+    breathe(c, sick, 311.1, "sine", 0.004, 2.2, 0.8);
+    breathe(c, well, 554.4, "sine", 0.004, 0.11, 0.5);
+    breathe(c, well, 659.3, "sine", 0.003, 0.06, 0.5);
+    breathe(c, well, 880, "sine", 0.0028, 0.08, 0.6);
+    room_ = { out, calm, sick, well };
+    setMood(mood_, true);
+  }
+  room_.out.gain.cancelScheduledValues(c.currentTime);
+  room_.out.gain.setTargetAtTime(on ? HUM : 0.0001, c.currentTime, on ? 1.6 : 0.25);
+}
+
+/** What the Hive's health sounds like now. */
+export function setMood(m: Mood, force = false) {
+  if (m === mood_ && !force) return;
+  mood_ = m;
+  if (!room_ || !ctx) return;
+  const t = ctx.currentTime;
+  const to = (g: GainNode, v: number) => {
+    g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(v, t, force ? 0.01 : 1.4);
+  };
+  to(room_.calm, m === "sick" ? 0.6 : 1);
+  to(room_.sick, m === "sick" ? 1 : 0);
+  to(room_.well, m === "well" ? 1 : 0);
 }

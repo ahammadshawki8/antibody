@@ -1026,7 +1026,7 @@ h1[tabindex="-1"]:focus {
 }
 
 /* ---------- The opening ---------- */
-.shell:is([data-intro="boot"], [data-intro="cold"]) :is(.topbar, .timeline, .hive-left, .drawer),
+.shell:is([data-intro="boot"], [data-intro="ask"], [data-intro="cold"]) :is(.topbar, .timeline, .hive-left, .drawer),
 .shell[data-intro="title"] :is(.timeline, .hive-left, .drawer) {
   opacity: 0;
   visibility: hidden;
@@ -1068,6 +1068,55 @@ h1[tabindex="-1"]:focus {
   opacity: 0;
   transition: opacity 0.22s var(--ease-out);
   pointer-events: none;
+}
+/* Before the opening: the mark and one way in, over the memory the opening is about. */
+.listen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 22px;
+  pointer-events: auto;
+  cursor: pointer;
+  background: radial-gradient(ellipse 60% 55% at 50% 52%, rgb(4 6 10 / 0.42), rgb(4 6 10 / 0.9) 78%);
+}
+.listen-mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  color: var(--text-hi);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  animation: listen-in 0.9s var(--ease-out) 0.1s both;
+}
+.listen .start {
+  animation: listen-in 0.9s var(--ease-out) 0.28s both;
+}
+.listen .go-button {
+  height: 50px;
+  padding: 0 28px;
+  font-size: 16px;
+}
+.listen .go-button > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.listen-quiet {
+  color: var(--text-mid);
+  animation: listen-in 0.9s var(--ease-out) 0.46s both;
+}
+@keyframes listen-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 .cold {
   position: absolute;
@@ -1904,7 +1953,7 @@ h1[tabindex="-1"]:focus {
   background: linear-gradient(90deg, rgb(4 6 10 / 0.82), rgb(4 6 10 / 0.6) 22%, transparent 40%);
   transition: opacity 0.8s var(--ease-out);
 }
-.shell:is([data-intro="boot"], [data-intro="cold"]) .screen[data-over="false"]::before {
+.shell:is([data-intro="boot"], [data-intro="ask"], [data-intro="cold"]) .screen[data-over="false"]::before {
   opacity: 0;
 }
 .screen-heading {
@@ -2932,6 +2981,19 @@ h1[tabindex="-1"]:focus {
   .recalled[data-n="3"] .orb {
     width: 62px;
     height: 62px;
+  }
+}
+/* A short window: three memories still clear the timeline, each kept to two lines (the rest is on hover). */
+@media (max-height: 660px) {
+  .turn-case .recalled:has(> :nth-child(3)) .recalled-words {
+    -webkit-line-clamp: 2;
+    font-size: 14px;
+  }
+  .turn-case .recalled:has(> :nth-child(3)) .recalled-top {
+    min-height: 20px;
+  }
+  .turn-case .recalled:has(> :nth-child(3)) .recalled-row {
+    gap: 16px;
   }
 }
 /* The orb itself is drawn by the 3D scene; this is the hand on it. */

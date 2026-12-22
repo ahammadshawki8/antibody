@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { Headphones } from "lucide-react";
 import { RoleGlyph } from "@/components/hud/AgentRail";
 import { SHIFT_START, TITLE_UNTIL } from "@/lib/case";
 import { ringOnScreen } from "@/lib/hive";
@@ -10,6 +11,8 @@ import { useStoryIndex } from "@/lib/data";
 import { caseTimes, useShift, type Cue } from "@/lib/shift";
 import { usePlayback } from "@/lib/store";
 import { reducedMotion } from "@/lib/go";
+import { audible, listen, panAt, play } from "@/lib/sound";
+import { BrandMark } from "./Brand";
 import { Heals, StartButton } from "./Cells";
 
 const SEEN = "antibody.opening.v1";
@@ -28,6 +31,8 @@ let carried: DOMRect | null = null;
 
 function toTitle() {
   carried = document.querySelector("[data-carry]")?.getBoundingClientRect() ?? null;
+  // The outbreak runs backwards under the title.
+  if (useShift.getState().intro === "cold") play("rewind");
   useShift.setState({ intro: "title" });
   try {
     localStorage.setItem(SEEN, "1");
@@ -69,7 +74,8 @@ export function Intro({ home }: { home: boolean }) {
     }
     const asked = new URLSearchParams(window.location.search).has("opening");
     if (reducedMotion() || (seen && !asked)) toTitle();
-    else useShift.setState({ intro: "cold" });
+    // The opening is meant to be heard, and a page may only make sound after a click: it asks first.
+    else useShift.setState({ intro: audible() ? "cold" : "ask" });
   }, [home, intro]);
 
   useEffect(() => {
@@ -132,9 +138,64 @@ export function Intro({ home }: { home: boolean }) {
   if (!home) return null;
   return (
     <AnimatePresence>
+      {intro === "ask" && (
+        <Listen
+          key="listen"
+          onChoose={() => {
+            // A breath for the power-up before the first line arrives.
+            window.setTimeout(() => useShift.setState({ intro: "cold" }), 650);
+          }}
+        />
+      )}
       {intro === "cold" && <ColdOpen key="cold" />}
       {intro === "title" && <Title key="title" />}
     </AnimatePresence>
+  );
+}
+
+/**
+ * Before the opening, on a first visit with sound on: the mark, and one way in. Anywhere starts it with
+ * sound, the quiet button without; either way the choice is kept, and the speaker in the corner changes it.
+ */
+function Listen({ onChoose }: { onChoose: () => void }) {
+  const chose = useRef(false);
+  const go = (on: boolean) => {
+    if (chose.current) return;
+    chose.current = true;
+    listen(on);
+    onChoose();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      if ((e.target as HTMLElement)?.closest(".listen-quiet")) return;
+      e.preventDefault();
+      go(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  return (
+    <motion.div className="listen" onClick={() => go(true)} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.6 } }} exit={{ opacity: 0, transition: { duration: 0.5 } }}>
+      <div className="listen-mark">
+        <BrandMark size={28} />
+        <span>Antibody</span>
+      </div>
+      <StartButton onClick={() => go(true)}>
+        <Headphones size={17} aria-hidden />
+        Listen in
+      </StartButton>
+      <button
+        type="button"
+        className="quiet-button listen-quiet"
+        onClick={(e) => {
+          e.stopPropagation();
+          go(false);
+        }}
+      >
+        Watch without sound
+      </button>
+    </motion.div>
   );
 }
 
@@ -148,7 +209,12 @@ const KEYS_MS = [1050, 1330, 1700];
 function Typing({ who }: { who: string }) {
   const [typed, setTyped] = useState(0);
   useEffect(() => {
-    const keys = KEYS_MS.map((ms, i) => setTimeout(() => setTyped(i + 1), ms));
+    const keys = KEYS_MS.map((ms, i) =>
+      setTimeout(() => {
+        setTyped(i + 1);
+        play("type", { pan: -0.25 + i * 0.08 });
+      }, ms),
+    );
     return () => keys.forEach(clearTimeout);
   }, []);
   return (
@@ -181,6 +247,12 @@ function ColdOpen() {
   }, [story]);
   const agent = idx.agents.get(reply?.agentId ?? "");
   const customer = story.events.find((e) => e.type === "ticket.opened" && e.ticket.id === reply?.ticketId);
+  // The reply arrives, goes out of every agent at once, then lands as one line.
+  useEffect(() => {
+    if (cue === "quote") play("incoming", { pan: 0.15 });
+    else if (cue === "spread") play("swarm", { amount: count });
+    else play("impact");
+  }, [cue, count]);
   return (
     <motion.div
       className="cold"
@@ -231,6 +303,8 @@ function drop(el: HTMLElement) {
   const ring = ringOnScreen(window.innerWidth, window.innerHeight);
   const from = { x: now.left - rest.left, y: now.top - rest.top };
   const to = { x: ring.x - rest.left - (rest.width * small) / 2, y: ring.y - rest.top - (rest.height * small) / 2 };
+  play("fly", { pan: panAt(now.left + now.width / 2), to: panAt(ring.x), dur: DROP_MS / 1000, pitch: 1.3 });
+  window.setTimeout(() => play("land", { pan: panAt(ring.x) }), DROP_MS);
   const over = { x: from.x + (to.x - from.x) * 0.62, y: Math.min(from.y, to.y) - window.innerHeight * 0.1 };
   const steps = Array.from({ length: 17 }, (_, i) => {
     const u = i / 16;
@@ -255,6 +329,7 @@ function Title() {
     if (!el || !carried) return;
     const to = el.getBoundingClientRect();
     const k = carried.width / to.width;
+    play("fly", { pan: panAt(carried.left + carried.width / 2), to: panAt(to.left + to.width / 2), dur: FLY_MS / 1000, pitch: 0.8 });
     const move = el.animate(
       [
         { transform: `translate(${carried.left - to.left}px, ${carried.top - to.top}px) scale(${k})`, color: "var(--infected)" },
