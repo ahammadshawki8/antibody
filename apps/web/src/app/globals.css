@@ -1030,6 +1030,30 @@ h1[tabindex="-1"]:focus {
   color: var(--text-mid);
 }
 
+/* No WebGL: a quiet note where the scene would be, over the same dark floor. */
+.no-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  padding: 120px 24px 140px;
+  background: radial-gradient(ellipse 50% 45% at 62% 50%, rgb(20 40 56 / 0.35), transparent 70%), var(--ink-0);
+}
+.no-scene p {
+  max-width: 34ch;
+  margin-left: min(416px, 30vw);
+  color: var(--text-read);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.no-scene b {
+  display: block;
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
 /* ---------- The opening ---------- */
 .shell:is([data-intro="boot"], [data-intro="cold"]) :is(.topbar, .timeline, .hive-left, .drawer),
 .shell[data-intro="title"] :is(.timeline, .hive-left, .drawer) {

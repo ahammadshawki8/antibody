@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CameraControls, Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
@@ -275,7 +275,66 @@ function Post() {
   return <EffectComposer multisampling={4}>{effects}</EffectComposer>;
 }
 
+/** Whether this browser can draw the scene at all. Debug: ?nogl acts as if it cannot. */
+function canDraw() {
+  if (window.location.search.includes("nogl")) return false;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return gl !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Where the scene would be, when it cannot be drawn: the screens and their panels still work around it. */
+function NoScene() {
+  useEffect(() => useShift.setState({ ready: true }), []);
+  // The story clock normally ticks with the scene's frames; without a scene it keeps time on its own.
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      usePlayback.getState().advance(Math.min(now - last, 100));
+      last = now;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  // Only the Hive is nothing but the scene; every other screen still reads in full without it.
+  const hive = usePlayback((s) => s.screen === "hive");
+  return (
+    <div className="no-scene" role="note">
+      <p hidden={!hive}>
+        <b>The 3D view could not start.</b> It needs WebGL: turn on graphics acceleration in your browser settings, then reload.
+      </p>
+    </div>
+  );
+}
+
+/** If the scene fails while starting (no context, a lost GPU), the rest of the app goes on without it. */
+class SceneGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? <NoScene /> : this.props.children;
+  }
+}
+
 export default function HiveCanvas() {
+  const [drawable] = useState(canDraw);
+  if (!drawable) return <NoScene />;
+  return (
+    <SceneGuard>
+      <Scene />
+    </SceneGuard>
+  );
+}
+
+function Scene() {
   const select = usePlayback((s) => s.select);
   const opening = useShift((s) => s.intro === "boot" || s.intro === "cold");
   // Adaptive resolution: start at 1.5x, step up on fast GPUs and down when frames drop.

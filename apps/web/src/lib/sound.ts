@@ -92,6 +92,8 @@ export const panAt = (x: number) => (typeof window === "undefined" ? 0 : clamp((
 
 /** Make-up gain after the glue. */
 const LIFT = 2.8;
+/** The whole mix, last of all: a touch under full, so nothing reaches the ceiling at full level. */
+const VOLUME = 0.95;
 
 function boot() {
   if (ctx) return ctx;
@@ -112,7 +114,9 @@ function boot() {
   ceiling.ratio.value = 20;
   ceiling.attack.value = 0.001;
   ceiling.release.value = 0.12;
-  glue.connect(lift).connect(ceiling).connect(c.destination);
+  const volume = c.createGain();
+  volume.gain.value = VOLUME;
+  glue.connect(lift).connect(ceiling).connect(volume).connect(c.destination);
   // A small dark room: decaying noise as the impulse, with the top taken off.
   const verb = c.createConvolver();
   const length = Math.floor(c.sampleRate * 2.2);
