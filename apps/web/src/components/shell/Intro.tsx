@@ -10,7 +10,7 @@ import { useStoryIndex } from "@/lib/data";
 import { caseTimes, useShift, type Cue } from "@/lib/shift";
 import { usePlayback } from "@/lib/store";
 import { reducedMotion } from "@/lib/go";
-import { panAt, play } from "@/lib/sound";
+import { panAt, play, waiting } from "@/lib/sound";
 import { Heals, StartButton } from "./Cells";
 
 const SEEN = "antibody.opening.v1";
@@ -101,10 +101,17 @@ export function Intro({ home }: { home: boolean }) {
       else toTitle();
     };
     raf = requestAnimationFrame(frame);
+    // A browser keeps a first visit silent until its first touch. When the opening is still silent, that
+    // touch is taken as "let me hear it": the sound comes on and the opening goes on. The next one skips.
+    let heard = false;
     const skip = (e: Event) => {
       if (e instanceof KeyboardEvent && (e.metaKey || e.ctrlKey || e.altKey || e.key === "Tab")) return;
       e.preventDefault();
       e.stopPropagation();
+      if (!heard && waiting()) {
+        heard = true;
+        return;
+      }
       toTitle();
     };
     window.addEventListener("pointerdown", skip, true);

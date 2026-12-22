@@ -60,6 +60,7 @@ export type Cue =
   | "turn"
   | "call"
   | "bet"
+  | "finish"
   // Lab.
   | "patter"
   | "version"
@@ -75,7 +76,8 @@ export type Cue =
  */
 export type CueOptions = { pan?: number; pitch?: number; amount?: number; to?: number; dur?: number };
 
-const KEY = "antibody.sound.v1";
+/** v2: a choice made at the old "Listen in" screen is not carried over; sound starts on again. */
+const KEY = "antibody.sound.v2";
 let ctx: AudioContext | null = null;
 let dry: AudioNode | null = null;
 let room: AudioNode | null = null;
@@ -88,19 +90,29 @@ const clamp = (v: number, a = -1, b = 1) => Math.max(a, Math.min(b, v));
 /** Where on screen something is, as a place between the speakers. Kept inside 70% so nothing sits in one ear. */
 export const panAt = (x: number) => (typeof window === "undefined" ? 0 : clamp((x / window.innerWidth) * 2 - 1) * 0.7);
 
+/** Make-up gain after the glue. */
+const LIFT = 2.8;
+
 function boot() {
   if (ctx) return ctx;
   const c = new AudioContext({ latencyHint: "interactive" });
-  // Everything meets in a gentle compressor, so a burst of events gets denser, not louder.
+  // Everything meets in a gentle glue, is brought up to the level of any other interface, and stops at a
+  // ceiling, so a burst of events gets denser but never louder than the loudest single moment.
   const glue = c.createDynamicsCompressor();
-  glue.threshold.value = -22;
-  glue.knee.value = 14;
-  glue.ratio.value = 3.5;
-  glue.attack.value = 0.004;
-  glue.release.value = 0.2;
-  const master = c.createGain();
-  master.gain.value = 0.8;
-  glue.connect(master).connect(c.destination);
+  glue.threshold.value = -26;
+  glue.knee.value = 12;
+  glue.ratio.value = 2.4;
+  glue.attack.value = 0.006;
+  glue.release.value = 0.25;
+  const lift = c.createGain();
+  lift.gain.value = LIFT;
+  const ceiling = c.createDynamicsCompressor();
+  ceiling.threshold.value = -7;
+  ceiling.knee.value = 0;
+  ceiling.ratio.value = 20;
+  ceiling.attack.value = 0.001;
+  ceiling.release.value = 0.12;
+  glue.connect(lift).connect(ceiling).connect(c.destination);
   // A small dark room: decaying noise as the impulse, with the top taken off.
   const verb = c.createConvolver();
   const length = Math.floor(c.sampleRate * 2.2);
@@ -141,14 +153,51 @@ let starting: Promise<void> | null = null;
 /** Wakes the engine. Only works inside a click or key, or once the page has had one. */
 function wake() {
   if (!useSound.getState().on) return;
+  // Made inside a click, the engine may already be running; made before one, it waits to be resumed.
   const c = boot();
-  if (c.state === "running") return;
-  wokeAt = performance.now();
-  // Resolves once the browser lets it run.
-  starting = c.resume().then(() => {
+  if (woke && c.state === "running") return;
+  if (!woke) wokeAt = performance.now();
+  const live = () => {
     starting = null;
+    if (woke) return;
+    // The first time sound comes alive on this page, the system is heard waking up and the hum fades in.
+    woke = true;
     hum(true);
-  });
+    play("power");
+  };
+  if (c.state === "running") live();
+  else starting = c.resume().then(live);
+}
+
+let woke = false;
+
+/**
+ * Sound is on but has not been heard yet, or this very touch is the one bringing it to life: the touch
+ * is for the sound, not for whatever else it might mean.
+ */
+export const waiting = () => useSound.getState().on && (!ctx || ctx.state !== "running" || performance.now() - wokeAt < 250);
+
+/** A hundredth of a second of silence, to ask the browser whether this page may already make sound. */
+const HUSH = "data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+
+/**
+ * Some visits may make sound from the start: a reload after a click on the site, or a browser told to
+ * allow it. Playing silence is how to ask without a warning; if it plays, the engine starts at once.
+ */
+function ask() {
+  try {
+    const probe = new Audio(HUSH);
+    probe.volume = 0;
+    void probe.play().then(
+      () => {
+        probe.pause();
+        wake();
+      },
+      () => undefined,
+    );
+  } catch {
+    // No media here: wait for the first touch.
+  }
 }
 
 let listening = false;
@@ -168,7 +217,7 @@ export function startSound() {
   const touch = () => {
     if (!ctx || ctx.state !== "running") wake();
   };
-  for (const type of ["pointerdown", "keydown", "touchend"]) window.addEventListener(type, touch, { capture: true, passive: true });
+  for (const type of ["pointerdown", "keydown", "touchend", "click", "keyup"]) window.addEventListener(type, touch, { capture: true, passive: true });
   document.addEventListener("visibilitychange", () => {
     if (!ctx) return;
     if (document.hidden) void ctx.suspend();
@@ -177,6 +226,7 @@ export function startSound() {
   // Already allowed: a page reached by a click, or a browser that says so.
   const policy = (navigator as Navigator & { getAutoplayPolicy?: (kind: string) => string }).getAutoplayPolicy?.("audiocontext");
   if (navigator.userActivation?.hasBeenActive || policy === "allowed") wake();
+  else if (useSound.getState().on) ask();
 }
 
 export function toggleSound() {
@@ -191,6 +241,7 @@ export function toggleSound() {
   const on = !useSound.getState().on;
   useSound.setState({ on });
   remember(on);
+  woke ||= on;
   if (on)
     void boot()
       .resume()
@@ -512,10 +563,17 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
     whoosh({ dur: 1, at: 0.05, from: -0.4, to: 0.4, f: 500, q: 0.7, level: 0.035 });
     bell({ f: 880, ratio: 2, index: 1.4, at: 0.85, d: 1.1, level: 0.026, pan: 0.5, send: 0.6 });
   },
+  /**
+   * Sound coming on: the system wakes. A low pulse, a sweep up through the band with a carrier riding it, a
+   * run of data across the room, and the Hive's own chord left ringing as the hum fades in under it.
+   */
   power: () => {
-    whoosh({ dur: 0.9, from: -0.3, to: 0.3, f: 2600, q: 1.2, level: 0.03, send: 0.4 });
-    tone({ f: 110, to: 220, glide: 0.6, a: 0.3, d: 0.8, level: 0.04, send: 0.4 });
-    [880, 1108.7, 1318.5, 1760].forEach((f, i) => blip({ f, index: 0.6, at: 0.45 + i * 0.07, d: 0.5 + i * 0.15, level: 0.02, pan: -0.3 + i * 0.2, send: 0.6 }));
+    tone({ f: 62, to: 41, glide: 0.35, a: 0.008, d: 0.5, level: 0.11 });
+    hiss({ kind: "bandpass", f: 7000, q: 6, d: 0.015, level: 0.05 });
+    whoosh({ dur: 0.75, from: -0.5, to: 0.45, f: 5600, q: 1.5, peak: 0.72, level: 0.032, send: 0.35, tone: 720 });
+    tone({ f: 220, to: 1760, glide: 0.55, a: 0.03, d: 0.55, type: "triangle", level: 0.012, send: 0.4 });
+    [880, 987.8, 1108.7, 1318.5, 1480, 1760].forEach((f, i) => blip({ f, index: 0.9, at: 0.3 + i * 0.045, d: 0.07, level: 0.022, pan: -0.5 + i * 0.2, send: 0.3 }));
+    [440, 659.3, 880, 1108.7].forEach((f, i) => blip({ f, index: 0.5, at: 0.62 + i * 0.03, a: 0.02, d: 1.5, level: 0.017, pan: (i - 1.5) * 0.25, send: 0.7 }));
   },
   // Things in flight.
   /** A ticket on its way from a customer (pan) to the agent who takes it (to). amount 1: from the attackers, darker. */
@@ -617,6 +675,13 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
     bell({ f: 880, ratio: 2, index: 0.7, d: 1.1, level: 0.075, pan, send: 0.5 });
     tone({ f: 1760, at: 0.01, d: 0.5, level: 0.02, pan, send: 0.5 });
   },
+  /** The race is over: a last breath of air across the board, a low settle, and the defenders' chord rung out. */
+  finish: (pan) => {
+    whoosh({ dur: 0.9, from: pan + 0.4, to: pan - 0.3, f: 3200, q: 1.3, peak: 0.3, level: 0.03, send: 0.4, tone: 520 });
+    tone({ f: 73.4, to: 55, glide: 0.4, a: 0.01, d: 0.8, level: 0.09, pan });
+    glitch({ n: 6, f: 880, d: 0.22, level: 0.01, cutoff: 3600, pan });
+    [587.3, 740, 880, 1174.7].forEach((f, i) => blip({ f, index: 0.7, at: 0.16 + i * 0.07, a: 0.01, d: 1.6, level: 0.024, pan: pan + (i - 1.5) * 0.2, send: 0.65 }));
+  },
   /** pitch: the round bet on. Early rounds ring high and bright, late ones low; never is a dull knock. */
   bet: (pan, o) => {
     const r = o.pitch ?? 2;
@@ -639,8 +704,21 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
 };
 
 /** The least time between two of the same cue, in seconds, so a burst never piles up into noise. */
-const GAP: Partial<Record<Cue, number>> = { reply: 0.05, ticket: 0.05, detent: 0.02, bet: 0.02, type: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
+const GAP: Partial<Record<Cue, number>> = { power: 2, finish: 1, reply: 0.05, ticket: 0.05, detent: 0.02, bet: 0.02, type: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
 const last = new Map<Cue, number>();
+
+/**
+ * Each cue's level, in dB, measured offline through the bus so every family lands where it belongs
+ * (peaks, one cue alone): the hand about -22 dBFS, data about -18, moments about -13, the story's
+ * turning points about -8. The ceiling holds everything under -6, however many play at once.
+ */
+const TRIM: Partial<Record<Cue, number>> = {
+  press: 17, tab: 5, detent: 16, land: 19, type: 16, round: 21, bet: 12,
+  write: 1, recall: -5, same: 9, reply: 4, ticket: -3, query: 1, patter: 2, reuse: -1,
+  launch: 15, deflect: 11, pass: 6,
+  flip: -3, open: 3, nav: -1, carry: -2, fly: -1, swarm: -2, rewind: 2, version: -2, share: -3, undo: 1, blocked: 1,
+  impact: -3, infect: -4, flag: -4, immune: -4, found: -5, turn: -3, wrong: -5, whole: -4, finish: -3,
+};
 /** Cues that arrive in volleys. Each hit in a burst is a little quieter, so a volley thickens instead of getting loud. */
 const VOLLEY = new Set<Cue>(["launch", "deflect", "pass", "write", "recall", "infect", "ticket", "reply"]);
 const crowd = new Map<Cue, { t: number; n: number }>();
@@ -656,13 +734,14 @@ export function play(cue: Cue, o: CueOptions = {}) {
     return;
   }
   const now = ctx.currentTime;
-  if (now - (last.get(cue) ?? -1) < (GAP[cue] ?? 0.07)) return;
+  if (now - (last.get(cue) ?? -Infinity) < (GAP[cue] ?? 0.07)) return;
   last.set(cue, now);
+  soft = 10 ** ((TRIM[cue] ?? 0) / 20);
   if (VOLLEY.has(cue)) {
     const was = crowd.get(cue);
     const n = (was ? was.n * Math.exp(-(now - was.t) / 0.35) : 0) + 1;
     crowd.set(cue, { t: now, n });
-    soft = (0.8 + Math.random() * 0.4) / Math.sqrt(n);
+    soft *= (0.8 + Math.random() * 0.4) / Math.sqrt(n);
   }
   try {
     CUES[cue](clamp(o.pan ?? 0), o);
@@ -682,7 +761,7 @@ export type Mood = "calm" | "sick" | "well";
 let room_: { out: GainNode; calm: GainNode; sick: GainNode; well: GainNode } | null = null;
 let mood_: Mood = "calm";
 /** How loud the hum is next to the cues. 0 turns it off. */
-const HUM = 0.25;
+const HUM = 0.14;
 
 function breathe(c: AudioContext, into: AudioNode, f: number, type: OscillatorType, level: number, rate: number, depth: number, detune = 0) {
   const osc = c.createOscillator();

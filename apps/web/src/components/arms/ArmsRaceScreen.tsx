@@ -79,17 +79,22 @@ export function ArmsRaceScreen() {
       if (round >= n) {
         setPlaying(false);
         setOver(true);
+        play("finish", { pan: -0.3 });
       } else setRound(round + 1);
     }, roundMs(tried.length));
     return () => clearTimeout(id);
   }, [replay, playing, round, n, tried.length]);
 
+  /** From round 1, as if for the first time: the result is drawn again round by round. */
   const start = () => {
     setStage("replay");
+    setOver(false);
     setRound(1);
     setPlaying(true);
     setAgain((a) => a + 1);
   };
+  /** The last round has been played out: the race is over, and the only way on is to run it again. */
+  const done = over && round >= n && !playing;
   const pick = (r: number) => {
     setPlaying(false);
     if (r === round) setAgain((a) => a + 1);
@@ -161,15 +166,24 @@ export function ArmsRaceScreen() {
         <div className="arms-bar" data-off={!replay}>
           {replay ? (
             <>
-              <button type="button" className="hud-button" onClick={() => (round >= n && !playing ? start() : setPlaying((p) => !p))} aria-label={playing ? "Pause" : "Play"}>
-                {playing ? <Pause size={14} /> : <Play size={14} />}
-              </button>
-              <button type="button" className="hud-button" onClick={start} aria-label="Play from round 1">
-                <RotateCcw size={14} />
-              </button>
+              {done ? (
+                <button type="button" className="hud-button arms-again" onClick={start} data-cue="go">
+                  <RotateCcw size={14} aria-hidden /> Race again
+                </button>
+              ) : (
+                <>
+                  {/* Play goes on from the round on show; only a race that has ended starts over. */}
+                  <button type="button" className="hud-button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? "Pause" : "Play"}>
+                    {playing ? <Pause size={14} /> : <Play size={14} />}
+                  </button>
+                  <button type="button" className="hud-button" onClick={start} aria-label="Start again from round 1" title="Start again from round 1">
+                    <RotateCcw size={14} />
+                  </button>
+                </>
+              )}
               <RoundScrubber n={n} value={shown} crossover={over ? data.crossoverRound : null} bet={called} hover={hoverRound} onHover={setHoverRound} onPick={pick} />
-              <span className="pixel arms-round-n">
-                {String(shown).padStart(2, "0")}/{n}
+              <span className="pixel arms-round-n" data-done={done}>
+                {done ? "Final" : `${String(shown).padStart(2, "0")}/${n}`}
               </span>
             </>
           ) : (
@@ -241,7 +255,20 @@ export function ArmsRaceScreen() {
               </ul>
             )}
             {page === "tree" && <Lanes tactics={data.tactics} records={records} upTo={over ? n : shown} rounds={n} at={hoverRound ?? shown} focus={tactic} family={family} onPoint={setPointed} />}
-            {page === "memory" && <Ledger tactics={data.tactics} records={records} upTo={shown} at={shown} onPoint={setPointed} />}
+            {page === "memory" && (
+              <Ledger
+                tactics={data.tactics}
+                records={records}
+                upTo={shown}
+                at={shown}
+                onPoint={setPointed}
+                onOpen={(t) => {
+                  setFamily(t.family);
+                  setTactic(t.id);
+                  setPage("tree");
+                }}
+              />
+            )}
           </div>
           <footer className="arms-foot">
             {page === "tree" || page === "memory" ? (

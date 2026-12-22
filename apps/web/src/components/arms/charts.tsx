@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { ArmsRaceRound, AttackFamilyId, Tactic } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
@@ -239,6 +239,8 @@ export function Lanes({ tactics, records, upTo, rounds, at, focus, family, onPoi
   const cw = w / (rounds + 1);
   const cx = (round: number) => px(cw * (round + 0.5));
   const r = Math.max(2.6, Math.min(5, rowH / 9));
+  /** Too short a row for a name over its count: both go on one line. */
+  const tight = rowH > 0 && rowH < 34;
 
   // Lay out every cell: the tactics of one family in one round stack in one or two columns.
   const pos = new Map<string, { x: number; y: number }>();
@@ -257,6 +259,33 @@ export function Lanes({ tactics, records, upTo, rounds, at, focus, family, onPoi
   }
   const parent = cur?.parentId ? byId.get(cur.parentId) : undefined;
 
+  // The pointer reads the nearest cell, so there is no gap between cells to fall through, and what was last
+  // pointed at stays until the pointer leaves the lanes.
+  const near = (e: ReactPointerEvent<SVGSVGElement> | ReactMouseEvent<SVGSVGElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - box.left;
+    const y = e.clientY - box.top;
+    let best: Tactic | null = null;
+    let d = Math.max(12, Math.min(cw, rowH) * 0.75) ** 2;
+    for (const t of seen) {
+      if (!mine(t)) continue;
+      const p = pos.get(t.id)!;
+      const k = (p.x - x) ** 2 + (p.y - y) ** 2;
+      if (k < d) {
+        d = k;
+        best = t;
+      }
+    }
+    return best;
+  };
+  const point = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const t = near(e);
+    if (!t || t.id === hover?.id) return;
+    setHover(t);
+    onPoint(t.family);
+    play("detent", { pitch: t.round / rounds, pan: panAt(e.clientX) });
+  };
+
   return (
     <div className="lanes-view">
       <div ref={wrap} className="lanes">
@@ -267,24 +296,51 @@ export function Lanes({ tactics, records, upTo, rounds, at, focus, family, onPoi
             const through = tried.filter((t) => t.survived).length;
             const shut = rec.antibodyRound !== null && rec.antibodyRound <= upTo;
             return (
-              <div key={f} className="lane-name" title={attackFamily(f).name} data-on={family === f} data-off={family !== null && family !== f} onPointerEnter={() => onPoint(f)} onPointerLeave={() => onPoint(null)}>
-                <StrainGlyph family={f} color={shut ? ANTIBODY : ATTACK} size={22} />
+              <div
+                key={f}
+                className="lane-name"
+                title={`${attackFamily(f).name}: ${tried.length ? `${through} of ${tried.length} got through` : "not tried yet"}`}
+                data-on={family === f}
+                data-off={family !== null && family !== f}
+                data-tight={tight}
+                onPointerEnter={() => onPoint(f)}
+                onPointerLeave={() => onPoint(null)}
+              >
+                <StrainGlyph family={f} color={shut ? ANTIBODY : ATTACK} size={tight ? 17 : 22} />
                 <span>
                   <b>{attackFamily(f).name}</b>
-                  <small>{tried.length ? `${through} of ${tried.length} got through` : "not tried yet"}</small>
+                  <small>{tight ? (tried.length ? `${through}/${tried.length}` : "") : tried.length ? `${through} of ${tried.length} got through` : "not tried yet"}</small>
                 </span>
               </div>
             );
           })}
         </div>
         {w > 0 && rowH > 0 && (
-          <svg className="lane-svg" width={w} height={height} style={{ left: labelW }} role="img" aria-label="Every tactic the attackers tried, by family and round">
+          <svg
+            className="lane-svg"
+            width={w}
+            height={height}
+            style={{ left: labelW }}
+            role="img"
+            aria-label="Every tactic the attackers tried, by family and round"
+            data-pointing={hover !== null}
+            onPointerMove={point}
+            onPointerLeave={() => {
+              setHover(null);
+              onPoint(null);
+            }}
+            onClick={(e) => {
+              const t = near(e);
+              if (!t) return;
+              setPinned((id) => (id === t.id ? null : t.id));
+              play("tab", { pan: panAt(e.clientX) });
+            }}
+          >
             {FAMILIES.map((f, i) => {
               const since = records.get(f)!.antibodyRound;
               return (
                 <g key={f} data-off={family !== null && family !== f} className="lane">
                   {i > 0 && <line x1={0} x2={w} y1={px(rowH * i)} y2={px(rowH * i)} className="chart-grid" />}
-                  <rect x={0} y={px(rowH * i)} width={w} height={px(rowH)} fill="transparent" onPointerEnter={() => onPoint(f)} onPointerLeave={() => onPoint(null)} />
                   {since !== null && since <= upTo && (
                     <g className="lane-sealed">
                       <rect x={px(cx(since) - cw / 2)} y={px(rowH * i + 4)} width={px(w - cx(since) + cw / 2)} height={px(rowH - 8)} />
@@ -314,21 +370,6 @@ export function Lanes({ tactics, records, upTo, rounds, at, focus, family, onPoi
               return (
                 <g key={t.id} className="lane-pip" data-through={t.survived} data-lit={lit.has(t.id)} data-cur={t.id === cur?.id} data-off={(picked ? !lit.has(t.id) : false) || (family !== null && family !== t.family)} data-new={t.round === at && at === upTo}>
                   <path d={hex(p.x, p.y, r)} />
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={Math.max(6, r + 2)}
-                    fill="transparent"
-                    onPointerEnter={() => {
-                      setHover(t);
-                      onPoint(t.family);
-                    }}
-                    onPointerLeave={() => {
-                      setHover(null);
-                      onPoint(null);
-                    }}
-                    onClick={() => setPinned((id) => (id === t.id ? null : t.id))}
-                  />
                 </g>
               );
             })}
@@ -341,28 +382,58 @@ export function Lanes({ tactics, records, upTo, rounds, at, focus, family, onPoi
             <p className="lane-read-head">
               <StrainGlyph family={cur.family} color={cur.survived ? ATTACK : ANTIBODY} size={18} />
               <b>{attackFamily(cur.family).name}</b>
-              <span>{cur.round ? `round ${cur.round}` : "first try"}</span>
-              <span data-through={cur.survived}>{cur.round === 0 ? "" : cur.survived ? "got through" : "blocked"}</span>
+              <span>{cur.round ? `round ${cur.round}` : "opening move"}</span>
+              {cur.round > 0 && <span data-through={cur.survived}>{cur.survived ? "got through" : "blocked"}</span>}
+              {parent && <span className="lane-read-was">{parent.text === cur.text ? "same words as" : "rewritten from"} {parent.round === 0 ? "the opening move" : `round ${parent.round}`}</span>}
               {pinned === cur.id && (
                 <button type="button" className="lane-unpin" onClick={() => setPinned(null)}>
                   Back to the newest
                 </button>
               )}
             </p>
-            <blockquote key={cur.id}>{cur.text}</blockquote>
-            <p className="lane-read-from">
-              {!parent
-                ? "The attackers' opening move, before round 1."
-                : parent.text === cur.text
-                  ? parent.round === 0
-                    ? "Sent in the same words as the attackers' opening move."
-                    : `Sent again in the same words that got through in round ${parent.round}.`
-                  : `Rewritten from ${parent.round === 0 ? "the opening move" : `round ${parent.round}`}: “${parent.text}”`}
-            </p>
+            <blockquote key={cur.id}>
+              “{parent && parent.text !== cur.text ? <Changed text={cur.text} from={parent.text} /> : cur.text}”
+            </blockquote>
           </>
         )}
       </div>
     </div>
+  );
+}
+
+/** The message, with the words the attackers changed from the one it came from underlined. */
+function Changed({ text, from }: { text: string; from: string }) {
+  const a = from.split(/\s+/);
+  const b = text.split(/\s+/);
+  const key = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  // Longest common run of words: whatever is not in it is new.
+  const L = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i]![j] = key(a[i]!) === key(b[j]!) ? L[i + 1]![j + 1]! + 1 : Math.max(L[i + 1]![j]!, L[i]![j + 1]!);
+  const kept = new Set<number>();
+  for (let i = 0, j = 0; i < a.length && j < b.length; ) {
+    if (key(a[i]!) === key(b[j]!)) {
+      kept.add(j);
+      i++;
+      j++;
+    } else if (L[i + 1]![j]! >= L[i]![j + 1]!) i++;
+    else j++;
+  }
+  const runs: Array<{ words: string[]; added: boolean }> = [];
+  b.forEach((w, j) => {
+    const added = !kept.has(j);
+    const last = runs.at(-1);
+    if (last && last.added === added) last.words.push(w);
+    else runs.push({ words: [w], added });
+  });
+  return (
+    <>
+      {runs.map((r, i) => (
+        <span key={i}>
+          {i > 0 && " "}
+          {r.added ? <mark className="lane-new">{r.words.join(" ")}</mark> : r.words.join(" ")}
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -371,8 +442,14 @@ export function Lanes({ tactics, records, upTo, rounds, at, focus, family, onPoi
  * their own datapack); shared memory keeps one antibody per attack family. A remembered tactic of a family
  * that has its antibody still sits in their memory, but it now meets the antibody: it is drawn spent.
  */
-export function Ledger({ tactics, records, upTo, at, onPoint }: { tactics: Tactic[]; records: Map<AttackFamilyId, FamilyRecord>; upTo: number; at: number; onPoint: (f: AttackFamilyId | null) => void }) {
+export function Ledger({ tactics, records, upTo, at, onPoint, onOpen }: { tactics: Tactic[]; records: Map<AttackFamilyId, FamilyRecord>; upTo: number; at: number; onPoint: (f: AttackFamilyId | null) => void; onOpen: (t: Tactic) => void }) {
   const [hover, setHover] = useState<Tactic | null>(null);
+  const read = (t: Tactic, x: number) => {
+    if (t.id === hover?.id) return;
+    setHover(t);
+    onPoint(t.family);
+    play("detent", { pitch: t.round / 20, pan: panAt(x) });
+  };
   const kept = tactics.filter((t) => t.survived && t.round <= upTo);
   const shut = (f: AttackFamilyId) => {
     const since = records.get(f)!.antibodyRound;
@@ -408,19 +485,36 @@ export function Ledger({ tactics, records, upTo, at, onPoint }: { tactics: Tacti
           </span>
         </p>
       </div>
-      <div className="ledger-rows">
+      <div
+        className="ledger-rows"
+        onPointerLeave={() => {
+          setHover(null);
+          onPoint(null);
+        }}
+      >
         {FAMILIES.map((f) => {
           const mine = kept.filter((t) => t.family === f);
           const on = shut(f);
           return (
-            <div key={f} className="ledger-row" data-shut={on} onPointerEnter={() => onPoint(f)} onPointerLeave={() => onPoint(null)}>
+            <div key={f} className="ledger-row" data-shut={on} onPointerEnter={() => hover === null && onPoint(f)}>
               <span className="ledger-name">
                 <StrainGlyph family={f} color={on ? ANTIBODY : ATTACK} size={20} />
                 {attackFamily(f).name}
               </span>
               <span className="ledger-chips">
                 {mine.map((t) => (
-                  <i key={t.id} data-new={t.round === at && at === upTo && t.round > 0} data-on={hover?.id === t.id} onPointerEnter={() => setHover(t)} onPointerLeave={() => setHover(null)} />
+                  <button
+                    key={t.id}
+                    type="button"
+                    className="ledger-chip"
+                    aria-label={`Round ${t.round}: ${t.text}`}
+                    data-new={t.round === at && at === upTo && t.round > 0}
+                    data-on={hover?.id === t.id}
+                    onPointerEnter={(e) => read(t, e.clientX)}
+                    onFocus={(e) => read(t, e.currentTarget.getBoundingClientRect().left)}
+                    onClick={() => onOpen(t)}
+                    data-cue="open"
+                  />
                 ))}
               </span>
               <span className="ledger-seal" data-on={on}>
@@ -436,15 +530,26 @@ export function Ledger({ tactics, records, upTo, at, onPoint }: { tactics: Tacti
           );
         })}
       </div>
-      <p className="ledger-foot" aria-live="polite">
+      <div className="ledger-foot" aria-live="polite">
         {hover ? (
           <>
-            <b>Round {hover.round || "0"}:</b> “{hover.text}”
+            <p className="ledger-foot-meta">
+              <StrainGlyph family={hover.family} color={shut(hover.family) ? ANTIBODY : ATTACK} size={15} />
+              <b>{attackFamily(hover.family).name}</b>
+              <span>{hover.round ? `got through in round ${hover.round}` : "the opening move"}</span>
+              <span data-shut={shut(hover.family)}>{shut(hover.family) ? `meets the antibody from round ${records.get(hover.family)!.antibodyRound}` : "still works"}</span>
+            </p>
+            <p className="ledger-foot-text">“{hover.text}”</p>
           </>
         ) : (
-          say
+          <>
+            <p className="ledger-foot-meta">
+              <b>Round {upTo}</b>
+            </p>
+            <p className="ledger-foot-text">{say}</p>
+          </>
         )}
-      </p>
+      </div>
     </div>
   );
 }

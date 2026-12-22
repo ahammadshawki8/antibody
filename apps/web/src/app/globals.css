@@ -4908,6 +4908,19 @@ button.arena-fig:focus-visible .arena-h {
   font-size: 22px;
   line-height: 1;
 }
+/* The race has ended: the count reads Final in gold, and play has become Race again. */
+.arms-round-n[data-done="true"] {
+  color: var(--antibody);
+  text-transform: uppercase;
+}
+.arms-again {
+  flex: none;
+  gap: 7px;
+  padding-inline: 12px 14px;
+  border-color: color-mix(in srgb, var(--antibody) 55%, transparent);
+  color: var(--text-hi);
+  animation: word-in 0.35s var(--ease-out) both;
+}
 
 /* Right: first the judge's own line, then what happened. */
 .forecast,
@@ -5365,12 +5378,14 @@ button.arena-fig:focus-visible .arena-h {
 @keyframes pip-in {
   from { opacity: 0; scale: 0.2; }
 }
-.lane-pip circle {
+.lane-svg[data-pointing="true"] {
   cursor: pointer;
 }
+/* A fixed height: what is read here never moves the lanes above it, so pointing at a cell stays still. */
 .lane-read {
   flex: none;
-  min-height: 92px;
+  height: 90px;
+  overflow: hidden;
   padding: 10px 14px 11px;
   border: 1px solid var(--line);
   background: rgb(8 12 18 / 0.72);
@@ -5407,18 +5422,56 @@ button.arena-fig:focus-visible .arena-h {
   color: var(--text-hi);
 }
 .lane-read blockquote {
+  display: -webkit-box;
+  overflow: hidden;
   margin-top: 5px;
   color: var(--text-hi);
   font-size: 15px;
   line-height: 1.4;
   text-wrap: pretty;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   animation: word-in 0.35s var(--ease-out) both;
 }
-.lane-read-from {
-  margin-top: 3px;
+/* What the attackers changed: the new words, underlined in the colour of how it went. */
+.lane-new {
+  background: none;
+  color: var(--text-hi);
+  text-decoration: underline 2px #ff5c8d;
+  text-underline-offset: 4px;
+}
+.lane-read:has([data-through="false"]) .lane-new {
+  text-decoration-color: var(--antibody);
+}
+.lane-read-head {
+  white-space: nowrap;
+}
+.lane-read-head > * {
+  flex: none;
+}
+.lane-read-was {
+  flex: 0 1 auto !important;
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-read);
+  text-overflow: ellipsis;
+}
+.lane-read-was::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 8px 2px 0;
+  border-radius: 50%;
+  background: var(--text-lo);
+}
+.lane-name[data-tight="true"] > span {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 7px;
+}
+.lane-name[data-tight="true"] b {
   font-size: 13px;
-  line-height: 1.4;
 }
 
 /* Memory: what each side keeps. One row per attack family, read across: their tactics, our antibody. */
@@ -5477,43 +5530,54 @@ button.arena-fig:focus-visible .arena-h {
   font-size: 13.5px;
   white-space: nowrap;
 }
+/* Chips touch, so the pointer never falls into a gap between two; the hexagon is drawn inside each. */
 .ledger-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
 }
-.ledger-chips i {
-  width: 10px;
-  height: 11px;
-  background: var(--infected);
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  cursor: pointer;
-  transition: background 0.6s var(--ease-out);
-}
-/* Meets an antibody: the same gold ring as a blocked tactic. */
-.ledger-chips i {
+.ledger-chip {
   position: relative;
+  width: 14px;
+  height: 16px;
+  padding: 0;
+  cursor: pointer;
 }
-.ledger-chips i::after {
+.ledger-chip::before,
+.ledger-chip::after {
   content: "";
   position: absolute;
-  inset: 1.6px;
-  background: var(--ink-0);
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.ledger-chip::before {
+  inset: 2px;
+  background: var(--infected);
+  transition: background 0.6s var(--ease-out), scale var(--dur-fast) var(--ease-out);
+}
+/* Meets an antibody: the same gold ring as a blocked tactic. */
+.ledger-chip::after {
+  inset: 3.6px;
+  background: var(--ink-0);
   opacity: 0;
   transition: opacity 0.6s var(--ease-out);
 }
-.ledger-row[data-shut="true"] .ledger-chips i {
+.ledger-row[data-shut="true"] .ledger-chip::before {
   background: var(--antibody);
 }
-.ledger-row[data-shut="true"] .ledger-chips i::after {
+.ledger-row[data-shut="true"] .ledger-chip::after {
   opacity: 1;
 }
-.ledger-chips i[data-on="true"],
-.ledger-row[data-shut="true"] .ledger-chips i[data-on="true"] {
+.ledger-chip[data-on="true"]::before {
   background: var(--text-hi);
+  scale: 1.25;
 }
-.ledger-chips i[data-new="true"] {
+.ledger-chip[data-on="true"]::after {
+  scale: 1.25;
+}
+.ledger-chip:focus-visible {
+  outline: 1px solid var(--text-hi);
+  outline-offset: -1px;
+}
+.ledger-chip[data-new="true"]::before {
   animation: chip-in 0.5s var(--ease-out) backwards;
 }
 @keyframes chip-in {
@@ -5541,17 +5605,45 @@ button.arena-fig:focus-visible .arena-h {
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   animation: chip-in 0.6s var(--ease-out) backwards;
 }
+/* A fixed height, for the same reason as the Mutations reading: pointing never moves the rows. */
 .ledger-foot {
+  display: grid;
   flex: none;
-  min-height: 2.8em;
-  color: var(--text-hi);
+  grid-template-rows: 20px auto;
+  align-content: start;
+  gap: 2px;
+  height: calc(22px + 2.8em);
+  overflow: hidden;
   font-size: 14.5px;
   line-height: 1.4;
-  text-wrap: pretty;
 }
-.ledger-foot b {
+.ledger-foot-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-mid);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.ledger-foot-meta b {
+  color: var(--text-hi);
   font-weight: 600;
+}
+.ledger-foot-meta [data-shut="true"] {
+  color: var(--antibody);
+}
+.ledger-foot-meta [data-shut="false"] {
+  color: #ff5c8d;
+}
+.ledger-foot-text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-hi);
+  text-wrap: pretty;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 @media (max-width: 1080px) {
   :is(.arms, .lab) {
@@ -5586,9 +5678,12 @@ button.arena-fig:focus-visible .arena-h {
   .round-fam {
     font-size: 14.5px;
   }
-  .ledger-chips i {
-    width: 12px;
-    height: 13px;
+  .ledger-chip {
+    width: 16px;
+    height: 18px;
+  }
+  .lane-read {
+    height: 96px;
   }
 }
 
