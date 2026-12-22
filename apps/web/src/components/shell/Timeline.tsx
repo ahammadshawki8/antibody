@@ -208,7 +208,7 @@ function Track({ strand }: { strand: Strand }) {
       s.setT(peg.t);
       if (s.speed < 0) s.setSpeed(1);
       s.setPlaying(!waits);
-      play("tick");
+      play("detent", { pitch: peg.u });
       // Off the Hive and the Desk there is nothing to see of it, so it takes you to where there is.
       if (!watching) router.push("/");
     },
@@ -233,7 +233,7 @@ function Track({ strand }: { strand: Strand }) {
           if (d < best) [best, peg] = [d, q];
         }
       }
-      if (peg && peg !== h.peg && h.down) play("tick");
+      if (peg && peg !== h.peg && h.down) play("detent", { pitch: peg.u });
       h.peg = peg;
       h.x = peg ? p.x(peg.u) : Math.max(PAD, Math.min(p.x(1), raw));
       h.t = peg ? peg.t : strand.toT(p.u(h.x));

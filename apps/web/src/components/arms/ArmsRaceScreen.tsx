@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Pause, PencilLine, Play, RotateCcw, Table2 } from "lucide-react";
 import type { ArmsRaceResponse, AttackFamilyId } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
@@ -15,9 +15,10 @@ import { field } from "@/lib/field";
 import { count } from "@/lib/plural";
 import { useShift } from "@/lib/shift";
 import { turningRound } from "@/lib/sketch";
+import { play } from "@/lib/sound";
 import { ArenaView } from "./ArenaView";
 import { Forecast } from "./Forecast";
-import { CoverageStrip, CrossoverChart, MemoryBars, RoundScrubber, StrainTree } from "./charts";
+import { CrossoverChart, Lanes, Ledger, RoundScrubber } from "./charts";
 
 /**
  * Arms Race (Plan 7.1 screen 5): attackers that learn against an immune system that learns, for 20
@@ -44,8 +45,7 @@ export function ArmsRaceScreen() {
   /** Once a replay has reached the end, looking back at single rounds keeps the outcome on screen. */
   const [over, setOver] = useState(false);
   const [again, setAgain] = useState(0);
-  const [guess, setGuess] = useState<{ round: number; value: number } | null>(null);
-  const [page, setPage] = useState<Page>("result");
+  const [page, setPageNow] = useState<Page>("result");
   const [table, setTable] = useState(false);
   const [hoverRound, setHoverRound] = useState<number | null>(null);
   const [pointed, setPointed] = useState<AttackFamilyId | null>(null);
@@ -60,9 +60,9 @@ export function ArmsRaceScreen() {
   // The battle follows the round on show.
   useEffect(() => {
     // The ground behind the battle belongs to the attackers as far as their attacks get through.
-    Object.assign(field, { mode: "front", front: guess ? guess.value : cur.attackSuccess });
-    Object.assign(arena, { shut: shutBy(records, replay ? shown : 0), attack: guess ? guess.value : cur.attackSuccess, memories: cur.attackerMemories });
-  }, [records, replay, shown, cur, guess]);
+    Object.assign(field, { mode: "front", front: cur.attackSuccess });
+    Object.assign(arena, { shut: shutBy(records, replay ? shown : 0), attack: cur.attackSuccess, memories: cur.attackerMemories });
+  }, [records, replay, shown, cur]);
   useEffect(() => {
     fire(byRound[shown]!);
   }, [byRound, shown, again]);
@@ -86,7 +86,6 @@ export function ArmsRaceScreen() {
 
   const start = () => {
     setStage("replay");
-    setGuess(null);
     setRound(1);
     setPlaying(true);
     setAgain((a) => a + 1);
@@ -95,6 +94,11 @@ export function ArmsRaceScreen() {
     setPlaying(false);
     if (r === round) setAgain((a) => a + 1);
     else setRound(r);
+  };
+  /** A view that is put away cannot say the pointer has left it, so changing views lets go of what was pointed at. */
+  const setPage = (p: Page) => {
+    setPointed(null);
+    setPageNow(p);
   };
   const openFamily = (f: AttackFamilyId) => {
     setTactic(null);
@@ -105,10 +109,27 @@ export function ArmsRaceScreen() {
   const mine = sketch ? turningRound(sketch) : null;
   const real = turningRound(data.rounds.map((r) => r.attackSuccess));
   const news = shown > 1 ? cur.antibodies - data.rounds[shown - 2]!.antibodies : cur.antibodies;
+  /** The round the judge called, while the replay is on: the moment it is checked. */
+  const called = replay && sketch && mine !== null ? mine : null;
+
+  // The replay is heard as it goes: a tick per round, a swell when the defenders take over, a bell at the call.
+  const heard = useRef(0);
+  useEffect(() => {
+    if (!replay || !playing || heard.current === shown) return;
+    heard.current = shown;
+    if (shown === real) play("turn");
+    else if (shown === called) play("call", { pan: -0.3 });
+    else play("round", { pan: -0.3 });
+  }, [replay, playing, shown, real, called]);
+
+  const ahead = cur.attackSuccess >= 0.5;
   const head = !replay
-    ? { title: "Who wins the next 20 rounds?", text: "The attackers learn from every attempt. So does Antibody. Draw how many attacks you expect to get through." }
+    ? { title: "Who wins the next 20 rounds?", text: `Both sides learn from every attack. In round 1, ${Math.round(data.rounds[0]!.attackSuccess * 100)}% got through. Call the round from which most attacks fail, or say they never do.` }
     : !over
-      ? { title: "Attackers versus defenders", text: `Round ${shown}: ${count(tried.length, "tactic")} tried, ${through || "none"} ${through > 1 ? "work" : "works"}.${news ? ` Antibody ${cur.antibodies} of 7 is in place.` : ""}` }
+      ? {
+          title: ahead ? "The attackers are ahead" : "The defenders have taken over",
+          text: `Round ${shown}: ${count(tried.length, "tactic")} tried, ${through || "none"} ${through > 1 ? "work" : "works"}.${news ? ` Antibody ${cur.antibodies} of 7 is in place.` : ""}${called === null ? "" : shown < called ? ` You called round ${called}.` : shown > called ? "" : real === called ? " You called this round, and it is." : real !== null && real < called ? ` You called this round. It came in round ${real}.` : " You called this round, but they are still ahead."}`,
+        }
       : {
           title: real === null ? "The attackers keep getting through" : `Attacks mostly fail from round ${real}`,
           text: !sketch ? "Every attack that was caught became a memory, and the memories caught the next one." : mine === real ? "You called it, to the round." : mine === null ? "You thought they never would." : `You said round ${mine}${real !== null ? `, ${count(Math.abs(mine - real), "round")} ${mine > real ? "later" : "earlier"} than it happened` : ""}.`,
@@ -136,7 +157,7 @@ export function ArmsRaceScreen() {
       </header>
 
       <div className="arms-left">
-        <ArenaView data={data} records={records} round={replay ? shown : 1} guess={replay ? null : guess} pointed={pointed} pinned={family} onPoint={setPointed} onPin={openFamily} />
+        <ArenaView data={data} records={records} round={replay ? shown : 1} pointed={pointed} pinned={family} onPoint={setPointed} onPin={openFamily} onShow={replay ? () => setPage("memory") : undefined} />
         <div className="arms-bar" data-off={!replay}>
           {replay ? (
             <>
@@ -146,7 +167,7 @@ export function ArmsRaceScreen() {
               <button type="button" className="hud-button" onClick={start} aria-label="Play from round 1">
                 <RotateCcw size={14} />
               </button>
-              <RoundScrubber n={n} value={shown} crossover={over ? data.crossoverRound : null} hover={hoverRound} onHover={setHoverRound} onPick={pick} />
+              <RoundScrubber n={n} value={shown} crossover={over ? data.crossoverRound : null} bet={called} hover={hoverRound} onHover={setHoverRound} onPick={pick} />
               <span className="pixel arms-round-n">
                 {String(shown).padStart(2, "0")}/{n}
               </span>
@@ -160,7 +181,6 @@ export function ArmsRaceScreen() {
       {!replay ? (
         <Forecast
           rounds={data.rounds}
-          onDraw={setGuess}
           onDone={(line) => {
             useShift.setState({ sketch: line });
             setOver(false);
@@ -186,7 +206,7 @@ export function ArmsRaceScreen() {
                 <RoundTable data={data} shown={shown} upTo={over ? n : shown} />
               ) : (
                 <>
-                  <CrossoverChart rounds={data.rounds} crossover={data.crossoverRound} upTo={over ? n : shown} at={shown} sketch={sketch} done={over} onPick={pick} hover={hoverRound} onHover={setHoverRound} />
+                  <CrossoverChart rounds={data.rounds} crossover={data.crossoverRound} upTo={over ? n : shown} at={shown} sketch={sketch} bet={called} done={over} onPick={pick} hover={hoverRound} onHover={setHoverRound} />
                   {over && <Tickets data={data} records={records} mine={sketch ? mine : undefined} real={real} at={shown} onPick={pick} onPoint={setPointed} />}
                 </>
               ))}
@@ -207,6 +227,7 @@ export function ArmsRaceScreen() {
                         setTactic(t.id);
                         setPage("tree");
                       }}
+                      data-cue="open"
                     >
                       <StrainGlyph family={t.family} color={t.survived ? "var(--infected)" : "var(--antibody)"} size={30} />
                       <span className="round-text">
@@ -219,25 +240,23 @@ export function ArmsRaceScreen() {
                 ))}
               </ul>
             )}
-            {page === "tree" && <StrainTree tactics={data.tactics} upTo={over ? n : shown} rounds={n} focus={tactic} family={pointed ?? family} hoverRound={hoverRound ?? shown} onPoint={setPointed} />}
-            {page === "memory" && (
-              <>
-                <h3 className="growth-label">What the attackers remember</h3>
-                <MemoryBars rounds={data.rounds} upTo={over ? n : shown} hover={hoverRound} onHover={setHoverRound} onPick={pick} />
-                <h3 className="growth-label">Attacks that have an antibody</h3>
-                <CoverageStrip rounds={data.rounds} records={records} upTo={over ? n : shown} hover={hoverRound} onHover={setHoverRound} onPick={pick} />
-              </>
-            )}
+            {page === "tree" && <Lanes tactics={data.tactics} records={records} upTo={over ? n : shown} rounds={n} at={hoverRound ?? shown} focus={tactic} family={family} onPoint={setPointed} />}
+            {page === "memory" && <Ledger tactics={data.tactics} records={records} upTo={shown} at={shown} onPoint={setPointed} />}
           </div>
           <footer className="arms-foot">
-            {page === "tree" ? (
+            {page === "tree" || page === "memory" ? (
               <>
                 <span>
-                  <i className="key-dot" aria-hidden /> got through
+                  <i className="key-dot" aria-hidden /> {page === "tree" ? "got through" : "still works"}
                 </span>
                 <span>
-                  <i className="key-ring" aria-hidden /> blocked
+                  <i className={page === "tree" ? "key-ring" : "key-spent"} aria-hidden /> {page === "tree" ? "blocked" : "meets an antibody"}
                 </span>
+                {page === "tree" && (
+                  <span>
+                    <i className="key-sealed" aria-hidden /> has an antibody
+                  </span>
+                )}
               </>
             ) : page === "result" ? (
               <button type="button" className="hud-button" data-active={table} onClick={() => setTable((t) => !t)}>

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { ExternalLink, RotateCcw } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { AttackFamilyId, EvalRow, LabResponse, ModelVersion } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { tilt } from "@/components/ui/Tilt";
 import type { Fate } from "@/lib/bench";
+import { panAt, play } from "@/lib/sound";
 
 export const f3 = (v: number) => v.toFixed(3).replace(/^0/, "");
 export const ms = (v: number) => (v < 1 ? `${v.toFixed(1)} ms` : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`);
@@ -38,6 +39,8 @@ export function Deck({ lab, rows, open, onOpen, onPoint }: { lab: LabResponse; r
 
 function Card({ lab, row, rows, open, onOpen, onPoint }: { lab: LabResponse; row: EvalRow; rows: EvalRow[]; open: boolean; onOpen: (name: string) => void; onPoint: (fates: Fate[] | null) => void }) {
   const [back, setBack] = useState(false);
+  // A card put back in the hand is face up again the next time it is opened.
+  if (!open && back) setBack(false);
   const at = lab.versions.findIndex((v) => row.name === `Immune ${v.version}`);
   const version = lab.versions[at] as ModelVersion | undefined;
   const before = rows.find((r) => at > 0 && r.name === `Immune ${lab.versions[at - 1]!.version}`);
@@ -45,7 +48,7 @@ function Card({ lab, row, rows, open, onOpen, onPoint }: { lab: LabResponse; row
   return (
     <article className="rcard" data-open={open} data-ours={!!version} data-none={row.f1 === 0} data-back={open && back} style={{ ["--score" as string]: row.f1 } as CSSProperties} {...(open ? tilt : {})}>
       {!open && (
-        <button type="button" className="rcard-spine" onClick={() => onOpen(row.name)} aria-label={`${row.name}, score ${f3(row.f1)}. Put it on the bench`}>
+        <button type="button" className="rcard-spine" data-cue="open" onClick={() => onOpen(row.name)} aria-label={`${row.name}, score ${f3(row.f1)}. Put it on the bench`}>
           <i className="rcard-bar" aria-hidden />
           <span className="pixel">{row.f1 ? f3(row.f1) : "0"}</span>
           <b>{short(row.name)}</b>
@@ -60,8 +63,9 @@ function Card({ lab, row, rows, open, onOpen, onPoint }: { lab: LabResponse; row
                 <p>{version ? (taught ? `Learned from ${taught} more attacks` : "Our first version") : WHAT[row.name]}</p>
               </div>
               {version && (
-                <button type="button" className="rcard-flip" onClick={() => setBack(true)} aria-label={`Turn the card over: how ${row.name} was trained`} title="Turn over">
-                  <RotateCcw size={15} aria-hidden />
+                <button type="button" className="rcard-flip" data-cue="flip" onClick={() => setBack(true)} aria-label={`Turn the card over: how ${row.name} was trained`}>
+                  How it learned
+                  <i className="rcard-flip-icon" aria-hidden />
                 </button>
               )}
             </header>
@@ -114,7 +118,11 @@ function Rail({ name, of, scale = line, text, rows, row, onOpen, onPoint, onLeav
         setNear(null);
         onLeave?.();
       }}
-      onClick={() => near && onOpen(near.name)}
+      onClick={(e) => {
+        if (!near) return;
+        play("open", { pan: panAt(e.clientX) });
+        onOpen(near.name);
+      }}
     >
       <p>
         <span>{near ? short(near.name) : name}</span>
@@ -176,8 +184,9 @@ function Training({ lab, version, at, shown, onBack }: { lab: LabResponse; versi
           <h2>How {version.version} learned</h2>
           <p>Based on {version.base}</p>
         </div>
-        <button type="button" className="rcard-flip" onClick={onBack} aria-label="Turn the card back" title="Turn back">
-          <RotateCcw size={15} aria-hidden />
+        <button type="button" className="rcard-flip" data-cue="flip" onClick={onBack} aria-label="Turn the card back to its scores">
+          <ArrowLeft size={14} aria-hidden />
+          Scores
         </button>
       </header>
       <ol className="taught">

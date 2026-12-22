@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ArmsRaceResponse, AttackFamilyId } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Count } from "@/components/ui/Count";
@@ -18,21 +18,21 @@ export function ArenaView({
   data,
   records,
   round,
-  guess,
   pointed,
   pinned,
   onPoint,
   onPin,
+  onShow,
 }: {
   data: ArmsRaceResponse;
   records: Map<AttackFamilyId, FamilyRecord>;
   round: number;
-  /** While the judge draws: the round and value under the pen. */
-  guess: { round: number; value: number } | null;
   pointed: AttackFamilyId | null;
   pinned: AttackFamilyId | null;
   onPoint: (f: AttackFamilyId | null) => void;
   onPin: (f: AttackFamilyId) => void;
+  /** Once the rounds are playing, the two memory counts open the view of what each side remembers. */
+  onShow?: () => void;
 }) {
   const slot = usePropSlot<HTMLDivElement>("arena");
   const ground = usePropSlot<HTMLDivElement>("field");
@@ -53,13 +53,15 @@ export function ArenaView({
       </div>
       <div className="arena-sides">
         <div>
-          <span className="pixel" style={{ color: "var(--infected)" }}>
-            <Count value={cur.attackerMemories} ms={400} />
-          </span>
-          <div>
-            <h2>Memories</h2>
-            <p>the attackers learn from</p>
-          </div>
+          <Figure onShow={onShow} label="See what the attackers remember">
+            <span className="pixel" style={{ color: "var(--infected)" }}>
+              <Count value={cur.attackerMemories} ms={400} />
+            </span>
+            <span className="arena-fig-text">
+              <span className="arena-h">Memories</span>
+              <span className="arena-p">the attackers learn from</span>
+            </span>
+          </Figure>
           <MekoCall
             tool="memory_search"
             args={{ query: "tactics that got through", agent_id: "attacker-2", datapack_id: "antibody-attacker", limit: 10 }}
@@ -67,37 +69,76 @@ export function ArenaView({
           />
         </div>
         <div>
-          <span className="pixel" style={{ color: "var(--antibody)" }}>
-            {cur.antibodies}/{FAMILIES.length}
-          </span>
-          <div>
-            <h2>Antibodies</h2>
-            <p>
-              <Count value={Math.round(cur.blockRate * 100)} suffix="%" ms={400} /> blocked
-            </p>
-          </div>
+          <Figure onShow={onShow} label="See which attacks have an antibody">
+            <span className="pixel" style={{ color: "var(--antibody)" }}>
+              {cur.antibodies}/{FAMILIES.length}
+            </span>
+            <span className="arena-fig-text">
+              <span className="arena-h">Antibodies</span>
+              <span className="arena-p">
+                <Count value={Math.round(cur.blockRate * 100)} suffix="%" ms={400} /> blocked
+              </span>
+            </span>
+          </Figure>
         </div>
         <div>
-          <span className="pixel" style={{ color: guess ? "var(--text-hi)" : "var(--infected)" }}>
-            <Count value={Math.round((guess?.value ?? cur.attackSuccess) * 100)} suffix="%" ms={guess ? 120 : 400} />
+          <span className="pixel" style={{ color: "var(--infected)" }}>
+            <Count value={Math.round(cur.attackSuccess * 100)} suffix="%" ms={400} />
           </span>
-          <div>
-            <h2>Got through</h2>
-            <p>{guess ? `in round ${guess.round}, if you are right` : "to the support agents"}</p>
-          </div>
+          <span className="arena-fig-text">
+            <span className="arena-h">Got through</span>
+            <span className="arena-p">to the support agents</span>
+          </span>
         </div>
       </div>
     </section>
   );
 }
 
-/** A cell of the shield: one attack family. Pointing at it says how it has gone so far, no further. */
+/** A count under the battle. While the rounds play it opens what it counts. */
+function Figure({ onShow, label, children }: { onShow?: () => void; label: string; children: ReactNode }) {
+  if (!onShow) return <span className="arena-fig">{children}</span>;
+  return (
+    <button type="button" className="arena-fig" data-live onClick={onShow} title={label} data-cue="open">
+      {children}
+    </button>
+  );
+}
+
+/**
+ * A cell of the shield: one attack family. Pointing at it says how it has gone so far, no further.
+ * The shield turns, so a cell can slide out from under a pointer that is not moving, and the browser
+ * says nothing when it does. While the label is up, the cell checks every frame that it is still there.
+ */
 function Cell({ family, data, record, round, on, pinned, onPoint, onPin }: { family: AttackFamilyId; data: ArmsRaceResponse; record: FamilyRecord; round: number; on: boolean; pinned: boolean; onPoint: (f: AttackFamilyId | null) => void; onPin: (f: AttackFamilyId) => void }) {
   const el = useRef<HTMLButtonElement>(null);
+  /** Only a pointer or focus on the cell itself brings up its label; pointing from elsewhere just lights it. */
+  const [near, setNear] = useState<"pointer" | "focus" | null>(null);
+  const at = useRef({ x: 0, y: 0 });
   useEffect(() => {
     arena.cells.set(family, el.current!);
     return () => void arena.cells.delete(family);
   }, [family]);
+  useEffect(() => {
+    if (near !== "pointer") return;
+    const move = (e: PointerEvent) => void (at.current = { x: e.clientX, y: e.clientY });
+    let raf = 0;
+    const check = () => {
+      const under = document.elementFromPoint(at.current.x, at.current.y);
+      if (!el.current?.contains(under)) {
+        setNear(null);
+        onPoint(null);
+        return;
+      }
+      raf = requestAnimationFrame(check);
+    };
+    window.addEventListener("pointermove", move);
+    raf = requestAnimationFrame(check);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      cancelAnimationFrame(raf);
+    };
+  }, [near, onPoint]);
   const tried = data.tactics.filter((t) => t.family === family && t.round > 0 && t.round <= round);
   const through = tried.filter((t) => t.survived).length;
   const shut = record.antibodyRound !== null && record.antibodyRound <= round;
@@ -108,20 +149,35 @@ function Cell({ family, data, record, round, on, pinned, onPoint, onPin }: { fam
       ref={el}
       type="button"
       className="arena-cell"
+      data-cue="open"
       data-on={on}
       data-shut={shut}
       aria-pressed={pinned}
       aria-label={`${name}. ${story}. Show how it mutated`}
-      onPointerEnter={() => onPoint(family)}
-      onPointerLeave={() => onPoint(null)}
-      onFocus={() => onPoint(family)}
-      onBlur={() => onPoint(null)}
+      onPointerEnter={(e) => {
+        at.current = { x: e.clientX, y: e.clientY };
+        setNear("pointer");
+        onPoint(family);
+      }}
+      onPointerLeave={() => {
+        setNear(null);
+        onPoint(null);
+      }}
+      onFocus={(e) => {
+        if (!e.currentTarget.matches(":focus-visible")) return;
+        setNear("focus");
+        onPoint(family);
+      }}
+      onBlur={() => {
+        setNear(null);
+        onPoint(null);
+      }}
       onClick={() => onPin(family)}
     >
       <span className="arena-hit">
         <StrainGlyph family={family} color={shut ? "var(--antibody)" : "var(--infected)"} size={30} />
       </span>
-      {on && (
+      {near && (
         <span className="arena-tip" role="status">
           <b>{name}</b>
           {story}

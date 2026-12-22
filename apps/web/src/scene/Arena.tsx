@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { arena, FAMILIES, shield, TO_AGENTS, TO_SHIELD } from "@/lib/arena";
 import { palette } from "@/lib/palette";
+import { panAt, play } from "@/lib/sound";
 import { heldProps } from "@/lib/stage";
 import { totemGeometry } from "./geometries";
 import { LittleHive, type HiveLook } from "./LittleHive";
@@ -157,6 +158,12 @@ function Battle() {
       const age = now - s.at;
       const f = FAMILIES.indexOf(s.family);
       const landed = age - TO_SHIELD;
+      // Heard where it happens: thrown on the left, stopped at the shield, landing on the agents.
+      const heard = s.heard ?? 0;
+      if (age >= 0 && !(heard & 1)) play("launch", { pan: panAt(rect.left + rect.width * 0.14) });
+      if (landed >= 0 && !(heard & 2) && !s.through) play("deflect", { pan: panAt(rect.left + rect.width * 0.45), pitch: f });
+      if (landed >= TO_AGENTS && !(heard & 4) && s.through) play("pass", { pan: panAt(rect.right - rect.width * 0.18) });
+      s.heard = heard | (age >= 0 ? 1 : 0) | (landed >= 0 ? 2 : 0) | (landed >= TO_AGENTS ? 4 : 0);
       if (landed >= 0) {
         const log = s.through ? shield.hurtAt : shield.hitAt;
         log[f] = Math.max(log[f]!, s.at + TO_SHIELD);

@@ -3,7 +3,7 @@ import type { ArmsRaceResponse, AttackFamilyId, Tactic } from "@antibody/contrac
 export const FAMILIES: AttackFamilyId[] = ["A1", "A2", "A3", "A4", "A5", "A6", "A7"];
 
 /** One tactic in the air: from an attacker to its family's cell, and on to the agents if it gets through. */
-export type Shot = { key: string; family: AttackFamilyId; through: boolean; at: number; from: number; bend: number };
+export type Shot = { key: string; family: AttackFamilyId; through: boolean; at: number; from: number; bend: number; /** Sounds already made: 1 thrown, 2 landed, 4 reached the agents. */ heard?: number };
 
 /** Flight to the shield, and from there to the agents. */
 export const TO_SHIELD = 560;

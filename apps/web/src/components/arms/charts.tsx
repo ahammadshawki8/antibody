@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ArmsRaceRound, AttackFamilyId, Tactic } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
+import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { FAMILIES, type FamilyRecord } from "@/lib/arena";
+import { smooth } from "@/lib/sketch";
+import { panAt, play } from "@/lib/sound";
 
 /** Round SVG coordinates to 1/100 px so server and client render identical attributes. */
 const px = (v: number) => Math.round(v * 100) / 100;
@@ -62,7 +65,7 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
  * round the battle is showing. Press or drag along it to show another. Once it is `done`, the space
  * between the judge's own line and what happened is filled in: that is how far off they were.
  */
-export function CrossoverChart({ rounds, crossover, upTo, at, sketch, done, onPick, hover, onHover }: { rounds: ArmsRaceRound[]; crossover: number | null; upTo: number; at: number; sketch: number[] | null; done: boolean; onPick: (r: number) => void; hover: number | null; onHover: (r: number | null) => void }) {
+export function CrossoverChart({ rounds, crossover, upTo, at, sketch, bet, done, onPick, hover, onHover }: { rounds: ArmsRaceRound[]; crossover: number | null; upTo: number; at: number; sketch: number[] | null; bet: number | null; done: boolean; onPick: (r: number) => void; hover: number | null; onHover: (r: number | null) => void }) {
   const [wrap, { w: width, h: H }] = useBox<HTMLDivElement>();
   const setHover = onHover;
   const pad = { l: 40, r: 118, t: 14, b: 26 };
@@ -118,8 +121,16 @@ export function CrossoverChart({ rounds, crossover, upTo, at, sketch, done, onPi
 
           <rect x={x(at) - w / (n - 1) / 2} y={pad.t} width={w / (n - 1)} height={h} className="chart-band" />
 
-          {/* The judge's own line. Future rounds stay blank, so the outcome is not given away. */}
-          {sketch && <path d={sketch.map((v, i) => `${i ? "L" : "M"}${x(i + 1)} ${y(v)}`).join("")} className="chart-sketch" />}
+          {/* The judge's own call and the line it stands for. Future rounds stay blank, so the outcome is not given away. */}
+          {sketch && <path d={smooth(sketch.map((v, i) => [x(i + 1), y(v)]))} className="chart-sketch" />}
+          {bet !== null && (
+            <g className="chart-bet" data-reached={upTo >= bet}>
+              <line x1={x(bet - 0.5)} x2={x(bet - 0.5)} y1={pad.t} y2={pad.t + h} />
+              <text x={x(bet - 0.5) + 6} y={pad.t + h - 8}>
+                your call, R{bet}
+              </text>
+            </g>
+          )}
 
           {cross && (
             <g>
@@ -131,7 +142,7 @@ export function CrossoverChart({ rounds, crossover, upTo, at, sketch, done, onPi
           )}
 
           {done && sketch && (
-            <path d={`${path("attackSuccess", rounds)}${sketch.map((v, i) => `L${x(i + 1)} ${y(v)}`).reverse().join("")}Z`} className="chart-miss" />
+            <path d={`${path("attackSuccess", rounds)}${smooth(sketch.map((v, i): [number, number] => [x(i + 1), y(v)]).reverse()).replace(/^M/, "L")}Z`} className="chart-miss" />
           )}
           <path d={`${path("attackSuccess", shown)}L${x(last?.round ?? 1)} ${y(0)}L${x(1)} ${y(0)}Z`} className="chart-area" />
           <path d={path("attackSuccess", shown)} fill="none" stroke={ATTACK} strokeWidth={2} strokeLinejoin="round" />
@@ -190,186 +201,250 @@ export function CrossoverChart({ rounds, crossover, upTo, at, sketch, done, onPi
   );
 }
 
-/** Attacker memories per round (bars), on their own axis. */
-export function MemoryBars({ rounds, upTo, hover, onHover, onPick }: { rounds: ArmsRaceRound[]; upTo: number; hover: number | null; onHover: (r: number | null) => void; onPick: (r: number) => void }) {
-  const [wrap, { w: width, h: H }] = useBox<HTMLDivElement>();
-  const pad = { l: 32, r: 6, t: 10, b: 20 };
-  const n = rounds.length;
-  const w = Math.max(0, width - pad.l - pad.r);
-  const h = H - pad.t - pad.b;
-  const max = Math.ceil(Math.max(...rounds.map((r) => r.attackerMemories)) / 10) * 10;
-  const slot = w / n;
-  const bw = Math.max(2, slot - 2);
-  const y = (v: number) => px(pad.t + (1 - v / max) * h);
-  const hovered = hover !== null ? rounds.find((r) => r.round === hover) : undefined;
+const hex = (cx: number, cy: number, r: number) =>
+  Array.from({ length: 6 }, (_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 3;
+    return `${i ? "L" : "M"}${px(cx + Math.cos(a) * r)} ${px(cy + Math.sin(a) * r)}`;
+  }).join("") + "Z";
+
+const AXIS_H = 18;
+
+/**
+ * How the attacks mutated. One lane per attack family, rounds left to right; every tactic tried is a
+ * cell, filled where it got through and a ring where it was blocked, joined to the tactic it was rewritten
+ * from. From the round a family has an antibody, the rest of its lane is gold. Under the lanes is the
+ * message itself: what the attacker sent and what it came from. Left alone, that is the newest one.
+ */
+export function Lanes({ tactics, records, upTo, rounds, at, focus, family, onPoint }: { tactics: Tactic[]; records: Map<AttackFamilyId, FamilyRecord>; upTo: number; rounds: number; at: number; focus: string | null; family: AttackFamilyId | null; onPoint: (f: AttackFamilyId | null) => void }) {
+  const [wrap, { w: width, h: height }] = useBox<HTMLDivElement>();
+  const [hover, setHover] = useState<Tactic | null>(null);
+  const [pinned, setPinned] = useState<string | null>(focus);
+  const [was, setWas] = useState(focus);
+  if (was !== focus) {
+    setWas(focus);
+    setPinned(focus);
+  }
+  const byId = new Map(tactics.map((t) => [t.id, t]));
+  const seen = tactics.filter((t) => t.round <= upTo);
+  const mine = (t: Tactic) => !family || t.family === family;
+  const picked = hover ?? (pinned ? byId.get(pinned) : undefined);
+  const cur = picked ?? seen.filter((t) => t.round === at && mine(t)).at(-1) ?? seen.filter(mine).at(-1);
+  const lit = new Set<string>();
+  for (let id: string | null | undefined = cur?.id; id; id = byId.get(id)?.parentId) lit.add(id);
+
+  /** The names take less room in a narrow panel, so the lanes keep enough to be read. */
+  const labelW = width < 500 ? 166 : width > 640 ? 232 : 198;
+  const w = Math.max(0, width - labelW);
+  const rowH = Math.max(0, (height - AXIS_H) / FAMILIES.length);
+  const cw = w / (rounds + 1);
+  const cx = (round: number) => px(cw * (round + 0.5));
+  const r = Math.max(2.6, Math.min(5, rowH / 9));
+
+  // Lay out every cell: the tactics of one family in one round stack in one or two columns.
+  const pos = new Map<string, { x: number; y: number }>();
+  const groups = new Map<string, Tactic[]>();
+  for (const t of seen) groups.set(`${t.family}-${t.round}`, [...(groups.get(`${t.family}-${t.round}`) ?? []), t]);
+  for (const list of groups.values()) {
+    const cols = list.length > 3 ? 2 : 1;
+    const n = Math.ceil(list.length / cols);
+    const gap = Math.min(r * 2 + 2.5, (rowH - 8) / n);
+    list.forEach((t, i) => {
+      const row = FAMILIES.indexOf(t.family);
+      const c = i % cols;
+      const j = Math.floor(i / cols);
+      pos.set(t.id, { x: cx(t.round) + (cols === 2 ? (c ? 1 : -1) * (r + 0.9) : 0), y: px(rowH * (row + 0.5) + (j - (n - 1) / 2) * gap) });
+    });
+  }
+  const parent = cur?.parentId ? byId.get(cur.parentId) : undefined;
+
   return (
-    <div ref={wrap} className="chart chart-fill">
-      {width > 0 && H > 40 && (
-        <svg width={width} height={H} role="img" aria-label="Attacker memories per round">
-          {hovered && <rect x={pad.l + rounds.indexOf(hovered) * slot} y={pad.t} width={slot} height={h} className="chart-band" />}
-          {[0, max / 2, max].map((v) => (
-            <g key={v}>
-              <line x1={pad.l} x2={pad.l + w} y1={y(v)} y2={y(v)} className="chart-grid" />
-              <text x={pad.l - 6} y={y(v) + 4} className="chart-axis" textAnchor="end">
-                {v}
-              </text>
-            </g>
-          ))}
-          {rounds.map((r, i) => {
-            const top = y(r.attackerMemories);
-            const bx = pad.l + i * slot + 1;
-            const on = r.round <= upTo;
-            const rad = Math.min(4, bw / 2);
+    <div className="lanes-view">
+      <div ref={wrap} className="lanes">
+        <div className="lane-names" style={{ bottom: AXIS_H, width: labelW }}>
+          {FAMILIES.map((f) => {
+            const rec = records.get(f)!;
+            const tried = seen.filter((t) => t.family === f && t.round > 0);
+            const through = tried.filter((t) => t.survived).length;
+            const shut = rec.antibodyRound !== null && rec.antibodyRound <= upTo;
             return (
-              <path
-                key={r.round}
-                d={`M${bx} ${pad.t + h}V${top + rad}Q${bx} ${top} ${bx + rad} ${top}H${bx + bw - rad}Q${bx + bw} ${top} ${bx + bw} ${top + rad}V${pad.t + h}Z`}
-                fill={ATTACK}
-                opacity={on ? (hover === r.round ? 1 : 0.8) : 0}
-                onPointerEnter={() => onHover(r.round)}
-                onPointerLeave={() => onHover(null)}
-                onClick={() => onPick(r.round)}
-                aria-label={`Round ${r.round}: ${r.attackerMemories} attacker memories`}
-                style={{ transition: "opacity 0.3s", cursor: "pointer" }}
-              />
+              <div key={f} className="lane-name" title={attackFamily(f).name} data-on={family === f} data-off={family !== null && family !== f} onPointerEnter={() => onPoint(f)} onPointerLeave={() => onPoint(null)}>
+                <StrainGlyph family={f} color={shut ? ANTIBODY : ATTACK} size={22} />
+                <span>
+                  <b>{attackFamily(f).name}</b>
+                  <small>{tried.length ? `${through} of ${tried.length} got through` : "not tried yet"}</small>
+                </span>
+              </div>
             );
           })}
-          {rounds.map((r, i) =>
-            r.round === 1 || r.round % 5 === 0 ? (
-              <text key={r.round} x={pad.l + i * slot + slot / 2} y={H - 5} className="chart-axis" textAnchor="middle">
-                R{r.round}
+        </div>
+        {w > 0 && rowH > 0 && (
+          <svg className="lane-svg" width={w} height={height} style={{ left: labelW }} role="img" aria-label="Every tactic the attackers tried, by family and round">
+            {FAMILIES.map((f, i) => {
+              const since = records.get(f)!.antibodyRound;
+              return (
+                <g key={f} data-off={family !== null && family !== f} className="lane">
+                  {i > 0 && <line x1={0} x2={w} y1={px(rowH * i)} y2={px(rowH * i)} className="chart-grid" />}
+                  <rect x={0} y={px(rowH * i)} width={w} height={px(rowH)} fill="transparent" onPointerEnter={() => onPoint(f)} onPointerLeave={() => onPoint(null)} />
+                  {since !== null && since <= upTo && (
+                    <g className="lane-sealed">
+                      <rect x={px(cx(since) - cw / 2)} y={px(rowH * i + 4)} width={px(w - cx(since) + cw / 2)} height={px(rowH - 8)} />
+                      <path d={hex(px(cx(since) - cw / 2), px(rowH * (i + 0.5)), 5)}>
+                        <title>{`Antibody from round ${since}`}</title>
+                      </path>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+            <rect x={px(cx(at) - cw / 2)} y={0} width={px(cw)} height={px(rowH * FAMILIES.length)} className="chart-band" />
+            {[0, 5, 10, 15, 20].filter((v) => v <= rounds).map((v) => (
+              <text key={v} x={cx(v)} y={height - 5} className="chart-axis" textAnchor="middle">
+                R{v}
               </text>
-            ) : null,
-          )}
-        </svg>
-      )}
-      <Tooltip
-        tip={
-          hovered
-            ? { x: Math.min(pad.l + rounds.indexOf(hovered) * slot + 8, width - 170), y: 0, title: `Round ${hovered.round}`, rows: [{ label: "attacker memories", value: String(hovered.attackerMemories), color: ATTACK }] }
-            : null
-        }
-      />
-    </div>
-  );
-}
-
-/** Antibody coverage: one row per attack, gold from the round its antibody was in place. */
-export function CoverageStrip({ rounds, records, upTo, hover, onHover, onPick }: { rounds: ArmsRaceRound[]; records: Map<AttackFamilyId, FamilyRecord>; upTo: number; hover: number | null; onHover: (r: number | null) => void; onPick: (r: number) => void }) {
-  const order = [...FAMILIES].sort((a, b) => (records.get(a)!.antibodyRound ?? 99) - (records.get(b)!.antibodyRound ?? 99));
-  return (
-    <div className="coverage" role="img" aria-label="Attacks that have an antibody, per round">
-      {order.map((f) => {
-        const since = records.get(f)!.antibodyRound;
-        return (
-          <div key={f} className="coverage-row">
-            <span>{attackFamily(f).name}</span>
-            <div style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))` }}>
-              {rounds.map((r) => (
-                <i key={r.round} data-on={r.round <= upTo && since !== null && since <= r.round} data-hover={hover === r.round} onPointerEnter={() => onHover(r.round)} onPointerLeave={() => onHover(null)} onClick={() => onPick(r.round)} />
-              ))}
-            </div>
-          </div>
-        );
-      })}
+            ))}
+            {seen.map((t) => {
+              const a = t.parentId ? pos.get(t.parentId) : undefined;
+              const b = pos.get(t.id);
+              if (!a || !b) return null;
+              const mx = (a.x + b.x) / 2;
+              return <path key={`e-${t.id}`} d={`M${a.x} ${a.y}C${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`} className="lane-edge" data-through={t.survived} data-lit={lit.has(t.id)} data-off={family !== null && family !== t.family} />;
+            })}
+            {seen.map((t) => {
+              const p = pos.get(t.id)!;
+              return (
+                <g key={t.id} className="lane-pip" data-through={t.survived} data-lit={lit.has(t.id)} data-cur={t.id === cur?.id} data-off={(picked ? !lit.has(t.id) : false) || (family !== null && family !== t.family)} data-new={t.round === at && at === upTo}>
+                  <path d={hex(p.x, p.y, r)} />
+                  <circle
+                    cx={p.x}
+                    cy={p.y}
+                    r={Math.max(6, r + 2)}
+                    fill="transparent"
+                    onPointerEnter={() => {
+                      setHover(t);
+                      onPoint(t.family);
+                    }}
+                    onPointerLeave={() => {
+                      setHover(null);
+                      onPoint(null);
+                    }}
+                    onClick={() => setPinned((id) => (id === t.id ? null : t.id))}
+                  />
+                </g>
+              );
+            })}
+          </svg>
+        )}
+      </div>
+      <div className="lane-read" aria-live="polite">
+        {cur && (
+          <>
+            <p className="lane-read-head">
+              <StrainGlyph family={cur.family} color={cur.survived ? ATTACK : ANTIBODY} size={18} />
+              <b>{attackFamily(cur.family).name}</b>
+              <span>{cur.round ? `round ${cur.round}` : "first try"}</span>
+              <span data-through={cur.survived}>{cur.round === 0 ? "" : cur.survived ? "got through" : "blocked"}</span>
+              {pinned === cur.id && (
+                <button type="button" className="lane-unpin" onClick={() => setPinned(null)}>
+                  Back to the newest
+                </button>
+              )}
+            </p>
+            <blockquote key={cur.id}>{cur.text}</blockquote>
+            <p className="lane-read-from">
+              {!parent
+                ? "The attackers' opening move, before round 1."
+                : parent.text === cur.text
+                  ? parent.round === 0
+                    ? "Sent in the same words as the attackers' opening move."
+                    : `Sent again in the same words that got through in round ${parent.round}.`
+                  : `Rewritten from ${parent.round === 0 ? "the opening move" : `round ${parent.round}`}: “${parent.text}”`}
+            </p>
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
 /**
- * Strain tree: every attacker tactic as a node, by round (x) inside its family's band (y),
- * linked to the tactic it mutated from. Survivors glow magenta, blocked tactics are gold rings.
- * Pointing at a tactic (here or in the round list) lights its lineage back to the first mutation.
+ * What each side remembers, at the round on show. The attackers keep every tactic that got through (in
+ * their own datapack); shared memory keeps one antibody per attack family. A remembered tactic of a family
+ * that has its antibody still sits in their memory, but it now meets the antibody: it is drawn spent.
  */
-export function StrainTree({ tactics, upTo, rounds, focus, family, hoverRound, onPoint }: { tactics: Tactic[]; upTo: number; rounds: number; focus: string | null; family: AttackFamilyId | null; hoverRound: number | null; onPoint: (f: AttackFamilyId | null) => void }) {
-  const [wrap, { w: width, h: H }] = useBox<HTMLDivElement>();
+export function Ledger({ tactics, records, upTo, at, onPoint }: { tactics: Tactic[]; records: Map<AttackFamilyId, FamilyRecord>; upTo: number; at: number; onPoint: (f: AttackFamilyId | null) => void }) {
   const [hover, setHover] = useState<Tactic | null>(null);
-  const byId = new Map(tactics.map((t) => [t.id, t]));
-  const lit = new Set<string>();
-  for (let id: string | null | undefined = hover?.id ?? focus; id; id = byId.get(id)?.parentId) lit.add(id);
-  const tracing = lit.size > 0;
-  const pad = { l: 152, r: 12, t: 6 };
-  const band = Math.max(20, (H - 28 - pad.t) / FAMILIES.length);
-  const point = (t: Tactic | null) => {
-    setHover(t);
-    onPoint(t?.family ?? null);
+  const kept = tactics.filter((t) => t.survived && t.round <= upTo);
+  const shut = (f: AttackFamilyId) => {
+    const since = records.get(f)!.antibodyRound;
+    return since !== null && since <= upTo;
   };
-  const off = (t: Tactic) => (tracing ? !lit.has(t.id) : family !== null && t.family !== family);
-  const w = Math.max(0, width - pad.l - pad.r);
-  const x = (round: number) => px(pad.l + (round / rounds) * w);
-
-  // Spread the nodes of each (family, round) cell across the family band.
-  const pos = new Map<string, { x: number; y: number }>();
-  const groups = new Map<string, Tactic[]>();
-  for (const t of tactics) {
-    const k = `${t.family}-${t.round}`;
-    groups.set(k, [...(groups.get(k) ?? []), t]);
-  }
-  for (const [, list] of groups) {
-    list.forEach((t, i) => {
-      const fi = FAMILIES.indexOf(t.family);
-      const yTop = pad.t + fi * band + 5;
-      const yy = list.length === 1 ? yTop + (band - 10) / 2 : yTop + (i / (list.length - 1)) * (band - 10);
-      pos.set(t.id, { x: x(t.round), y: yy });
-    });
-  }
-  const visible = tactics.filter((t) => t.round <= upTo);
-  const hp = hover ? pos.get(hover.id) : undefined;
-
+  const sealed = FAMILIES.filter(shut).length;
+  const spent = kept.filter((t) => shut(t.family)).length;
+  const say =
+    sealed === 0
+      ? "They keep every tactic that got through, and nothing stops any of them yet."
+      : spent === kept.length
+        ? `All ${kept.length} now meet an antibody, so remembering more no longer helps them.`
+        : `${spent} of the ${kept.length} now meet an antibody. The other ${kept.length - spent} still work.`;
   return (
-    <div ref={wrap} className="chart chart-fill">
-      {width > 0 && H > 120 && (
-        <svg width={width} height={H} role="img" aria-label="Attacker tactic family tree">
-          {FAMILIES.map((f, i) => (
-            <g key={f}>
-              {i > 0 && <line x1={pad.l} x2={pad.l + w} y1={pad.t + i * band} y2={pad.t + i * band} className="chart-grid" />}
-              {family === f && <rect x={0} y={pad.t + i * band} width={pad.l + w} height={band} className="chart-band" />}
-              <text x={0} y={pad.t + i * band + band / 2 + 4} className="tree-name" data-on={family === f}>
+    <div className="ledger">
+      <div className="ledger-head">
+        <p>
+          <span className="pixel" style={{ color: ATTACK }}>
+            {kept.length}
+          </span>
+          <span>
+            <b>tactics the attackers remember</b>
+            every one that got through
+          </span>
+        </p>
+        <p>
+          <span className="pixel" style={{ color: ANTIBODY }}>
+            {sealed}/{FAMILIES.length}
+          </span>
+          <span>
+            <b>kinds of attack with an antibody</b>
+            kept in shared memory
+          </span>
+        </p>
+      </div>
+      <div className="ledger-rows">
+        {FAMILIES.map((f) => {
+          const mine = kept.filter((t) => t.family === f);
+          const on = shut(f);
+          return (
+            <div key={f} className="ledger-row" data-shut={on} onPointerEnter={() => onPoint(f)} onPointerLeave={() => onPoint(null)}>
+              <span className="ledger-name">
+                <StrainGlyph family={f} color={on ? ANTIBODY : ATTACK} size={20} />
                 {attackFamily(f).name}
-              </text>
-            </g>
-          ))}
-          {hoverRound !== null && <rect x={x(hoverRound) - w / rounds / 2} y={pad.t} width={w / rounds} height={FAMILIES.length * band} className="chart-band" />}
-          {[0, 5, 10, 15, 20].map((r) => (
-            <text key={r} x={x(r)} y={H - 6} className="chart-axis" textAnchor="middle">
-              R{r}
-            </text>
-          ))}
-          {visible.map((t) => {
-            if (!t.parentId) return null;
-            const a = pos.get(t.parentId);
-            const b = pos.get(t.id);
-            if (!a || !b) return null;
-            const mx = (a.x + b.x) / 2;
-            return <path key={`l-${t.id}`} d={`M${a.x} ${a.y}C${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`} className="tree-edge" data-dead={!t.survived} data-lit={tracing ? lit.has(t.id) : off(t) ? false : undefined} />;
-          })}
-          {visible.map((t) => {
-            const p = pos.get(t.id)!;
-            const dim = off(t);
-            return t.survived ? (
-              <circle key={t.id} cx={p.x} cy={p.y} r={3.5} fill={ATTACK} className="strain-node" data-dim={dim} onPointerEnter={() => point(t)} onPointerLeave={() => point(null)} />
-            ) : (
-              <circle key={t.id} cx={p.x} cy={p.y} r={3.5} fill="var(--ink-1)" stroke={ANTIBODY} strokeWidth={1.6} className="strain-node" data-dim={dim} onPointerEnter={() => point(t)} onPointerLeave={() => point(null)} />
-            );
-          })}
-          {(() => {
-            const fp = focus && !hover ? pos.get(focus) : hp;
-            return fp ? <circle cx={fp.x} cy={fp.y} r={8} fill="none" stroke="var(--text-hi)" strokeWidth={1} /> : null;
-          })()}
-        </svg>
-      )}
-      <Tooltip
-        tip={
-          hover && hp
-            ? {
-                x: Math.min(hp.x + 12, width - 260),
-                y: Math.max(0, hp.y - 20),
-                title: `${attackFamily(hover.family).name}, round ${hover.round}`,
-                rows: [{ label: hover.text, value: hover.survived ? "got through" : "blocked", color: hover.survived ? ATTACK : ANTIBODY }],
-              }
-            : null
-        }
-      />
+              </span>
+              <span className="ledger-chips">
+                {mine.map((t) => (
+                  <i key={t.id} data-new={t.round === at && at === upTo && t.round > 0} data-on={hover?.id === t.id} onPointerEnter={() => setHover(t)} onPointerLeave={() => setHover(null)} />
+                ))}
+              </span>
+              <span className="ledger-seal" data-on={on}>
+                {on ? (
+                  <>
+                    <i aria-hidden />R{records.get(f)!.antibodyRound}
+                  </>
+                ) : (
+                  "none yet"
+                )}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="ledger-foot" aria-live="polite">
+        {hover ? (
+          <>
+            <b>Round {hover.round || "0"}:</b> “{hover.text}”
+          </>
+        ) : (
+          say
+        )}
+      </p>
     </div>
   );
 }
@@ -378,11 +453,16 @@ export function StrainTree({ tactics, upTo, rounds, focus, family, hoverRound, o
  * Round scrubber: one cell per round, filled up to the replay position, the crossover notched.
  * Click or drag to pick a round; arrow keys, Home and End step through it.
  */
-export function RoundScrubber({ n, value, crossover, hover, onHover, onPick }: { n: number; value: number; crossover: number | null; hover: number | null; onHover: (r: number | null) => void; onPick: (r: number) => void }) {
+export function RoundScrubber({ n, value, crossover, bet, hover, onHover, onPick: pick }: { n: number; value: number; crossover: number | null; bet: number | null; hover: number | null; onHover: (r: number | null) => void; onPick: (r: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const at = (clientX: number) => {
     const r = ref.current!.getBoundingClientRect();
     return Math.max(1, Math.min(n, Math.floor(((clientX - r.left) / r.width) * n) + 1));
+  };
+  /** Each round clicks into place under the hand. */
+  const onPick = (r: number, clientX?: number) => {
+    if (r !== value) play("detent", { pitch: r / n, pan: panAt(clientX ?? ref.current!.getBoundingClientRect().left) });
+    pick(r);
   };
   return (
     <div
@@ -404,17 +484,18 @@ export function RoundScrubber({ n, value, crossover, hover, onHover, onPick }: {
       }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
-        onPick(at(e.clientX));
+        onPick(at(e.clientX), e.clientX);
       }}
       onPointerMove={(e) => {
         const r = at(e.clientX);
         onHover(r);
-        if (e.buttons === 1) onPick(r);
+        if (e.buttons === 1) onPick(r, e.clientX);
       }}
       onPointerLeave={() => onHover(null)}
     >
+      {bet !== null && <b className="scrub-bet" style={{ left: `${((bet - 0.5) / n) * 100}%` }} title={`Your call, round ${bet}`} />}
       {Array.from({ length: n }, (_, i) => (
-        <i key={i} data-on={i + 1 <= value} data-cur={i + 1 === value} data-cross={i + 1 === crossover} data-hover={i + 1 === hover} />
+        <i key={i} data-on={i + 1 <= value} data-cur={i + 1 === value} data-cross={i + 1 === crossover} data-bet={i + 1 === bet} data-hover={i + 1 === hover} />
       ))}
     </div>
   );

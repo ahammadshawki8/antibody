@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Table2 } from "lucide-react";
 import type { AttackFamilyId, EvalRow, LabResponse } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
@@ -11,6 +11,7 @@ import { FAMILIES, shield } from "@/lib/arena";
 import { bench, countsOf, FATES, sort, type Counts, type Fate, type Split } from "@/lib/bench";
 import { useLab } from "@/lib/data";
 import { reducedMotion } from "@/lib/go";
+import { play } from "@/lib/sound";
 import { usePropSlot } from "@/lib/stage";
 import { Deck, f3, ms, usdPer1k } from "./Deck";
 
@@ -49,16 +50,23 @@ export function LabScreen() {
     const next = models[at + 1];
     if (!next) return;
     const id = window.setTimeout(() => {
+      play("version", { pan: 0.45 });
       setOpen(next);
       if (next === best) setAuto(false);
     }, STEP_MS[at] ?? 1900);
     return () => clearTimeout(id);
   }, [auto, open, models, best]);
 
+  const before = useRef<Counts | null>(null);
   useEffect(() => {
     const tested = new Set<AttackFamilyId>(FAMILIES.filter((f) => lab.heldOutFamilies.includes(f) === (split === "held_out")));
     Object.assign(shield, { closed: row.recall, tested, ours: row.kind === "model" });
     sort(counts);
+    // The beads that change sides are heard as glass grains, more of them the more that move.
+    const was = before.current;
+    const moved = was ? FATES.reduce((m, f) => m + Math.abs(counts[f] - was[f]), 0) / 2 : 400;
+    before.current = counts;
+    if (moved > 0) play("patter", { pan: -0.45, amount: 6 + Math.sqrt(moved) * 1.6 });
   }, [row, counts, lab, split]);
   useEffect(
     () => () => {
@@ -118,7 +126,8 @@ export function LabScreen() {
         </div>
       </section>
 
-      <section className="arms-side" aria-label="Report cards">
+      {/* Touching the cards takes over from the first-visit run through the versions, so nothing closes under the hand. */}
+      <section className="arms-side" aria-label="Report cards" onPointerDownCapture={() => setAuto(false)} onFocusCapture={() => setAuto(false)}>
         {table ? <EvalTable rows={rows} open={open} onOpen={pick} /> : <Deck lab={lab} rows={rows} open={open} onOpen={pick} onPoint={setHot} />}
         <footer className="arms-foot">
           <button type="button" className="hud-button" data-active={table} onClick={() => setTable((t) => !t)}>

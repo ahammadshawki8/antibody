@@ -79,6 +79,12 @@ export function ImmunityScreen() {
   /** On the shelves: the memory being pointed at once everything is decided. */
   const [seen, setSeen] = useState<number | null>(null);
   const wrong = items.filter((i) => i.kind === "candidate" && i.risky === (i.at === "shared"));
+  // Everything decided: shared memory closes round the gap, or the gap stays open where something is missing.
+  const ended = useRef(done);
+  useEffect(() => {
+    if (done && !ended.current) play(wrong.length ? "same" : "whole");
+    ended.current = done;
+  }, [done, wrong.length]);
 
   // Show the Hive at this screen's own moment. The story clock stays where the judge left it.
   useEffect(() => {
@@ -122,7 +128,7 @@ export function ImmunityScreen() {
       gate.entering = null;
       if (side === "vault") gate.sealedAt = performance.now();
       else Object.assign(gate, { sharedAt: performance.now(), sharedTone: item.kind === "antibody" ? "immune" : item.risky ? "infected" : "healthy" });
-      play(side === "vault" ? "seal" : item.kind === "antibody" ? "immune" : item.risky ? "infect" : "reuse");
+      play(side === "vault" ? "seal" : item.kind === "antibody" ? "immune" : item.risky ? "wrong" : "share", { pan: side === "vault" ? -0.5 : 0.5 });
       if (item.kind === "antibody") {
         // Long enough to see it reach the agents, then out to the real Hive where it takes effect.
         router.prefetch("/");
@@ -543,7 +549,7 @@ function After({ item, more, onUndo, onNext }: { item: Item; more: boolean; onUn
   return (
     <div className="gate-after">
       {undo && (
-        <button type="button" className={wrong ? "go-button" : "quiet-button"} onClick={onUndo}>
+        <button type="button" className={wrong ? "go-button" : "quiet-button"} data-cue="undo" onClick={onUndo}>
           {wrong && <RotateCcw size={15} aria-hidden />} Take it back
         </button>
       )}

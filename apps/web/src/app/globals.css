@@ -4602,40 +4602,45 @@ button.socket:focus-visible {
   color: var(--text-hi);
   font-weight: 500;
 }
+/* Legend keys wear the same hex as the cells they explain. */
 .key-dot,
-.key-ring {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.key-ring,
+.key-spent,
+.key-sealed {
+  position: relative;
+  width: 10px;
+  height: 11px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 .key-dot {
   background: var(--infected);
 }
 .key-ring {
-  border: 1.5px solid var(--antibody);
+  background: var(--antibody);
 }
-.tree-edge {
-  fill: none;
-  stroke: rgb(255 45 111 / 0.45);
-  stroke-width: 1.2;
-  transition: opacity var(--dur-fast) var(--ease-out), stroke var(--dur-fast) var(--ease-out);
+.key-ring::after {
+  content: "";
+  position: absolute;
+  inset: 1.6px;
+  background: var(--ink-0);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
-.tree-edge[data-dead="true"] {
-  stroke: rgb(255 216 138 / 0.3);
+.key-spent {
+  background: var(--antibody);
 }
-.tree-edge[data-lit="false"] {
-  opacity: 0.12;
+.key-spent::after {
+  content: "";
+  position: absolute;
+  inset: 1.6px;
+  background: var(--ink-0);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
-.tree-edge[data-lit="true"] {
-  stroke: var(--text-hi);
-  stroke-width: 1.8;
-}
-.strain-node {
-  cursor: pointer;
-  transition: opacity var(--dur-fast) var(--ease-out);
-}
-.strain-node[data-dim="true"] {
-  opacity: 0.25;
+.key-sealed {
+  width: 18px;
+  height: 11px;
+  border: 1px solid rgb(255 216 138 / 0.45);
+  background: rgb(255 216 138 / 0.1);
+  clip-path: none;
 }
 
 /* ---------- Arms Race: the battle, and what it added up to ---------- */
@@ -4825,17 +4830,48 @@ button.socket:focus-visible {
   font-size: 33px;
   line-height: 1;
 }
-.arena-sides h2 {
+.arena-fig {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.arena-fig-text {
+  display: flex;
+  flex-direction: column;
+}
+.arena-h {
   color: var(--text-hi);
   font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
 }
-.arena-sides p {
+.arena-p {
   white-space: nowrap;
   color: var(--text-read);
   font-size: 13.5px;
   line-height: 1.35;
+}
+/* While the rounds play, a count opens what it counts: it lifts and underlines its name like a link. */
+button.arena-fig {
+  margin: -6px -8px;
+  padding: 6px 8px;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+button.arena-fig .arena-h {
+  text-decoration: underline;
+  text-decoration-color: rgb(154 168 179 / 0.4);
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--dur-fast) var(--ease-out);
+}
+button.arena-fig:hover,
+button.arena-fig:focus-visible {
+  background: rgb(22 32 43 / 0.7);
+}
+button.arena-fig:hover .arena-h,
+button.arena-fig:focus-visible .arena-h {
+  text-decoration-color: var(--text-hi);
 }
 .arms-bar {
   display: flex;
@@ -4900,6 +4936,7 @@ button.socket:focus-visible {
   stroke-width: 1;
 }
 .pad-side {
+  transition: opacity var(--dur-fast) var(--ease-out);
   fill: var(--text-mid);
   font-family: var(--font-text);
   font-size: 15px;
@@ -4932,19 +4969,6 @@ button.socket:focus-visible {
 }
 .pad-head {
   fill: var(--text-hi);
-}
-.pad-invite path {
-  fill: none;
-  stroke: var(--text-hi);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-dasharray: 400;
-  animation: pad-invite 2.6s var(--ease-in-out) infinite;
-}
-@keyframes pad-invite {
-  0% { stroke-dashoffset: 400; opacity: 0.9; }
-  55% { stroke-dashoffset: 0; opacity: 0.9; }
-  100% { stroke-dashoffset: 0; opacity: 0; }
 }
 .scrub {
   flex: 1;
@@ -5032,6 +5056,7 @@ button.socket:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 .arms-seed {
   margin-left: auto;
@@ -5093,53 +5118,422 @@ button.socket:focus-visible {
 .round-list li[data-survived="true"] .round-tag {
   color: #ff5c8d;
 }
-.tree-name {
-  fill: var(--text-mid);
-  font-family: var(--font-text);
-  font-size: 13px;
+/* The call: one round on the half line. Pointing previews it dotted; letting go sets it solid. */
+/* Never: the attackers keep their lead to the end, so it wears their colour. */
+.pad-never {
+  fill: rgb(255 45 111 / 0.06);
+  stroke: rgb(255 45 111 / 0.3);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
 }
-.tree-name[data-on="true"] {
+.pad-tick {
+  stroke: var(--text-lo);
+  stroke-width: 1;
+}
+.pad-tick[data-on="true"] {
+  stroke: var(--text-hi);
+  stroke-width: 2;
+}
+.pad-line-was {
+  opacity: 0.28;
+}
+.pad-call[data-preview="true"] .pad-line {
+  stroke-dasharray: 1 7;
+}
+.pad-goal {
+  stroke: var(--text-hi);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.5;
+}
+.pad-handle {
+  fill: var(--ink-0);
+  stroke: var(--text-hi);
+  stroke-width: 2.5;
+}
+.pad-call:not([data-preview="true"]) .pad-handle {
   fill: var(--text-hi);
-  font-weight: 600;
 }
-.growth-label {
-  flex: none;
-  margin-bottom: 6px;
-  color: var(--text-hi);
-  font-size: 15px;
-  font-weight: 600;
+.pad-tag {
+  fill: var(--ink-1);
+  stroke: var(--text-hi);
+  stroke-width: 1;
 }
-.chart + .growth-label {
-  margin-top: 14px;
+.pad-call[data-preview="true"] .pad-tag {
+  stroke: var(--text-mid);
+  stroke-dasharray: 2 3;
 }
-.coverage {
-  flex: none;
+.pad-tag-text {
+  fill: var(--text-hi);
+  font-size: 22px;
+}
+/* Before any call, a ghost of the handle slides along the line it moves on. */
+.pad-invite {
+  fill: none;
+  stroke: var(--text-hi);
+  stroke-width: 2;
+  animation: pad-invite 3.6s var(--ease-in-out) infinite;
+}
+@keyframes pad-invite {
+  0%, 100% { translate: 0 0; opacity: 0.25; }
+  50% { translate: var(--span) 0; opacity: 0.8; }
+}
+.chart-bet line {
+  stroke: var(--text-hi);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.5;
+}
+.chart-bet text {
+  fill: var(--text-hi);
+  stroke: var(--ink-0);
+  stroke-width: 4px;
+  paint-order: stroke;
+  font-family: var(--font-data);
+  font-variation-settings: "wdth" 87.5;
+  font-size: 11px;
+}
+.chart-bet[data-reached="true"] line {
+  opacity: 0.9;
+}
+.scrub {
+  position: relative;
+}
+.scrub-bet {
+  position: absolute;
+  top: -8px;
+  width: 9px;
+  height: 7px;
+  translate: -50% 0;
+  background: var(--text-hi);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* Mutations: one lane per attack family, and the message itself underneath. */
+.lanes-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.lanes {
+  position: relative;
+  flex: 1;
+  min-height: 150px;
+}
+.lane-names {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: grid;
-  gap: 3px;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
 }
-.coverage-row {
-  display: grid;
-  grid-template-columns: 152px 1fr;
+.lane-name {
+  display: flex;
   align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding-right: 10px;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.lane-name > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.lane-name b {
+  overflow: hidden;
+  color: var(--text-hi);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lane-name small {
+  color: var(--text-mid);
+  font-family: var(--font-data);
+  font-variation-settings: "wdth" 87.5;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.lane-name em {
+  color: var(--antibody);
+  font-style: normal;
+}
+@media (max-width: 1340px) {
+  .lane-name {
+    gap: 7px;
+  }
+  .lane-name b {
+    font-size: 12.5px;
+  }
+  .ledger-row {
+    grid-template-columns: 172px minmax(0, 1fr) 56px;
+  }
+  .ledger-name {
+    font-size: 12.5px;
+  }
+  /* The legend needs the footer here; the seed is still said under the result. */
+  .arms-foot:has(.key-dot) .arms-seed {
+    display: none;
+  }
+}
+.lane-name[data-on="true"] b {
+  font-weight: 600;
+}
+.lane-name[data-off="true"],
+.lane[data-off="true"] {
+  opacity: 0.4;
+}
+.lane-svg {
+  position: absolute;
+  top: 0;
+  overflow: visible;
+}
+.lane-sealed rect {
+  fill: rgb(255 216 138 / 0.06);
+  stroke: rgb(255 216 138 / 0.2);
+  stroke-width: 1;
+}
+.lane-sealed path {
+  fill: var(--antibody);
+  cursor: help;
+}
+.lane-edge {
+  fill: none;
+  stroke: rgb(255 45 111 / 0.34);
+  stroke-width: 1;
+  pointer-events: none;
+}
+.lane-edge[data-through="false"] {
+  stroke: rgb(255 216 138 / 0.26);
+}
+.lane-edge[data-lit="true"] {
+  stroke: var(--text-hi);
+  stroke-width: 1.6;
+}
+.lane-edge[data-off="true"] {
+  opacity: 0.2;
+}
+.lane-pip {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.lane-pip path {
+  fill: var(--infected);
+  pointer-events: none;
+}
+.lane-pip[data-through="false"] path {
+  fill: var(--ink-1);
+  stroke: var(--antibody);
+  stroke-width: 1.4;
+}
+.lane-pip[data-lit="true"] path {
+  stroke: var(--text-hi);
+  stroke-width: 1.4;
+}
+.lane-pip[data-cur="true"] path {
+  stroke-width: 2.2;
+}
+.lane-pip[data-off="true"] {
+  opacity: 0.22;
+}
+.lane-pip[data-new="true"] path {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pip-in 0.5s var(--ease-out) backwards;
+}
+@keyframes pip-in {
+  from { opacity: 0; scale: 0.2; }
+}
+.lane-pip circle {
+  cursor: pointer;
+}
+.lane-read {
+  flex: none;
+  min-height: 92px;
+  padding: 10px 14px 11px;
+  border: 1px solid var(--line);
+  background: rgb(8 12 18 / 0.72);
+}
+.lane-read-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--text-mid);
   font-size: 13px;
-  line-height: 15px;
+  line-height: 1.3;
 }
-.coverage-row > div {
-  display: grid;
-  gap: 2px;
+.lane-read-head b {
+  color: var(--text-hi);
+  font-weight: 600;
 }
-.coverage-row i {
-  height: 13px;
-  background: var(--ink-3);
+.lane-read-head [data-through="true"] {
+  color: #ff5c8d;
+  font-weight: 600;
+}
+.lane-read-head [data-through="false"] {
+  color: var(--antibody);
+  font-weight: 600;
+}
+.lane-unpin {
+  margin-left: auto;
+  color: var(--text-read);
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
-  transition: background 0.3s var(--ease-out);
 }
-.coverage-row i[data-on="true"] {
+.lane-unpin:hover {
+  color: var(--text-hi);
+}
+.lane-read blockquote {
+  margin-top: 5px;
+  color: var(--text-hi);
+  font-size: 15px;
+  line-height: 1.4;
+  text-wrap: pretty;
+  animation: word-in 0.35s var(--ease-out) both;
+}
+.lane-read-from {
+  margin-top: 3px;
+  color: var(--text-read);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* Memory: what each side keeps. One row per attack family, read across: their tactics, our antibody. */
+.ledger {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.ledger-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.ledger-head p {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ledger-head .pixel {
+  font-size: 33px;
+  line-height: 1;
+}
+.ledger-head span:last-child {
+  display: flex;
+  flex-direction: column;
+  color: var(--text-read);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.ledger-head b {
+  color: var(--text-hi);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.ledger-rows {
+  display: grid;
+  flex: 1;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  min-height: 0;
+}
+.ledger-row {
+  display: grid;
+  grid-template-columns: 198px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.ledger-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  overflow: hidden;
+  color: var(--text-hi);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.ledger-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.ledger-chips i {
+  width: 10px;
+  height: 11px;
+  background: var(--infected);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  cursor: pointer;
+  transition: background 0.6s var(--ease-out);
+}
+/* Meets an antibody: the same gold ring as a blocked tactic. */
+.ledger-chips i {
+  position: relative;
+}
+.ledger-chips i::after {
+  content: "";
+  position: absolute;
+  inset: 1.6px;
+  background: var(--ink-0);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-out);
+}
+.ledger-row[data-shut="true"] .ledger-chips i {
   background: var(--antibody);
 }
-.coverage-row i[data-hover="true"] {
-  outline: 1px solid rgb(233 239 243 / 0.45);
+.ledger-row[data-shut="true"] .ledger-chips i::after {
+  opacity: 1;
+}
+.ledger-chips i[data-on="true"],
+.ledger-row[data-shut="true"] .ledger-chips i[data-on="true"] {
+  background: var(--text-hi);
+}
+.ledger-chips i[data-new="true"] {
+  animation: chip-in 0.5s var(--ease-out) backwards;
+}
+@keyframes chip-in {
+  from { scale: 0; }
+  60% { scale: 1.4; }
+}
+.ledger-seal {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  color: var(--text-lo);
+  font-family: var(--font-data);
+  font-variation-settings: "wdth" 87.5;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.ledger-seal[data-on="true"] {
+  color: var(--antibody);
+}
+.ledger-seal i {
+  width: 14px;
+  height: 16px;
+  background: var(--antibody);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  animation: chip-in 0.6s var(--ease-out) backwards;
+}
+.ledger-foot {
+  flex: none;
+  min-height: 2.8em;
+  color: var(--text-hi);
+  font-size: 14.5px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.ledger-foot b {
+  color: var(--text-mid);
+  font-weight: 600;
 }
 @media (max-width: 1080px) {
   :is(.arms, .lab) {
@@ -5157,23 +5551,26 @@ button.socket:focus-visible {
   .arena-sides .pixel {
     font-size: 44px;
   }
-  .arena-sides h2 {
+  .arena-h {
     font-size: 18px;
   }
-  .arena-sides p,
+  .arena-p,
   .arms-bar p,
   .forecast-foot p,
-  .round-text {
+  .round-text,
+  .lane-read blockquote,
+  .ledger-foot {
     font-size: 16px;
   }
-  .tree-name,
-  .coverage-row,
+  .lane-name b,
+  .ledger-name,
   .arms-foot,
   .round-fam {
     font-size: 14.5px;
   }
-  .coverage-row i {
-    height: 16px;
+  .ledger-chips i {
+    width: 12px;
+    height: 13px;
   }
 }
 
@@ -5388,11 +5785,22 @@ button.socket:focus-visible {
 .rcard-back {
   transform: rotateY(180deg);
 }
+/* Name and the turn-over button share the top line; what the card is runs the full width under them. */
 .rcard-face header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+}
+.rcard-face header > div {
+  display: contents;
+}
+.rcard-face header p {
+  grid-column: 1 / -1;
+}
+.rcard-face header > button {
+  grid-row: 1;
+  grid-column: 2;
 }
 .rcard-face h2 {
   color: var(--text-hi);
@@ -5408,22 +5816,39 @@ button.socket:focus-visible {
   font-size: 13.5px;
   line-height: 1.35;
 }
+/* Says what is on the back, and its little card turns over first when pointed at. */
 .rcard-flip {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
-  margin: -2px 8px 0 0;
-  border: 1px solid var(--line);
-  color: var(--text-mid);
-  cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), rotate 0.5s var(--ease-out);
-}
-.rcard-flip:hover {
-  border-color: var(--card-tone);
+  gap: 8px;
+  height: 30px;
+  margin: -1px 12px 0 0;
+  padding: 0 10px 0 11px;
+  border: 1px solid color-mix(in srgb, var(--card-tone) 40%, var(--line));
   color: var(--text-hi);
-  rotate: -90deg;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+.rcard-flip:hover,
+.rcard-flip:focus-visible {
+  border-color: var(--card-tone);
+  background: color-mix(in srgb, var(--card-tone) 10%, transparent);
+}
+.rcard-flip-icon {
+  width: 10px;
+  height: 13px;
+  border: 1.5px solid currentColor;
+  background: linear-gradient(to right, transparent 50%, color-mix(in srgb, var(--card-tone) 55%, transparent) 50%);
+  transform: perspective(40px) rotateY(0deg);
+  transition: transform 0.5s var(--ease-out);
+}
+.rcard-flip:hover .rcard-flip-icon,
+.rcard-flip:focus-visible .rcard-flip-icon {
+  transform: perspective(40px) rotateY(180deg);
 }
 .rcard-score {
   display: flex;
@@ -5642,6 +6067,23 @@ a.taught-link {
 @media (max-width: 1280px) {
   .deck {
     --spine: 42px;
+  }
+}
+/* A narrow card keeps its name on one line beside the turn-over button. */
+@media (max-width: 1340px) {
+  .rcard-face {
+    padding-inline: 15px;
+  }
+  .rcard-face h2 {
+    font-size: 19px;
+    white-space: nowrap;
+  }
+  .rcard-flip {
+    gap: 6px;
+    height: 28px;
+    margin-right: 10px;
+    padding: 0 8px;
+    font-size: 11.5px;
   }
 }
 @media (min-width: 1600px) and (min-height: 850px) {

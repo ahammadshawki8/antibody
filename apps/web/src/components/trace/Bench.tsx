@@ -52,7 +52,7 @@ export function Bench({ run, setRun, cleared, onClear, onContinue }: { run: Run 
     timer.current = window.setTimeout(() => {
       setRun({ id: a.memoryId, state: "done" });
       recordRun(a.memoryId);
-      play(a.flipped ? "flip" : "same");
+      play(a.flipped ? "found" : "same");
       sendWave(a.flipped ? "healthy" : "infected", a.flipped);
       if (a.flipped) findCulprit();
       else onClear(a.memoryId);
