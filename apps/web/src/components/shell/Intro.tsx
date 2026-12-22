@@ -2,7 +2,6 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { Headphones } from "lucide-react";
 import { RoleGlyph } from "@/components/hud/AgentRail";
 import { SHIFT_START, TITLE_UNTIL } from "@/lib/case";
 import { ringOnScreen } from "@/lib/hive";
@@ -11,8 +10,7 @@ import { useStoryIndex } from "@/lib/data";
 import { caseTimes, useShift, type Cue } from "@/lib/shift";
 import { usePlayback } from "@/lib/store";
 import { reducedMotion } from "@/lib/go";
-import { audible, listen, panAt, play } from "@/lib/sound";
-import { BrandMark } from "./Brand";
+import { panAt, play } from "@/lib/sound";
 import { Heals, StartButton } from "./Cells";
 
 const SEEN = "antibody.opening.v1";
@@ -74,8 +72,7 @@ export function Intro({ home }: { home: boolean }) {
     }
     const asked = new URLSearchParams(window.location.search).has("opening");
     if (reducedMotion() || (seen && !asked)) toTitle();
-    // The opening is meant to be heard, and a page may only make sound after a click: it asks first.
-    else useShift.setState({ intro: audible() ? "cold" : "ask" });
+    else useShift.setState({ intro: "cold" });
   }, [home, intro]);
 
   useEffect(() => {
@@ -138,64 +135,9 @@ export function Intro({ home }: { home: boolean }) {
   if (!home) return null;
   return (
     <AnimatePresence>
-      {intro === "ask" && (
-        <Listen
-          key="listen"
-          onChoose={() => {
-            // A breath for the power-up before the first line arrives.
-            window.setTimeout(() => useShift.setState({ intro: "cold" }), 650);
-          }}
-        />
-      )}
       {intro === "cold" && <ColdOpen key="cold" />}
       {intro === "title" && <Title key="title" />}
     </AnimatePresence>
-  );
-}
-
-/**
- * Before the opening, on a first visit with sound on: the mark, and one way in. Anywhere starts it with
- * sound, the quiet button without; either way the choice is kept, and the speaker in the corner changes it.
- */
-function Listen({ onChoose }: { onChoose: () => void }) {
-  const chose = useRef(false);
-  const go = (on: boolean) => {
-    if (chose.current) return;
-    chose.current = true;
-    listen(on);
-    onChoose();
-  };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      if ((e.target as HTMLElement)?.closest(".listen-quiet")) return;
-      e.preventDefault();
-      go(true);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-  return (
-    <motion.div className="listen" onClick={() => go(true)} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.6 } }} exit={{ opacity: 0, transition: { duration: 0.5 } }}>
-      <div className="listen-mark">
-        <BrandMark size={28} />
-        <span>Antibody</span>
-      </div>
-      <StartButton onClick={() => go(true)}>
-        <Headphones size={17} aria-hidden />
-        Listen in
-      </StartButton>
-      <button
-        type="button"
-        className="quiet-button listen-quiet"
-        onClick={(e) => {
-          e.stopPropagation();
-          go(false);
-        }}
-      >
-        Watch without sound
-      </button>
-    </motion.div>
   );
 }
 

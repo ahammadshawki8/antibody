@@ -277,7 +277,7 @@ function Post() {
 
 export default function HiveCanvas() {
   const select = usePlayback((s) => s.select);
-  const opening = useShift((s) => s.intro === "boot" || s.intro === "ask" || s.intro === "cold");
+  const opening = useShift((s) => s.intro === "boot" || s.intro === "cold");
   // Adaptive resolution: start at 1.5x, step up on fast GPUs and down when frames drop.
   const [dpr, setDpr] = useState(1.5);
   return (

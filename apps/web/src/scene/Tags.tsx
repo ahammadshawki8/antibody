@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { seen } from "@/lib/hive";
 
 /**
  * Page elements pinned to points in the scene. They are ordinary parts of the page, moved once a frame
@@ -54,8 +55,14 @@ function clearance(el: HTMLElement, pin: Pin) {
 }
 
 /** Lives inside the canvas: places every pinned element, after the camera has moved. */
+const q = new THREE.Vector3();
+
 export function TagProjector() {
   useFrame(({ camera, size }) => {
+    seen.x = (at) => {
+      q.set(at[0], at[1], at[2]).project(camera);
+      return q.z < 1 ? ((q.x + 1) / 2) * size.width : null;
+    };
     for (const [el, pin] of pinned) {
       pin.at(p);
       if (pin.yields) pin.shift += (clearance(el, pin) - pin.shift) * 0.22;

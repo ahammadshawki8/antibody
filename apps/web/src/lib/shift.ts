@@ -10,8 +10,8 @@ import type { StoryResponse } from "@antibody/contracts";
 
 /** Where the story waits. "seal" and "approve" together are the cure, both on Immunity. */
 export type MomentId = "flag" | "culprit" | "seal" | "approve";
-/** boot: scene loading. ask: waiting for the visitor to choose sound. cold: the outbreak teaser. title: what this is. done: the story. */
-export type Intro = "boot" | "ask" | "cold" | "title" | "done";
+/** boot: scene loading. cold: the outbreak teaser. title: what this is. done: the story. */
+export type Intro = "boot" | "cold" | "title" | "done";
 /** Beats of the cold open: one reply, the same reply from everyone, then what caused it. */
 export type Cue = "quote" | "spread" | "line";
 /** The harmful reply the judge caught themselves, and how many customers it had reached by then. */

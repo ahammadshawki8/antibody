@@ -92,6 +92,21 @@ export function DeskScreen() {
   const followed = useFollowed(live, visible, !picked && !racing);
   const current = picked ?? followed.current;
 
+  // Opening a Meko call holds the ticket still, so the next one coming in does not take the card away.
+  const shown = useRef<string | null>(null);
+  const showing = current?.ticket.id ?? null;
+  useEffect(() => {
+    shown.current = showing;
+  }, [showing]);
+  useEffect(() => {
+    const hold = (e: Event) => {
+      const el = e.target as HTMLElement;
+      if ((e as ToggleEvent).newState === "open" && el.matches?.(".meko-pop") && el.closest(".desk") && shown.current) setPinned((p) => p ?? shown.current);
+    };
+    document.addEventListener("toggle", hold, true);
+    return () => document.removeEventListener("toggle", hold, true);
+  }, []);
+
   const solved = visible.filter((d) => d.decidedAt !== null && d.decidedAt <= now);
   const reused = solved.filter((d) => d.reuse && d.decision?.outcome === "resolved");
   const saved = reused.reduce((s, d) => s + d.reuse!.saved.tokens, 0);

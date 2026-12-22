@@ -109,6 +109,9 @@ export const floorKey = (h: Axial) => `${h.q},${h.r}`;
 export const agentHex = (id: string): Axial | null => DEFENDER_SLOTS[id] ?? null;
 
 /** The column of words and panels on the left of the Hive, in pixels, and how far above the middle the scene sits. */
+/** Where a point of the Hive is across the screen right now (px from the left, or null behind the camera). The scene keeps it current. */
+export const seen: { x: ((p: [number, number, number]) => number | null) | null } = { x: null };
+
 export const LEFT_PANEL = 416;
 export const SCENE_LIFT = 0.02;
 

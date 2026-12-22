@@ -3,9 +3,9 @@
 import { create } from "zustand";
 
 /**
- * Sound, on unless the visitor turns it off. A browser keeps a page silent until its first click or key,
- * so the engine wakes on that touch, and the opening asks for it with its own button. Everything is
- * synthesised here, so nothing has to load.
+ * Sound, on unless the visitor turns it off. A browser keeps a page silent until its first click or key
+ * (unless it already trusts the site), so the engine wakes on that touch, and the sound of the touch itself
+ * is kept until it can be heard. Everything is synthesised here, so nothing has to load.
  *
  * The Hive is a machine that learns, so it sounds like one: clean sine and FM tones, moving air and short
  * digital ticks, in four families the ear can tell apart without looking:
@@ -37,6 +37,9 @@ export type Cue =
   | "carry"
   | "power"
   // Things in flight.
+  | "ticket"
+  | "reply"
+  | "query"
   | "fly"
   | "swarm"
   | "land"
@@ -132,6 +135,8 @@ function remember(on: boolean) {
 
 /** When the engine last woke from a touch, so the touch that woke it is not also read as "turn it off". */
 let wokeAt = -Infinity;
+/** The engine is starting: cues from the touch that started it wait for this instead of being lost. */
+let starting: Promise<void> | null = null;
 
 /** Wakes the engine. Only works inside a click or key, or once the page has had one. */
 function wake() {
@@ -140,7 +145,10 @@ function wake() {
   if (c.state === "running") return;
   wokeAt = performance.now();
   // Resolves once the browser lets it run.
-  void c.resume().then(() => hum(true));
+  starting = c.resume().then(() => {
+    starting = null;
+    hum(true);
+  });
 }
 
 let listening = false;
@@ -166,25 +174,9 @@ export function startSound() {
     if (document.hidden) void ctx.suspend();
     else if (useSound.getState().on) void ctx.resume();
   });
-  if (navigator.userActivation?.hasBeenActive) wake();
-}
-
-/** Whether the page can go on without asking for a click first: sound is off, or it can already be heard. */
-export function audible() {
-  startSound();
-  return !useSound.getState().on || ctx?.state === "running" || !!navigator.userActivation?.hasBeenActive;
-}
-
-/** The opening's own choice: wake with a short power-up, or stay quiet. Call it inside the press. */
-export function listen(on: boolean) {
-  useSound.setState({ on });
-  remember(on);
-  if (!on) return hum(false);
-  const c = boot();
-  void c.resume().then(() => {
-    hum(true);
-    play("power");
-  });
+  // Already allowed: a page reached by a click, or a browser that says so.
+  const policy = (navigator as Navigator & { getAutoplayPolicy?: (kind: string) => string }).getAutoplayPolicy?.("audiocontext");
+  if (navigator.userActivation?.hasBeenActive || policy === "allowed") wake();
 }
 
 export function toggleSound() {
@@ -409,14 +401,24 @@ const blip = (o: Place & { f: number; d: number; level: number; index?: number; 
 
 const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
   // Data: memories.
-  write: (pan) => {
+  /** With `dur`, the new memory is heard rising from its author (pan) into the shared ring (to). */
+  write: (pan, o) => {
     tone({ f: 880, to: 2637, glide: 0.05, d: 0.09, level: 0.04, pan, send: 0.3 });
     tone({ f: 3520, at: 0.045, d: 0.05, level: 0.008, pan: pan + 0.1, send: 0.4 });
-    whoosh({ dur: 0.16, from: pan - 0.1, to: pan + 0.12, f: 5200, q: 2, level: 0.012 });
+    if (o.dur) whoosh({ dur: o.dur, from: pan, to: o.to ?? pan, f: 4200, q: 1.6, peak: 0.45, level: 0.02, send: 0.3, tone: 1400 });
+    else whoosh({ dur: 0.16, from: pan - 0.1, to: pan + 0.12, f: 5200, q: 2, level: 0.012 });
   },
-  recall: (pan) => {
-    blip({ f: 1760, d: 0.12, level: 0.028, pan, send: 0.35 });
-    blip({ f: 1318.5, index: 0.6, at: 0.065, d: 0.22, level: 0.024, pan: pan + 0.08, send: 0.45 });
+  /**
+   * With `dur`, a copy of the memory is heard flying from the ring (pan) to the agent who asked (to), and
+   * the two blips come back as it lands. amount 1: the copy is poisoned, and lands a semitone flat.
+   */
+  recall: (pan, o) => {
+    const bad = (o.amount ?? 0) > 0;
+    const at = o.dur ? o.dur * 0.86 : 0;
+    const land = o.dur ? (o.to ?? pan) : pan;
+    if (o.dur) whoosh({ dur: o.dur, from: pan, to: land, f: bad ? 1700 : 2800, q: 1.5, level: 0.018, send: 0.25, tone: bad ? 420 : 1100 });
+    blip({ f: 1760, at, d: 0.12, level: 0.028, pan: land, send: 0.35 });
+    blip({ f: bad ? 1244.5 : 1318.5, index: bad ? 1.3 : 0.6, at: at + 0.065, d: 0.22, level: 0.024, pan: land + 0.08, send: 0.45 });
   },
   reuse: (pan) => {
     blip({ f: 1318.5, d: 0.12, level: 0.048, pan, send: 0.35 });
@@ -474,8 +476,8 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
   },
   // Hand: the interface.
   press: (pan) => {
-    tone({ f: 2400 * drift(15), to: 1600, glide: 0.02, d: 0.03, level: 0.022, pan });
-    hiss({ kind: "highpass", f: 5000, d: 0.005, level: 0.02, pan });
+    tone({ f: 2400 * drift(15), to: 1600, glide: 0.02, d: 0.03, level: 0.032, pan });
+    hiss({ kind: "highpass", f: 5000, d: 0.005, level: 0.026, pan });
   },
   tab: (pan) => {
     tone({ f: 1568, d: 0.025, level: 0.022, pan });
@@ -516,6 +518,26 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
     [880, 1108.7, 1318.5, 1760].forEach((f, i) => blip({ f, index: 0.6, at: 0.45 + i * 0.07, d: 0.5 + i * 0.15, level: 0.02, pan: -0.3 + i * 0.2, send: 0.6 }));
   },
   // Things in flight.
+  /** A ticket on its way from a customer (pan) to the agent who takes it (to). amount 1: from the attackers, darker. */
+  ticket: (pan, o) => {
+    const bad = (o.amount ?? 0) > 0;
+    const d = o.dur ?? 0.9;
+    whoosh({ dur: d, from: pan, to: o.to ?? pan, f: bad ? 1500 : 3400, q: 1.8, level: bad ? 0.04 : 0.028, send: 0.25, tone: bad ? 300 : 1000 });
+    blip({ f: bad ? 466.2 : 1760, index: bad ? 1.6 : 0.6, at: d * 0.9, d: 0.06, level: 0.018, pan: o.to ?? pan });
+  },
+  /** An agent answers. amount 1: the harmful reply, the same two notes bent sour. */
+  reply: (pan, o) => {
+    const bad = (o.amount ?? 0) > 0;
+    blip({ f: 1318.5, d: 0.05, level: 0.022, pan, send: 0.3 });
+    blip({ f: bad ? 1864.7 * drift(25) : 1760, index: bad ? 1.4 : 0.6, at: 0.06, d: bad ? 0.22 : 0.12, level: 0.02, pan, send: 0.35 });
+  },
+  /** A call to Meko: a request goes out, the answer comes back. */
+  query: (pan) => {
+    tone({ f: 1046.5, to: 2093, glide: 0.04, d: 0.05, level: 0.022, pan, send: 0.2 });
+    whoosh({ dur: 0.18, from: pan, to: pan + 0.25, f: 4800, q: 2, level: 0.01 });
+    blip({ f: 2093, at: 0.13, d: 0.05, level: 0.02, pan: pan + 0.1, send: 0.3 });
+    blip({ f: 1568, at: 0.19, d: 0.14, level: 0.018, pan: pan + 0.1, send: 0.4 });
+  },
   /** A message or a memory crossing the screen. to: where it lands; dur: seconds; pitch: lighter and faster above 1. */
   fly: (pan, o) => {
     const k = o.pitch ?? 1;
@@ -617,14 +639,22 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
 };
 
 /** The least time between two of the same cue, in seconds, so a burst never piles up into noise. */
-const GAP: Partial<Record<Cue, number>> = { detent: 0.02, bet: 0.02, type: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
+const GAP: Partial<Record<Cue, number>> = { reply: 0.05, ticket: 0.05, detent: 0.02, bet: 0.02, type: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
 const last = new Map<Cue, number>();
 /** Cues that arrive in volleys. Each hit in a burst is a little quieter, so a volley thickens instead of getting loud. */
-const VOLLEY = new Set<Cue>(["launch", "deflect", "pass", "write", "recall", "infect"]);
+const VOLLEY = new Set<Cue>(["launch", "deflect", "pass", "write", "recall", "infect", "ticket", "reply"]);
 const crowd = new Map<Cue, { t: number; n: number }>();
 
 export function play(cue: Cue, o: CueOptions = {}) {
-  if (!useSound.getState().on || !ctx || ctx.state !== "running") return;
+  if (!useSound.getState().on) return;
+  // A cue played by the very touch that may start the engine (whoever hears the touch first) starts it.
+  if ((!ctx || ctx.state !== "running") && !starting && navigator.userActivation?.isActive) wake();
+  if (!ctx) return;
+  if (ctx.state !== "running") {
+    // Heard a moment late is still heard with the touch; any later and it would belong to nothing.
+    if (starting && performance.now() - wokeAt < 600) void starting.then(() => performance.now() - wokeAt < 900 && play(cue, o));
+    return;
+  }
   const now = ctx.currentTime;
   if (now - (last.get(cue) ?? -1) < (GAP[cue] ?? 0.07)) return;
   last.set(cue, now);
