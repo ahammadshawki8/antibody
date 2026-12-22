@@ -11,7 +11,7 @@ import { palette } from "@/lib/palette";
 import { getWorld, useHeld, usePlayback } from "@/lib/store";
 import { LEFT_PANEL, SCENE_LIFT, agentPosition, memoryPosition } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
-import { ON_STAGE, useStage } from "@/lib/stage";
+import { heldProps, ON_STAGE, useStage } from "@/lib/stage";
 import type { ScreenId } from "@/lib/screens";
 import { HexFloor } from "./HexFloor";
 import { Totem } from "./Totem";
@@ -95,8 +95,9 @@ function Framing() {
         left = intro === "done" ? LEFT_PANEL : intro === "title" ? W * TITLE_SHARE : 0;
         right = selection || reportOpen ? 408 : 0;
       } else if (screen === "sandbox") {
-        left = Math.min(520, W * 0.38) + 24;
-        right = 364;
+        // Behind the gate: the chat and the shield on the left, the Hive in what is left of the screen.
+        const gate = heldProps.get("guard")?.el.getBoundingClientRect();
+        left = gate ? gate.right + 16 : Math.min(520, W * 0.38) + 24;
       } else if (!ON_STAGE.has(screen)) left = W * 0.2;
     }
     const target = (left - right) / 2;
@@ -133,8 +134,8 @@ const SOURCE = memoryPosition("account-1", 1);
 const REST: Partial<Record<ScreenId, { at: [number, number, number]; distance: number }>> = {
   // Once #42 is found: the whole Hive, showing how far it went.
   trace: { at: [0, 0, 0], distance: 34 },
-  // Between the two columns, clear of the words on the left.
-  sandbox: { at: [-1.6, 0, 0], distance: 38 },
+  // Beside the gate, all of it: the agents the visitor is trying to reach.
+  sandbox: { at: [-0.6, 0, 0], distance: 42 },
 };
 
 /**

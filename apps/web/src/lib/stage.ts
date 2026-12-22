@@ -25,7 +25,7 @@ type HeldOrb = { owner: object; el: HTMLElement; memoryId: number; look: OrbLook
 type HeldWire = { owner: object; el: HTMLElement; orb: string | null; into: boolean; on: boolean; busy: boolean; tone: Mood; strain: () => number };
 
 /** Bigger props a page keeps a place for: the two ends of the gate, the arena, the test bench, and the field of memories behind them. */
-export type PropName = "vault" | "shared" | "arena" | "bench" | "field";
+export type PropName = "vault" | "shared" | "arena" | "bench" | "field" | "guard";
 /** Distance from the camera at which props stand when there is no agent to stand next to. */
 export const PROP_DEPTH = 8;
 

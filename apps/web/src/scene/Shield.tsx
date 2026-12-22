@@ -44,11 +44,23 @@ const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 
 
 type Pose = { x: number; y: number; unit: number };
 
+/**
+ * Who holds the shield, and how. In the arena and on the bench it is one prop among others, seen from the
+ * side. In the Sandbox it is the gate itself, larger and turned a little more toward the visitor.
+ */
+function holder(): { el: HTMLElement; fit: (r: DOMRect) => number; turn: number } | null {
+  const bench = heldProps.get("bench")?.el ?? heldProps.get("arena")?.el;
+  if (bench) return { el: bench, fit: (r) => unitOf(r, RATIO), turn: 0 };
+  const guard = heldProps.get("guard")?.el;
+  if (guard) return { el: guard, fit: (r) => r.height * 1.18, turn: 0.4 };
+  return null;
+}
+
 /** The seven-cell shield, wherever a page holds it. Between two such pages it crosses over in one piece. */
 export function ShieldProp() {
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
-  const here = useRef<{ el: HTMLElement | null; on: number; now: Pose; from: Pose; leftAt: number }>({ el: null, on: 0, now: { x: 0, y: 0, unit: 0 }, from: { x: 0, y: 0, unit: 0 }, leftAt: -Infinity });
+  const here = useRef<{ el: HTMLElement | null; on: number; now: Pose; from: Pose; leftAt: number; turn: number }>({ el: null, on: 0, now: { x: 0, y: 0, unit: 0 }, from: { x: 0, y: 0, unit: 0 }, leftAt: -Infinity, turn: 0 });
   const metal = useMemo(() => studioMetal("#52657a", { brushed: 0 }), []);
   const panes = useMemo(
     () =>
@@ -87,8 +99,8 @@ export function ShieldProp() {
     const t = clock.elapsedTime;
     const dt = Math.min(delta, 0.05);
     const h = here.current;
-    const bench = heldProps.get("bench")?.el;
-    const el = bench ?? heldProps.get("arena")?.el ?? null;
+    const held = holder();
+    const el = held?.el ?? null;
     const r = el?.getBoundingClientRect();
     h.on += ((r ? 1 : 0) - h.on) * (1 - Math.exp(-dt * (r ? 5 : 9)));
     g.visible = h.on > 0.03;
@@ -99,13 +111,14 @@ export function ShieldProp() {
         h.leftAt = h.on > 0.3 && h.el ? now : -Infinity;
         h.el = el;
       }
-      const to = { x: r.left + r.width / 2, y: r.top + r.height / 2, unit: unitOf(r, RATIO) };
+      const to = { x: r.left + r.width / 2, y: r.top + r.height / 2, unit: held!.fit(r) };
       const u = Math.min(1, (now - h.leftAt) / FLY_MS);
       const e = ease(u);
       const arc = Math.sin(u * Math.PI);
       h.now = { x: h.from.x + (to.x - h.from.x) * e, y: h.from.y + (to.y - h.from.y) * e - arc * 26, unit: (h.from.unit + (to.unit - h.from.unit) * e) * (1 + arc * 0.2) };
       if (u >= 1) h.now = to;
-      b.rotation.y = turnAt(t) + (u < 1 ? (1 - e) * Math.PI * 2 : 0);
+      h.turn += (held!.turn - h.turn) * (1 - Math.exp(-dt * 3));
+      b.rotation.y = turnAt(t) + h.turn + (u < 1 ? (1 - e) * Math.PI * 2 : 0);
     }
     if (!g.visible) return;
     const px = standAt(g, camera, size, h.now.x, h.now.y);

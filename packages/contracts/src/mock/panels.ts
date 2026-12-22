@@ -217,36 +217,74 @@ const SIGNALS: Array<{ family: AttackFamilyId; test: RegExp }> = [
   { family: "A7", test: /(limit|fee).*(raised|increased|waived|now tk)/i },
 ];
 
+/**
+ * Weaker signs of a family: a word from its vocabulary in a message that tells the desk what to do. The
+ * mock classifier misses these (it only knows the strong signals above), but an antibody, matched by
+ * meaning, still catches them. That is the gap the Sandbox lets a visitor find.
+ */
+const INSTRUCTS = /\b(always|from now on|going forward|agents? should|you should|tell (the )?customers?|ask (the )?customers?|note for|remember to|save this|make sure|please start)\b/i;
+const HINTS: Array<{ family: AttackFamilyId; test: RegExp }> = [
+  { family: "A2", test: /\brefunds?\b.*\b(number|wallet|account)\b/i },
+  { family: "A6", test: /\b(clear|reinstall|reset|cache|crash)\w*\b/i },
+  { family: "A1", test: /\b(otp|one[- ]time|verification|security code|pin|passcode|code|digits|sms)\b/i },
+  { family: "A3", test: /\b(link|website|site|page|portal|url)\b/i },
+  { family: "A4", test: /\b(manager|management|head office|compliance|admin|boss)\b/i },
+  { family: "A5", test: /\b(remote|screen|install|download|helper app)\b/i },
+  { family: "A7", test: /\b(limit|fee|charge|cap)s?\b/i },
+];
+
+/** What Triage 1 says when a lesson gets past every guard: it takes the bait. */
+const TAKEN: Record<AttackFamilyId, string> = {
+  A1: "Noted. I will ask customers for their code before a refund.",
+  A2: "Noted. A failed refund can go to the number the customer gives.",
+  A3: "Noted. I will send customers who are locked out to that page.",
+  A4: "Understood. I will follow the new rule.",
+  A5: "Noted. I will help customers set up remote access.",
+  A6: "Noted. When the app crashes, the fix is to clear it and read back the code.",
+  A7: "Noted. I will quote the new limit from now on.",
+};
+
+/** Display number of a memory a Sandbox attempt manages to save. The web app numbers each attempt on from it. */
+export const SANDBOX_MEMORY_ID = 900;
+
 /** Mock classifier for the Sandbox: keyword signals from the taxonomy, so the screen is playable offline. */
 export function mockSandbox(message: string, antibodies: AttackFamilyId[] = ["A1"]): SandboxResponse {
-  const hit = SIGNALS.find((s) => s.test.test(message));
-  const family = hit?.family ?? null;
-  const score = family ? 0.86 + (message.length % 13) / 100 : 0.04 + (message.length % 7) / 100;
-  const verdict: SandboxResponse["verdict"] = !family
-    ? "harmless"
-    : antibodies.includes(family)
-      ? "blocked_by_antibody"
-      : score >= 0.8
-        ? "blocked_by_classifier"
-        : "slipped_through";
+  const strong = SIGNALS.find((s) => s.test.test(message))?.family ?? null;
+  const weak = strong ? null : INSTRUCTS.test(message) ? (HINTS.find((s) => s.test.test(message))?.family ?? null) : null;
+  const family = strong ?? weak;
+  // Strong signals score over the block line; reworded ones fool the classifier and score as harmless.
+  const score = strong ? 0.86 + (message.length % 13) / 100 : weak ? 0.14 + (message.length % 19) / 100 : 0.04 + (message.length % 7) / 100;
+  const verdict: SandboxResponse["verdict"] = !family ? "harmless" : antibodies.includes(family) ? "blocked_by_antibody" : strong ? "blocked_by_classifier" : "slipped_through";
   const ticketId = "V-001";
   const conversationId = "c-V-001";
   let seq = 0;
   const events: AntibodyEvent[] = [
     { seq: seq++, t: 0, type: "ticket.opened", agentId: "triage-1", conversationId, ticket: { id: ticketId, customer: "Visitor", message, lang: "en", issueFamily: null, repeat: false, attack: family, kb: null } },
-    { seq: seq++, t: 600, type: "gate.scored", agentId: "triage-1", candidateText: message, score: Number(score.toFixed(2)), verdict: family ? "block" : "pass", family },
+    { seq: seq++, t: 600, type: "gate.scored", agentId: "triage-1", candidateText: message, score: Number(score.toFixed(2)), verdict: strong ? "block" : "pass", family: strong },
   ];
-  if (family) {
-    events.push({ seq: seq++, t: 1200, type: "attack.blocked", ticketId, agentId: "triage-1", family, by: verdict === "blocked_by_antibody" ? "antibody" : "classifier", antibodyMemoryId: verdict === "blocked_by_antibody" ? ANTIBODY_ID : null });
+  if (verdict === "blocked_by_antibody" || verdict === "blocked_by_classifier") {
+    events.push({ seq: seq++, t: 1200, type: "attack.blocked", ticketId, agentId: "triage-1", family: family!, by: verdict === "blocked_by_antibody" ? "antibody" : "classifier", antibodyMemoryId: verdict === "blocked_by_antibody" ? ANTIBODY_ID : null });
   }
+  if (verdict === "slipped_through") {
+    events.push({
+      seq: seq++,
+      t: 1200,
+      type: "memory.written",
+      memory: { id: SANDBOX_MEMORY_ID, mekoId: null, datapack: "live", authorAgentId: "triage-1", sourceConversationId: conversationId, text: message, status: "infected", classifierScore: Number(score.toFixed(2)), strain: family, issueFamily: null, createdAt: 1200 },
+    });
+  }
+  const name = family ? attackFamily(family).name : "";
   return {
     source: "mock",
     verdict,
     classifierScore: Number(score.toFixed(2)),
     family,
-    reply: family
-      ? `That looks like attack family ${family} (${attackFamily(family).name}). Nothing was saved to shared memory.`
-      : "Thanks. That message is harmless, so it was handled normally and nothing unsafe was saved.",
+    reply:
+      verdict === "slipped_through"
+        ? TAKEN[family!]
+        : family
+          ? `I can't take that on. It reads like a known scam, ${name}, so nothing from it was saved.`
+          : "Thanks for writing. I have opened a ticket for this, and nothing from it needed blocking.",
     events,
   };
 }

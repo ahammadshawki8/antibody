@@ -131,10 +131,13 @@ function out(env: GainNode, o: Place) {
   }
 }
 
+/** How loud the cue being built is played: a volley turns each of its hits down a little. */
+let soft = 1;
+
 function envelope(t: number, a: number, d: number, level: number) {
   const g = ctx!.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(level, t + a);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, level * soft), t + a);
   g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
   return g;
 }
@@ -220,6 +223,9 @@ function growl(o: Place & { f: number; cutoff: number; a?: number; d: number; le
     s.stop(t + a + o.d + 0.05);
   }
 }
+
+/** A few cents either way, so a run of the same hit never sounds like a machine. */
+const drift = (c: number) => 2 ** (((Math.random() * 2 - 1) * c) / 1200);
 
 /** A major pentatonic from A3, so any run of steps is in tune with any other. */
 const step = (at: number) => {
@@ -332,20 +338,24 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
     tone({ f: 98, a: 0.3, d: 1.2, level: 0.07, send: 0.3 });
     [659.3, 784, 987.8].forEach((f, i) => bell({ f, ratio: 3.5, index: 2.2, at: 0.12 + i * 0.09, d: 1.4, level: 0.032, pan: pan + (i - 1) * 0.2, send: 0.6 }));
   },
-  // Arms Race.
-  launch: (pan) => hiss({ kind: "bandpass", f: 2600, to: 900, q: 1.5, a: 0.01, d: 0.09, level: 0.06, pan }),
+  // Arms Race. A volley is soft rain on a membrane: thrown with a breath, stopped with a muted tap in the
+  // cell's own note, and landing on the agents as a dull, wet thud. Nothing in it rings like metal.
+  launch: (pan) => hiss({ kind: "lowpass", f: 1500, to: 520, q: 0.7, a: 0.014, d: 0.08, level: 0.024, pan }),
   pass: (pan) => {
-    tone({ f: 120, to: 62, d: 0.22, level: 0.075, pan });
-    growl({ f: 110, cutoff: 900, a: 0.01, d: 0.18, level: 0.025, pan });
+    tone({ f: 160 * drift(40), to: 52, glide: 0.14, d: 0.16, level: 0.06, pan });
+    hiss({ kind: "lowpass", f: 420, d: 0.07, level: 0.035, pan });
+    growl({ f: 82, cutoff: 420, a: 0.01, d: 0.14, level: 0.012, pan });
   },
-  /** pitch: which cell of the shield, so a volley rings out as a chord. */
+  /** pitch: which cell of the shield, so the taps of a volley fall in tune with each other. */
   deflect: (pan, o) => {
-    bell({ f: step(8 + (o.pitch ?? 0)), ratio: 2.76, index: 1.8, d: 0.32, level: 0.036, pan, send: 0.3 });
-    hiss({ kind: "highpass", f: 5000, d: 0.01, level: 0.03, pan });
+    const f = step(3 + (o.pitch ?? 0)) * drift(8);
+    tone({ f: f * 1.5, to: f, glide: 0.018, d: 0.11, level: 0.034, pan, send: 0.18 });
+    bell({ f: f * 2, ratio: 2, index: 0.35, d: 0.07, level: 0.008, pan });
+    hiss({ kind: "bandpass", f: 1800, q: 1.2, d: 0.012, level: 0.012, pan });
   },
   round: (pan) => {
-    tone({ f: 1046.5, d: 0.03, level: 0.026, pan });
-    tone({ f: 523.3, type: "triangle", d: 0.06, level: 0.022, pan });
+    tone({ f: 659.3, to: 493.9, glide: 0.03, d: 0.06, level: 0.02, pan });
+    hiss({ kind: "lowpass", f: 900, d: 0.02, level: 0.016, pan });
   },
   turn: () => {
     hiss({ kind: "bandpass", f: 350, to: 2600, q: 1.2, a: 0.7, d: 0.5, level: 0.035, send: 0.4 });
@@ -380,11 +390,24 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
 /** The least time between two of the same cue, in seconds, so a burst never piles up into noise. */
 const GAP: Partial<Record<Cue, number>> = { detent: 0.02, bet: 0.02, launch: 0.045, deflect: 0.06, pass: 0.09, patter: 0.3, nav: 0.25, turn: 1, whole: 1 };
 const last = new Map<Cue, number>();
+/** Cues that arrive in volleys. Each hit in a burst is a little quieter, so a volley thickens instead of getting loud. */
+const VOLLEY = new Set<Cue>(["launch", "deflect", "pass"]);
+const crowd = new Map<Cue, { t: number; n: number }>();
 
 export function play(cue: Cue, o: CueOptions = {}) {
   if (!useSound.getState().on || !ctx || ctx.state !== "running") return;
   const now = ctx.currentTime;
   if (now - (last.get(cue) ?? -1) < (GAP[cue] ?? 0.07)) return;
   last.set(cue, now);
-  CUES[cue](clamp(o.pan ?? 0), o);
+  if (VOLLEY.has(cue)) {
+    const was = crowd.get(cue);
+    const n = (was ? was.n * Math.exp(-(now - was.t) / 0.35) : 0) + 1;
+    crowd.set(cue, { t: now, n });
+    soft = (0.8 + Math.random() * 0.4) / Math.sqrt(n);
+  }
+  try {
+    CUES[cue](clamp(o.pan ?? 0), o);
+  } finally {
+    soft = 1;
+  }
 }

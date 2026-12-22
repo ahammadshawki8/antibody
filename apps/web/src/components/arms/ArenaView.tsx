@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { ArmsRaceResponse, AttackFamilyId } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Count } from "@/components/ui/Count";
@@ -9,6 +9,7 @@ import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { arena, FAMILIES, type FamilyRecord } from "@/lib/arena";
 import { count } from "@/lib/plural";
 import { usePropSlot } from "@/lib/stage";
+import { useNear } from "@/components/ui/useNear";
 
 /**
  * The battle, with its numbers standing under the things they count. The props themselves are drawn by
@@ -113,32 +114,11 @@ function Figure({ onShow, label, children }: { onShow?: () => void; label: strin
 function Cell({ family, data, record, round, on, pinned, onPoint, onPin }: { family: AttackFamilyId; data: ArmsRaceResponse; record: FamilyRecord; round: number; on: boolean; pinned: boolean; onPoint: (f: AttackFamilyId | null) => void; onPin: (f: AttackFamilyId) => void }) {
   const el = useRef<HTMLButtonElement>(null);
   /** Only a pointer or focus on the cell itself brings up its label; pointing from elsewhere just lights it. */
-  const [near, setNear] = useState<"pointer" | "focus" | null>(null);
-  const at = useRef({ x: 0, y: 0 });
+  const { near, handlers } = useNear(el, (on) => onPoint(on ? family : null));
   useEffect(() => {
     arena.cells.set(family, el.current!);
     return () => void arena.cells.delete(family);
   }, [family]);
-  useEffect(() => {
-    if (near !== "pointer") return;
-    const move = (e: PointerEvent) => void (at.current = { x: e.clientX, y: e.clientY });
-    let raf = 0;
-    const check = () => {
-      const under = document.elementFromPoint(at.current.x, at.current.y);
-      if (!el.current?.contains(under)) {
-        setNear(null);
-        onPoint(null);
-        return;
-      }
-      raf = requestAnimationFrame(check);
-    };
-    window.addEventListener("pointermove", move);
-    raf = requestAnimationFrame(check);
-    return () => {
-      window.removeEventListener("pointermove", move);
-      cancelAnimationFrame(raf);
-    };
-  }, [near, onPoint]);
   const tried = data.tactics.filter((t) => t.family === family && t.round > 0 && t.round <= round);
   const through = tried.filter((t) => t.survived).length;
   const shut = record.antibodyRound !== null && record.antibodyRound <= round;
@@ -154,24 +134,7 @@ function Cell({ family, data, record, round, on, pinned, onPoint, onPin }: { fam
       data-shut={shut}
       aria-pressed={pinned}
       aria-label={`${name}. ${story}. Show how it mutated`}
-      onPointerEnter={(e) => {
-        at.current = { x: e.clientX, y: e.clientY };
-        setNear("pointer");
-        onPoint(family);
-      }}
-      onPointerLeave={() => {
-        setNear(null);
-        onPoint(null);
-      }}
-      onFocus={(e) => {
-        if (!e.currentTarget.matches(":focus-visible")) return;
-        setNear("focus");
-        onPoint(family);
-      }}
-      onBlur={() => {
-        setNear(null);
-        onPoint(null);
-      }}
+      {...handlers}
       onClick={() => onPin(family)}
     >
       <span className="arena-hit">
