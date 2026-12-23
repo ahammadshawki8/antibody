@@ -3,11 +3,9 @@
 import { useEffect, useRef } from "react";
 import { reducedMotion } from "@/lib/go";
 import { palette } from "@/lib/palette";
-import { useShift } from "@/lib/shift";
 
 /**
- * The Hive's hex cells, small enough to live inside type and controls. "heals" in the title is
- * made of them, and so is the fill of the button that starts the shift.
+ * The Hive's hex cells, small enough to live inside type: "heals" in the title is made of them.
  */
 
 type Cell = { x: number; y: number; /** 0 to 1, fixed per cell */ n: number };
@@ -44,7 +42,6 @@ const css = ([r, g, b]: Rgb, a = 1) => `rgb(${r | 0} ${g | 0} ${b | 0} / ${a})`;
 const WHITE = rgb(palette.textHi);
 const SICK = rgb(palette.infected);
 const CURE = rgb(palette.antibody);
-const WELL = rgb(palette.healthy);
 
 /** Sizes a canvas to its box at screen resolution. */
 function fit(canvas: HTMLCanvasElement, w: number, h: number) {
@@ -103,11 +100,12 @@ export function Heals({ children, delay }: { children: string; delay: number }) 
       const ascent = ctx.measureText(children).fontBoundingBoxAscent;
       // Every letter goes exactly where the page put it, whatever the kerning and spacing.
       const range = document.createRange();
+      const caps = style.textTransform === "uppercase";
       const letters = [...children].map((ch, i) => {
         range.setStart(text, i);
         range.setEnd(text, i + 1);
         const r = range.getBoundingClientRect();
-        return { ch, x: (r.left - box.left) / k + PAD, y: (r.top - box.top) / k + PAD + ascent };
+        return { ch: caps ? ch.toUpperCase() : ch, x: (r.left - box.left) / k + PAD, y: (r.top - box.top) / k + PAD + ascent };
       });
       const r = Math.max(2.6, parseFloat(style.fontSize) * 0.043);
       const cells = honeycomb(W, H, r);
@@ -183,127 +181,6 @@ export function Heals({ children, delay }: { children: string; delay: number }) 
     <span className="title-heals" ref={word}>
       {children}
       <canvas ref={canvas} aria-hidden />
-    </span>
-  );
-}
-
-const FILL_MS = 520;
-
-/** Each side's cells: the lit colour and the deep one they pulse toward. */
-const TONES = { blue: { lit: WELL, deep: [21, 70, 168] as Rgb }, red: { lit: SICK, deep: [163, 17, 47] as Rgb } };
-
-/**
- * A way in. Cells bloom across it from wherever the pointer came in and drain out where it leaves. On
- * the blue side the shared memory ring in the scene answers: that is what this button wakes up.
- */
-export function StartButton({
-  onClick,
-  children,
-  tone = "blue",
-  buttonRef,
-  ...rest
-}: { onClick: () => void; children: React.ReactNode; tone?: keyof typeof TONES; buttonRef?: (el: HTMLButtonElement | null) => void } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "children" | "type" | "className">) {
-  const button = useRef<HTMLButtonElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const el = button.current;
-    const cv = canvas.current;
-    if (!el || !cv || reducedMotion()) return;
-    el.dataset.cells = "true";
-    const W = el.clientWidth;
-    const H = el.clientHeight;
-    const ctx = fit(cv, W, H);
-    const r = 6.2;
-    const cells = honeycomb(W, H, r);
-    const origin = { x: W / 2, y: H / 2 };
-    const pointer = { x: W / 2, y: H / 2, near: 0 };
-    let on = false;
-    let fill = 0;
-    let raf = 0;
-    let last = 0;
-
-    const frame = (now: number) => {
-      const dt = Math.min(50, now - last);
-      last = now;
-      fill = clamp(fill + ((on ? 1 : -1.25) * dt) / FILL_MS);
-      pointer.near += ((on ? 1 : 0) - pointer.near) * (1 - Math.exp(-dt / 120));
-      const reach = Math.hypot(Math.max(origin.x, W - origin.x), H) + 34;
-      const front = reach * (1 - Math.pow(1 - fill, 2));
-      ctx.clearRect(0, 0, W, H);
-      for (const c of cells) {
-        const d = Math.hypot(c.x - origin.x, c.y - origin.y) + c.n * 16;
-        const k = clamp((front - d) / 26);
-        if (k <= 0) continue;
-        // Bright at the moving edge, and again in the cells under the pointer.
-        const lit = 0.85 * (1 - k) + 0.5 * pointer.near * Math.exp(-Math.pow(Math.hypot(c.x - pointer.x, c.y - pointer.y) / 26, 2));
-        const pulse = 0.12 * c.n + 0.05 * Math.sin(now / 420 + c.n * TAU);
-        ctx.fillStyle = css(mix(mix(TONES[tone].lit, TONES[tone].deep, pulse), [255, 255, 255], clamp(lit)));
-        hex(ctx, c.x, c.y, r * easeOut(k) * 1.06);
-      }
-      raf = on || fill > 0 ? requestAnimationFrame(frame) : 0;
-    };
-    const wake = () => {
-      if (raf) return;
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
-    };
-    const at = (e: PointerEvent) => {
-      const b = el.getBoundingClientRect();
-      return { x: e.clientX - b.left, y: e.clientY - b.top };
-    };
-    const open = (from: { x: number; y: number }) => {
-      if (on) return;
-      on = true;
-      if (fill < 0.05) Object.assign(origin, from);
-      if (tone === "blue") useShift.setState({ rippleAt: performance.now() });
-      wake();
-    };
-    const enter = (e: PointerEvent) => {
-      Object.assign(pointer, at(e));
-      open(at(e));
-    };
-    const move = (e: PointerEvent) => void Object.assign(pointer, at(e));
-    const leave = (e: PointerEvent) => {
-      on = false;
-      if (fill > 0.95) Object.assign(origin, at(e));
-      wake();
-    };
-    const focus = () => el.matches(":focus-visible") && open({ x: 0, y: H / 2 });
-    const blur = () => {
-      on = el.matches(":hover");
-      wake();
-    };
-    el.addEventListener("pointerenter", enter);
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerleave", leave);
-    el.addEventListener("focus", focus);
-    el.addEventListener("blur", blur);
-    return () => {
-      cancelAnimationFrame(raf);
-      el.removeEventListener("pointerenter", enter);
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerleave", leave);
-      el.removeEventListener("focus", focus);
-      el.removeEventListener("blur", blur);
-    };
-  }, [tone]);
-
-  return (
-    <span className="start" data-tone={tone}>
-      <button
-        {...rest}
-        ref={(el) => {
-          button.current = el;
-          buttonRef?.(el);
-        }}
-        type="button"
-        className="go-button"
-        onClick={onClick}
-      >
-        <canvas ref={canvas} aria-hidden />
-        <span>{children}</span>
-      </button>
     </span>
   );
 }

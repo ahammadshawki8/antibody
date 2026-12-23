@@ -10,7 +10,7 @@ import { AGENTS } from "@antibody/contracts/mock";
 import { palette } from "@/lib/palette";
 import { getWorld, useHeld, usePlayback } from "@/lib/store";
 import { LEFT_PANEL, SCENE_LIFT, agentPosition } from "@/lib/hive";
-import { BLUE_AT, RED_AT } from "@/lib/film";
+import { BLUE_AT, FILM, RED_AT, filmMs } from "@/lib/film";
 import { useShift } from "@/lib/shift";
 import { canDraw } from "@/lib/go";
 import { heldProps, ON_STAGE, useStage } from "@/lib/stage";
@@ -31,8 +31,10 @@ import { BenchProps } from "./Bench";
 import { FieldProp } from "./Field";
 import { ShieldProp } from "./Shield";
 import { FilmDrops } from "./FilmDrops";
+import { FilmMotes } from "./FilmMotes";
 import { SplitGrade } from "./SplitGrade";
 import { SplitShards } from "./SplitShards";
+import { Streams } from "./Streams";
 import { TagProjector } from "./Tags";
 
 /** Advances the story playhead with the render loop. */
@@ -202,7 +204,7 @@ function Camera() {
       if (!placed.current) {
         // First frame of the film: under the blue drop, looking up at it hanging in the dark.
         placed.current = true;
-        void c.moveTo(BLUE_AT[0], 5, BLUE_AT[2], false);
+        void c.moveTo(BLUE_AT[0], 5.6, BLUE_AT[2], false);
         void c.rotateTo(FACING + 0.45, 1.05, false);
         void c.dollyTo(15, false);
       }
@@ -222,9 +224,13 @@ function Camera() {
         void c.moveTo(0, 0, 0, true);
         void c.rotateTo(c.azimuthAngle + 0.25, 0.62, true);
         void c.dollyTo(32, true);
-      } else if (beat === "cut" || beat === "seam") {
-        // Hidden by the cut to black: the camera is already where the split needs it when the seam opens.
-        split(beat === "seam");
+      } else if (beat === "cut") {
+        // Once the dark has closed over the ring (it takes a moment, not a frame), the camera goes where the
+        // split needs it, unseen.
+        const later = setTimeout(() => split(false), 450);
+        return () => clearTimeout(later);
+      } else if (beat === "seam") {
+        split(true);
       }
       return;
     }
@@ -273,6 +279,8 @@ function Camera() {
       // Added to wherever the camera is heading, so it never cancels a move in progress.
       const filming = intro === "film" && (beat === "blue" || beat === "lie" || beat === "red");
       void c.rotate(delta * (filming ? 0.05 : SWAY.angle * SWAY.rate * Math.cos(swung.current * SWAY.rate)), 0, true);
+      // The drain: the camera leans in on the memory ring as everything is drawn into it.
+      if (filming && filmMs() >= FILM.drain) void c.dolly(delta * 6, true);
     }
   });
   return (
@@ -403,6 +411,8 @@ function Scene() {
         <Orbs />
         <Spores />
         <FilmDrops />
+        <FilmMotes />
+        <Streams />
         <SplitShards />
         <StageProps />
         <GateProps />

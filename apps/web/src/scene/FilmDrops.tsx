@@ -5,7 +5,8 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { palette } from "@/lib/palette";
 import { BLUE_AT, DROP_HEIGHT, FILM, RED_AT, filmMs, filmScreen } from "@/lib/film";
-import { MEMORY_RING } from "@/lib/hive";
+import { MEMORY_RING, agentPosition, customerPosition } from "@/lib/hive";
+import { getWorld } from "@/lib/store";
 import { useShift } from "@/lib/shift";
 
 const RING_POINTS = 72;
@@ -102,6 +103,20 @@ export function FilmDrops() {
       const a = (i / RING_POINTS) * Math.PI * 2;
       p.set(Math.cos(a) * MEMORY_RING, 1.5, Math.sin(a) * MEMORY_RING).project(camera);
       ring[i] = [(p.x * 0.5 + 0.5) * size.width, (-p.y * 0.5 + 0.5) * size.height];
+    }
+    // The agents (at the height of their crystals) and the customers they answer, for the harmful replies.
+    const screen = () => [(p.x * 0.5 + 0.5) * size.width, (-p.y * 0.5 + 0.5) * size.height] as [number, number];
+    p.set(0, 1.2, 0).project(camera);
+    filmScreen.hub = screen();
+    const w = getWorld();
+    for (const id of Object.keys(w.agents)) {
+      const [x, , z] = agentPosition(id);
+      p.set(x, 1.3, z).project(camera);
+      filmScreen.agents[id] = screen();
+    }
+    for (const c of w.customers) {
+      p.set(...customerPosition(c.index)).project(camera);
+      filmScreen.customers[c.index] = screen();
     }
   });
 

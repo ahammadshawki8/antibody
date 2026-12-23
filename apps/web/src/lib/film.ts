@@ -17,18 +17,28 @@ export const FILM = {
   /** A red drop starts to form, in near silence. */
   lie: 4500,
   drop: 6000,
-  /** It lands where memory #42 rests, and the outbreak plays. */
+  /** It lands where memory #42 rests, and the outbreak plays... */
   hit: 6450,
-  /** Hard cut to black: only the red ring is left, and the title builds. */
-  cut: 9000,
-  /** A white seam splits the frame. */
-  seam: 10500,
+  /** ...until it has reached everyone it will reach, about a second before anything starts to go. */
+  spread: 8700,
+  /**
+   * The drain: what floats in the air is drawn round into the memory ring, the camera leans in and the dark
+   * closes round the ring, so the cut finds the ring alone instead of taking the world away at once.
+   */
+  drain: 8600,
+  /** The ring goes black around it: only the red ring is left, and it breaks into the pixels that build the title. */
+  cut: 10000,
+  /** The seam splits the frame, once the title card has had its time: the name, what the lie cost, what Antibody does. */
+  seam: 17400,
   /** The two halves are ready to be chosen. */
-  live: 12000,
+  live: 18800,
 } as const;
 
 export const beatOf = (ms: number): FilmBeat =>
   ms < FILM.fall ? "dark" : ms < FILM.lie ? "blue" : ms < FILM.drop ? "lie" : ms < FILM.cut ? "red" : ms < FILM.seam ? "cut" : "seam";
+
+/** How long before the cut the ring's pixels start to show over the ring in the scene, so the two are one ring when the rest goes. */
+export const RING_LEAD = 280;
 
 /** How fast a drop's ripple runs out across the floor, in world units a second. The floor shader uses the same. */
 export const RIPPLE_SPEED = 4;
@@ -69,7 +79,7 @@ export function filmLight(id: string, ms: number): number {
   if (!l) return 0;
   const since = ms - l.at;
   if (since < 0) return 0;
-  return since < 80 ? since / 80 : Math.exp(-(since - 80) / 650);
+  return since < 80 ? since / 80 : Math.exp(-(since - 80) / 1500);
 }
 
 /** Seconds since a drop landed, or -1 before it has (or once its ripple is long gone). */
@@ -90,11 +100,15 @@ export function filmTimes(story: StoryResponse) {
 }
 
 /**
- * Where the scene's film props are on screen, written by the scene every frame and read by the words over
- * it: the drop (for the iris that opens around it) and the memory ring (which is all that is left after
- * the cut). Coordinates in CSS pixels.
+ * Where the scene's film props are on screen, written by the scene every frame and read by what is drawn
+ * over it: the drop (for the iris that opens around it), the memory ring (which is all that is left after
+ * the cut), the middle of the Hive, each agent, and each customer on the rim (for the harmful replies
+ * that fly between them). Coordinates in CSS pixels.
  */
 export const filmScreen = {
   drop: { x: 0, y: 0, on: false },
   ring: [] as Array<[number, number]>,
+  hub: [0, 0] as [number, number],
+  agents: {} as Record<string, [number, number]>,
+  customers: [] as Array<[number, number]>,
 };

@@ -203,7 +203,7 @@ export function Totem({ agent }: { agent: Agent }) {
     // In the film, the ripple from the blue drop lights each crystal in turn as it reaches it.
     const lit = useShift.getState().intro === "film" ? filmLight(agent.id, filmMs()) : 0;
     core.uniforms.uActive!.value = Math.max(s.active, lit, a.lastActiveAt === null ? 0 : decay(w.t - a.lastActiveAt, 700) * 0.6);
-    if (lit > 0) glass.emissive.lerp(blue, lit * 0.45);
+    if (lit > 0) glass.emissive.lerp(blue, lit * 0.75);
     core.uniforms.uBlocked!.value = a.blockedAt === null ? 0 : decay(w.t - a.blockedAt, 500);
     lattice.uniforms.uTime!.value = time;
     lattice.uniforms.uImmune!.value = s.immune;

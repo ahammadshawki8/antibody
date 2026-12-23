@@ -11,6 +11,7 @@ import { totemGeometry } from "./geometries";
 import { glassNormalMap } from "./textures";
 
 const COUNT = 18;
+const hub = new THREE.Vector3();
 /** How long the swarm takes to gather once the seam opens, first shard to last. */
 const GATHER_S = 1.6;
 
@@ -65,6 +66,9 @@ export function SplitShards() {
   useFrame((state) => {
     const g = group.current;
     if (!g) return;
+    // Where the Hive's middle is on screen: the blue half's rings of light start there.
+    hub.set(0, 0, 0).project(state.camera);
+    splitView.hive = { x: (hub.x * 0.5 + 0.5) * state.size.width, y: (-hub.y * 0.5 + 0.5) * state.size.height };
     const { intro, beat } = useShift.getState();
     const on = intro === "split" || (intro === "film" && beat === "seam");
     const now = state.clock.elapsedTime;

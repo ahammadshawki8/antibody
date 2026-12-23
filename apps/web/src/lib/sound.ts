@@ -49,8 +49,14 @@ export type Cue =
   | "sour"
   | "form"
   | "impact"
+  | "riser"
+  | "gather"
+  | "sting"
   | "rewind"
   | "seam"
+  | "ask"
+  | "zip"
+  | "panel"
   | "side"
   | "pick"
   // Desk and Trace.
@@ -311,6 +317,8 @@ function hiss(o: Place & { kind: BiquadFilterType; f: number; to?: number; q?: n
   const a = o.a ?? 0.003;
   const src = c.createBufferSource();
   src.buffer = grain;
+  // Looped, so a long breath (the riser) never runs off the end of the two seconds of noise.
+  src.loop = true;
   const filter = c.createBiquadFilter();
   filter.type = o.kind;
   filter.Q.value = o.q ?? 0.8;
@@ -675,12 +683,75 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
     hiss({ kind: "highpass", f: 5200, to: 1800, a: 0.01, d: 0.35, level: 0.028 });
     tone({ f: 3520, to: 880, glide: 0.4, d: 0.42, level: 0.008, send: 0.4 });
   },
-  /** Leaning toward a side at the split. amount 0: blue, a soft FM tone; 1: red, a short rasp. */
+  /**
+   * The tension before the cut: air rising through a narrowing band and two tones climbing an octave
+   * against each other, breaking up at the very end. dur: seconds, so it ends on the cut.
+   */
+  riser: (_, o) => {
+    const d = o.dur ?? 2.4;
+    hiss({ kind: "bandpass", f: 260, to: 3400, q: 1.6, a: d, d: 0.06, level: 0.03, send: 0.3 });
+    tone({ f: 110, to: 440, glide: d, a: d, d: 0.05, level: 0.011, send: 0.3 });
+    tone({ f: 110.7, to: 446, glide: d, a: d, d: 0.05, level: 0.007, pan: 0.3, send: 0.3 });
+    glitch({ at: d - 0.4, n: 7, f: 660, d: 0.36, level: 0.007, cutoff: 3200, send: 0.2 });
+  },
+  /** The ring's pixels drawn into the name: air sucked in from both sides, landing on its end. dur: seconds. */
+  gather: (_, o) => {
+    const d = o.dur ?? 1.2;
+    whoosh({ dur: d, peak: 0.94, from: -0.5, to: 0, f: 5200, q: 1.8, level: 0.026, send: 0.35, tone: 1400 });
+    whoosh({ dur: d * 0.96, peak: 0.94, from: 0.5, to: 0, f: 3600, q: 1.4, level: 0.02, send: 0.3, tone: 980 });
+  },
+  /** The name stands: a clean chord struck once, glass on top, a sub under it, and air. */
+  sting: () => {
+    tone({ f: 55, to: 49, glide: 0.8, a: 0.008, d: 1, level: 0.08 });
+    bell({ f: 220, ratio: 2, index: 1.1, d: 2.4, level: 0.026, pan: -0.2, send: 0.6 });
+    bell({ f: 329.6, ratio: 2, index: 0.9, at: 0.02, d: 2.2, level: 0.018, pan: 0.2, send: 0.6 });
+    bell({ f: 440, ratio: 2, index: 0.8, at: 0.04, d: 2, level: 0.016, send: 0.65 });
+    bell({ f: 1318.5, ratio: 3.5, index: 0.5, at: 0.06, d: 1.4, level: 0.007, pan: 0.3, send: 0.75 });
+    hiss({ kind: "highpass", f: 6500, a: 0.005, d: 0.5, level: 0.012, send: 0.4 });
+  },
+  /**
+   * "Pick a side" arriving, big: each letter clicks into place as it lands, climbing the scale, then the
+   * whole line sets with a weight under it. Timed to the letters (see .ask-ch in globals.css).
+   */
+  ask: () => {
+    for (let i = 0; i < 11; i++) blip({ f: step(12 + i * 0.6), at: 0.48 + i * 0.045, d: 0.05, level: 0.007, pan: -0.5 + i / 10, send: 0.25 });
+    tone({ f: 72, to: 40, glide: 0.3, at: 1.02, a: 0.004, d: 0.45, level: 0.1 });
+    hiss({ kind: "lowpass", f: 420, at: 1.02, d: 0.12, level: 0.04 });
+    bell({ f: 220, ratio: 1.41, index: 1.4, at: 1.02, d: 1.1, level: 0.012, send: 0.55 });
+  },
+  /** The line shrinking into its place: air falling away, a tone sliding down, and a lock as it lands. */
+  zip: () => {
+    whoosh({ dur: 0.56, peak: 0.3, from: 0, to: 0, f: 4200, q: 1.6, level: 0.03, send: 0.25, tone: 1200 });
+    tone({ f: 1500, to: 360, glide: 0.48, type: "triangle", d: 0.48, level: 0.006, send: 0.2 });
+    tone({ f: 2200, at: 0.56, d: 0.018, level: 0.018 });
+    hiss({ kind: "bandpass", f: 3000, at: 0.56, d: 0.014, level: 0.03 });
+    tone({ f: 120, to: 82, glide: 0.1, at: 0.56, d: 0.12, level: 0.045 });
+  },
+  /** A side's plate powering on. amount 0: blue, two clean rising blips and a breath; 1: red, a low burr and a stutter. */
+  panel: (pan, o) => {
+    if ((o.amount ?? 0) > 0.5) {
+      growl({ f: 82.4, cutoff: 700, a: 0.02, d: 0.24, level: 0.011, pan });
+      glitch({ at: 0.05, n: 3, f: 440, d: 0.12, level: 0.006, cutoff: 2400, pan });
+      return;
+    }
+    blip({ f: 880, d: 0.12, level: 0.012, pan, send: 0.4 });
+    blip({ f: 1318.5, at: 0.07, d: 0.3, level: 0.01, pan, send: 0.5 });
+    hiss({ kind: "bandpass", f: 2400, to: 5200, a: 0.12, d: 0.24, level: 0.005, pan });
+  },
+  /**
+   * Leaning toward a side at the split. amount 0: blue, a fifth rising in clean FM with a glint of air
+   * over it; 1: red, a low burr, a falling edge and a stutter of bad signal.
+   */
   side: (pan, o) => {
     if ((o.amount ?? 0) > 0.5) {
-      growl({ f: 110, cutoff: 900, a: 0.006, d: 0.12, level: 0.016, pan });
-      hiss({ kind: "bandpass", f: 1400, d: 0.05, level: 0.01, pan });
-    } else bell({ f: 659.3, ratio: 2, index: 1.4, d: 0.35, level: 0.02, pan, send: 0.4 });
+      growl({ f: 82.4, cutoff: 1100, a: 0.005, d: 0.16, level: 0.008, pan });
+      tone({ f: 220, to: 110, glide: 0.14, type: "triangle", d: 0.16, level: 0.005, pan });
+      glitch({ at: 0.03, n: 4, f: 330, d: 0.14, level: 0.005, cutoff: 2200, pan });
+      return;
+    }
+    bell({ f: 659.3, ratio: 2, index: 1.2, d: 0.5, level: 0.015, pan, send: 0.45 });
+    bell({ f: 987.8, ratio: 2, index: 0.8, at: 0.07, d: 0.6, level: 0.011, pan, send: 0.5 });
+    hiss({ kind: "highpass", f: 7000, a: 0.02, d: 0.18, level: 0.004, pan });
   },
   /** A side chosen: it locks in and sweeps across. amount as for `side`. */
   pick: (pan, o) => {
@@ -762,7 +833,7 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
 };
 
 /** The least time between two of the same cue, in seconds, so a burst never piles up into noise. */
-const GAP: Partial<Record<Cue, number>> = { note: 0.04, sour: 0.04, drop: 0.2, form: 1, seam: 1, side: 0.08, pick: 1, power: 2, finish: 1, reply: 0.05, ticket: 0.05, detent: 0.02, bet: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
+const GAP: Partial<Record<Cue, number>> = { riser: 1, gather: 1, sting: 1, ask: 1, zip: 1, panel: 0.05, note: 0.04, sour: 0.04, drop: 0.2, form: 1, seam: 1, side: 0.08, pick: 1, power: 2, finish: 1, reply: 0.05, ticket: 0.05, detent: 0.02, bet: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
 const last = new Map<Cue, number>();
 
 /**
@@ -771,10 +842,11 @@ const last = new Map<Cue, number>();
  * turning points about -8. The ceiling holds everything under -6, however many play at once.
  */
 const TRIM: Partial<Record<Cue, number>> = {
-  press: 17, tab: 5, detent: 16, land: 19, round: 21, bet: 12, side: 8, note: 2, sour: 0, form: 4, seam: 0, drop: -2, pick: -2,
+  press: 17, tab: 5, detent: 16, land: 19, round: 21, bet: 12, side: 3, note: 2, sour: 0, form: 4, seam: 0, drop: -2, pick: -2,
   write: 1, recall: -5, same: 9, reply: 4, ticket: -3, query: 1, patter: 2, reuse: -1,
   launch: 15, deflect: 11, pass: 6,
   flip: -3, open: 3, nav: -1, carry: -2, fly: -1, swarm: -2, rewind: 2, version: -2, share: -3, undo: 1, blocked: 1,
+  riser: 1, gather: 0, sting: -6, ask: -4, zip: -2, panel: 4,
   impact: -3, infect: -4, flag: -4, immune: -4, found: -5, turn: -3, wrong: -5, whole: -4, finish: -3,
 };
 /** Cues that arrive in volleys. Each hit in a burst is a little quieter, so a volley thickens instead of getting loud. */

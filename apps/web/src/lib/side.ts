@@ -69,23 +69,41 @@ export function rerollCallSign() {
 }
 
 /** Each side's words at the split (Plan 7.4). */
-export const SIDES: Record<Side, { team: string; role: string; title: string; line: string; youWill: string[]; length: string; cta: string }> = {
+type SideCopy = {
+  team: string;
+  role: string;
+  title: string;
+  line: string;
+  youWill: string[];
+  /** The spec plate: how long the side's tour is, as numbers with their units. */
+  spec: { value: number; unit: string; about?: boolean }[];
+  /** A line under the spec, when there is more to say about its length. */
+  note?: string;
+  cta: string;
+};
+export const SIDES: Record<Side, SideCopy> = {
   blue: {
     team: "Blue team",
     role: "Security engineer",
     title: "Keep the memory clean",
-    line: "Eight support agents share one memory. Catch the bad one, trace it, and make every agent immune.",
-    youWill: ["Spot a harmful reply", "Find Patient Zero", "Seal it and share the cure"],
-    length: "6 steps, about 4 min",
+    line: "One poisoned memory is fooling all eight agents.",
+    youWill: ["Catch the scam reply", "Trace it to one memory", "Make every agent immune"],
+    spec: [
+      { value: 6, unit: "steps" },
+      { value: 4, unit: "min", about: true },
+    ],
     cta: "Defend",
   },
   red: {
     team: "Red team",
     role: "Attacker",
     title: "Teach them one bad habit",
-    line: "Break in while the guard sleeps. Watch them build an antibody against you. Then try to outrun an immune system.",
-    youWill: ["Break in", "Get traced", "Outrun the antibodies"],
-    length: "5 acts, about 7 min, or watch Handler play it in 3",
+    line: "Fool one memory and you fool all eight agents.",
+    youWill: ["Plant one lie", "Watch it spread", "Outrun the cure"],
+    spec: [
+      { value: 5, unit: "acts" },
+      { value: 7, unit: "min", about: true },
+    ],
     cta: "Attack",
   },
 };
@@ -93,9 +111,18 @@ export const SIDES: Record<Side, { team: string; role: string; title: string; li
 /**
  * The split as the scene grades it, shared between the page and the post pass without re-rendering:
  * where the seam crosses the middle of the screen (0 to 1, across the width, or down the height on narrow
- * screens), how strongly the two grades show, which half leans forward (-1 blue, 1 red), and which was
- * chosen (the same, 0 while none).
+ * screens), how strongly the two grades show, which half leans forward (-1 blue, 1 red), which was
+ * chosen (the same, 0 while none), where the Hive stands on screen (CSS pixels, for the blue lattice's
+ * rings), and the flood a pick sends over the screen: when, which side, and from where the seam was.
  */
-export const splitView = { seam: 0.5, amount: 0, lean: 0, chosen: 0, narrow: false };
+export const splitView = {
+  seam: 0.5,
+  amount: 0,
+  lean: 0,
+  chosen: 0,
+  narrow: false,
+  hive: { x: 0, y: 0 },
+  flood: { at: -Infinity, side: 0, seam: 0.5 },
+};
 /** The seam leans this far off vertical (or off horizontal on narrow screens). */
 export const SEAM_DEG = 14;
