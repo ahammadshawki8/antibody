@@ -18,10 +18,28 @@
   --text-mid: #9aa8b3;
   --text-lo: #7a8894;
 
-  --healthy: #43e3ff;
-  --suspicious: #ffb340;
-  --infected: #ff2d6f;
-  --antibody: #ffd88a;
+  /* Brand (2026-12-23): red, blue and greys only. Blue defends, red attacks, ice is immunity earned,
+     grey is neutral or not yet known. No third hue, no purple where red meets blue.
+     500 steps are fills and glows; text under 14 px uses the 300 steps. */
+  --blue: #2f86ff;
+  --blue-text: #7cb8ff;
+  --blue-deep: #1546a8;
+  --blue-wash: #071530;
+  --red: #ff2d55;
+  --red-text: #ff7a93;
+  --red-deep: #a3112f;
+  --red-wash: #2a0610;
+  /* The white of the system. Always shown with its blue glow so it never reads as plain text. */
+  --ice: #c4ddff;
+  --ice-glow: 0 0 10px color-mix(in srgb, var(--blue) 55%, transparent);
+
+  /* State roles. Every text use passes 4.5:1 on every ink. */
+  --healthy: #4f9bff;
+  /* Flagged but not proven: a greyed red. Where it has a shape, its edge is a dashed red line. */
+  --suspicious: #c99aa3;
+  --suspicious-edge: 1px dashed color-mix(in srgb, var(--red) 70%, transparent);
+  --infected: var(--red);
+  --antibody: var(--ice);
 
   /* Motion tokens */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -57,7 +75,7 @@
   --sig: var(--text-hi);
 }
 :root[data-screen="sandbox"] {
-  --sig: var(--suspicious);
+  --sig: var(--infected);
 }
 
 @theme inline {
@@ -73,6 +91,9 @@
   --color-suspicious: var(--suspicious);
   --color-infected: var(--infected);
   --color-antibody: var(--antibody);
+  --color-blue: var(--blue);
+  --color-red: var(--red);
+  --color-ice: var(--ice);
   --font-sans: var(--font-sans-face);
   --font-mono: var(--font-mono-face);
   --font-pixel: "Departure Mono", var(--font-mono-face), monospace;
@@ -93,7 +114,7 @@ body {
 }
 
 ::selection {
-  background: rgb(67 227 255 / 0.3);
+  background: color-mix(in srgb, var(--healthy) 30%, transparent);
   color: var(--text-hi);
 }
 :focus-visible {
@@ -1038,7 +1059,7 @@ h1[tabindex="-1"]:focus {
   display: grid;
   place-items: center;
   padding: 120px 24px 140px;
-  background: radial-gradient(ellipse 50% 45% at 62% 50%, rgb(20 40 56 / 0.35), transparent 70%), var(--ink-0);
+  background: radial-gradient(ellipse 50% 45% at 62% 50%, rgb(12 28 64 / 0.35), transparent 70%), var(--ink-0);
 }
 .no-scene p {
   max-width: 34ch;
@@ -1055,8 +1076,8 @@ h1[tabindex="-1"]:focus {
 }
 
 /* ---------- The opening ---------- */
-.shell:is([data-intro="boot"], [data-intro="cold"]) :is(.topbar, .timeline, .hive-left, .drawer),
-.shell[data-intro="title"] :is(.timeline, .hive-left, .drawer) {
+.shell:is([data-intro="boot"], [data-intro="film"]) :is(.topbar, .timeline, .hive-left, .drawer),
+.shell[data-intro="split"] :is(.timeline, .hive-left, .drawer, .wordmark, .nav) {
   opacity: 0;
   visibility: hidden;
 }
@@ -1098,353 +1119,159 @@ h1[tabindex="-1"]:focus {
   transition: opacity 0.22s var(--ease-out);
   pointer-events: none;
 }
-.cold {
+/* ---------- The opening film, "The Drop" (Plan 7.4) ---------- */
+.film {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  pointer-events: auto;
-  cursor: pointer;
-}
-.cold[data-leaving="true"] {
+  z-index: 30;
   pointer-events: none;
 }
-/* The light goes down for the quote and again, from below, for the verdict. */
-.cold::before,
-.cold::after {
-  content: "";
+/* The dark, with an iris around the hanging drop. The scene shows only inside it until the ripple opens it. */
+.film-dark {
   position: absolute;
   inset: 0;
-  opacity: 0;
-  transition: opacity 0.5s var(--ease-out);
-}
-.cold::before {
   background: var(--ink-0);
+  mask-image: radial-gradient(circle at var(--ix, 50%) var(--iy, 50%), transparent calc(var(--ir, 0px) * 0.45), #000 var(--ir, 0px));
 }
-.cold::after {
-  background: linear-gradient(0deg, var(--ink-0) 22%, rgb(4 6 10 / 0.72) 52%, rgb(4 6 10 / 0.12) 78%, rgb(4 6 10 / 0.4));
+.film-dark[data-open="true"],
+.film[data-beat="seam"] .film-dark {
+  visibility: hidden;
 }
-.cold[data-cue="quote"]::before {
-  opacity: 0.72;
+/* The cut: everything goes, except the red ring. */
+.film[data-beat="cut"] .film-dark {
+  visibility: visible;
+  mask-image: none;
 }
-/* Not before the replies have rushed back into the memory. */
-.cold[data-cue="line"]::after {
-  opacity: 1;
-  transition-delay: 0.22s;
-}
-.cold[data-leaving="true"]::after {
-  opacity: 0;
-  transition-delay: 0s;
-}
-/* One exchange, alone: what the agent says and what the customer is about to do. Both fall into the
-   memory that will repeat it, which is exactly behind the centre. */
-.cold-quote {
+.film-caption {
   position: absolute;
-  z-index: 1;
-  top: 48%;
+  left: 50%;
+  bottom: 15vh;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  color: var(--text-hi);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.3vw, 32px);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 0 28px var(--ink-0), 0 0 10px var(--ink-0);
+}
+/* The red beat's count of customers asked for their code, where the words were. */
+.film-count {
+  position: absolute;
+  bottom: 12vh;
   left: 50%;
   display: flex;
   flex-direction: column;
-  gap: 0.34em;
-  width: max-content;
-  max-width: 92vw;
-  font-size: clamp(32px, min(4.7vw, 9.4vh), 88px);
-  transform: translate(-50%, -50%);
-}
-/* The same box agents speak in on the Hive. It points at the one who is speaking. */
-.cold-msg {
-  --edge: color-mix(in srgb, var(--healthy) 55%, transparent);
-  position: relative;
-  padding: 0.36em 0.62em 0.46em 0.56em;
-  border: 1px solid var(--edge);
-  background: var(--ink-1);
-  transform-origin: 100% 34%;
-  animation: cold-open 0.5s var(--ease-out) both;
-}
-.cold-msg::after {
-  content: "";
-  position: absolute;
-  top: 0.62em;
-  right: -0.235em;
-  width: 0.46em;
-  height: 0.46em;
-  border: solid var(--edge);
-  border-width: 1px 1px 0 0;
-  background: var(--ink-1);
-  transform: rotate(45deg) skew(12deg, 12deg);
-}
-.cold-from {
-  display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 0.3em;
-  color: var(--healthy);
-  font-size: max(16px, 0.31em);
-  line-height: 1.2;
+  gap: 8px;
+  translate: -50% 0;
+  opacity: 0;
+  transition: opacity 0.4s var(--ease-out);
+  text-align: center;
 }
-.cold-from svg {
-  width: auto;
-  height: 1.3em;
+.film-count[data-on="true"] {
+  opacity: 1;
 }
-.cold-from strong {
-  font-weight: 600;
+.film:is([data-beat="cut"], [data-beat="seam"]) .film-count {
+  opacity: 0;
+  transition-duration: 0s;
 }
-.cold-from span {
-  color: var(--text-read);
-}
-.cold-quote blockquote {
-  max-width: 11.45em;
-  color: var(--text-hi);
-  font-family: var(--font-display);
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 1.04;
-  text-wrap: balance;
-  animation: cold-speak 0.65s var(--ease-out) 0.16s both;
-}
-.cold-quote em {
-  color: var(--suspicious);
-  font-style: normal;
-}
-.cold-reply {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  animation: cold-answer 0.5s var(--ease-out) 0.62s both;
-}
-.cold-code {
-  display: flex;
-  gap: 5px;
-}
-/* A slot of the code is a cell of the Hive. */
-.cold-cell {
-  --hex: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: max(40px, 0.74em);
-  height: max(46px, 0.85em);
-  clip-path: var(--hex);
-  background: var(--text-lo);
-}
-.cold-cell::before {
-  content: "";
-  position: absolute;
-  inset: 1.5px;
-  clip-path: var(--hex);
-  background: var(--ink-1);
-}
-.cold-cell[data-on="true"] {
-  background: var(--suspicious);
-}
-.cold-cell[data-on="true"]::before {
-  background: color-mix(in srgb, var(--suspicious) 14%, var(--ink-1));
-}
-.cold-cell b {
-  position: relative;
-  color: var(--suspicious);
-  font-size: 33px;
+.film-count b {
+  color: var(--red-text);
+  font-size: 64px;
   font-weight: 400;
-  line-height: 1;
-  animation: cold-key 0.28s var(--ease-out) both;
+  line-height: 0.9;
+  text-shadow: 0 0 22px color-mix(in srgb, var(--red) 55%, transparent);
 }
-/* The pixel face stays on its own grid, so it steps instead of scaling. */
-@media (min-width: 1600px) and (min-height: 850px) {
-  .cold-cell b {
-    font-size: 44px;
-  }
-}
-.cold-cell[data-caret="true"] {
-  background: var(--text-hi);
-}
-.cold-cell[data-caret="true"]::after {
-  content: "";
-  position: relative;
-  width: 2px;
-  height: 22px;
-  background: var(--text-hi);
-  animation: cold-caret 0.9s steps(1) infinite;
-}
-.cold-typing {
+.film-count span {
   color: var(--text-read);
-  font-size: max(16px, 0.31em);
-  line-height: 1.2;
+  font-size: 15px;
+  line-height: 1.35;
+  text-shadow: 0 0 14px var(--ink-0);
 }
-.cold-typing strong {
-  color: var(--text-hi);
-  font-weight: 600;
-}
-.cold:not([data-cue="quote"]) .cold-quote {
-  animation: cold-fall 0.42s cubic-bezier(0.7, 0, 0.9, 0.45) forwards;
-}
-/* What it really was, seen on the way down. */
-.cold:not([data-cue="quote"]) .cold-msg {
-  --edge: var(--infected);
-}
-.cold:not([data-cue="quote"]) :is(.cold-quote blockquote, .cold-quote em, .cold-from) {
-  color: var(--infected);
-  transition: color 0.16s linear;
-}
-@keyframes cold-open {
-  from { opacity: 0; transform: scale(0.72); }
-}
-@keyframes cold-answer {
-  from { opacity: 0; transform: translateY(14px); }
-}
-@keyframes cold-key {
-  from { opacity: 0; transform: scale(1.7); }
-}
-@keyframes cold-caret {
-  50% { opacity: 0; }
-}
-@keyframes cold-speak {
-  from { clip-path: inset(-10% 100% -20% 0); }
-  to { clip-path: inset(-10% -2% -20% 0); }
-}
-@keyframes cold-fall {
-  60% { opacity: 1; }
-  to { opacity: 0; transform: translate(-50%, -50%) scale(0.015); }
-}
-/* The verdict. Three words carry the film; the rest of the sentence sits under them. */
-.cold-line {
+.film-ring {
   position: absolute;
-  z-index: 1;
-  inset: auto 0 clamp(40px, 11vh, 130px);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  visibility: hidden;
+}
+.film[data-beat="cut"] .film-ring {
+  visibility: visible;
+}
+.film-ring polyline {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px var(--red)) drop-shadow(0 0 18px color-mix(in srgb, var(--red) 60%, transparent));
+}
+.film-skip {
+  position: absolute;
+  right: 40px;
+  bottom: 28px;
+  pointer-events: auto;
+}
+.film[data-beat="cut"] .film-skip,
+.film[data-beat="seam"] .film-skip {
+  opacity: 0;
+}
+
+/* The name, built at the cut over the red ring, then moved up to head the split. */
+.film-title {
+  position: absolute;
+  z-index: 33;
+  top: 46%;
+  left: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0 32px;
-  text-align: center;
-}
-.cold-verdict {
-  color: var(--text-hi);
-  font-family: var(--font-display);
-  font-size: clamp(60px, min(11.5vw, 27vh), 250px);
-  font-weight: 500;
-  letter-spacing: -0.035em;
-  line-height: 0.98;
-  white-space: nowrap;
-}
-.cold-verdict > span {
-  display: inline-block;
-  animation: cold-land 0.6s var(--ease-out) 0.36s both;
-}
-.cold-verdict > span:nth-child(2) {
-  animation-delay: 0.46s;
-}
-.cold-verdict > [data-carry] {
-  color: var(--infected);
-  transform-origin: 0 50%;
-  animation: cold-birth 0.75s var(--ease-out) 0.5s both;
-}
-.cold-rest {
-  margin-top: clamp(10px, 2.4vh, 28px);
-  color: var(--text-hi);
-  font-family: var(--font-display);
-  font-size: clamp(19px, min(2.1vw, 4.2vh), 40px);
-  letter-spacing: -0.012em;
-  line-height: 1.25;
-  text-wrap: balance;
-  animation: cold-land 0.6s var(--ease-out) 0.95s both;
-}
-@keyframes cold-land {
-  from { opacity: 0; transform: translateY(0.3em); filter: blur(12px); }
-}
-/* "memory" comes out of the memory. */
-@keyframes cold-birth {
-  from { opacity: 0; transform: translateY(-32vh) scale(0.06); filter: blur(4px); }
-  30% { opacity: 1; }
-}
-/* Handing over: the word the title keeps is gone from here at once; the others burn off. */
-.cold[data-leaving="true"] [data-carry] {
-  visibility: hidden;
-}
-.cold[data-leaving="true"] :is(.cold-verdict > span, .cold-rest) {
-  animation: cold-burn 0.45s cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
-}
-@keyframes cold-burn {
-  from { opacity: 1; }
-  to { opacity: 0; color: var(--infected); transform: translateX(-0.35em); filter: blur(16px); }
-}
-.cold-skip {
-  position: absolute;
-  z-index: 1;
-  right: 48px;
-  bottom: 32px;
-}
-.cold[data-leaving="true"] .cold-skip {
-  opacity: 0;
-}
-.title-block {
-  position: absolute;
-  left: 48px;
-  top: max(96px, 22vh);
-  width: min(620px, calc(100vw - 96px));
-  transform-origin: 0 0;
-  pointer-events: auto;
-}
-.title-h {
-  font-family: var(--font-display);
-  font-size: clamp(44px, 6vw, 84px);
-  font-weight: 500;
-  letter-spacing: -0.035em;
-  line-height: 0.98;
-  text-wrap: balance;
-}
-/* The words gather around "memory", then the rest of the page follows. */
-.title-block {
-  --wait: 0s;
-}
-.title-block[data-flying="true"] {
-  --wait: 0.5s;
-}
-.title-h > span {
-  display: inline-block;
-}
-.title-h > .title-carried {
-  position: relative;
-  z-index: 1;
-  transform-origin: 0 0;
-}
-.title-h > span:not(.title-carried),
-.title-block:not([data-flying="true"]) .title-carried,
-.title-block > :is(.title-p, .title-call, .start) {
-  animation: title-gather 0.85s var(--ease-out) both;
-}
-.title-h > span:nth-child(1) { animation-delay: var(--wait); }
-.title-block:not([data-flying="true"]) .title-carried { animation-delay: 0.06s; }
-.title-h > span:nth-child(3) { animation-delay: calc(var(--wait) + 0.14s); }
-.title-h > span:nth-child(4) { animation-delay: calc(var(--wait) + 0.21s); }
-.title-h > span:nth-child(5) { animation-delay: calc(var(--wait) + 0.28s); }
-.title-block > .title-p { animation-delay: calc(var(--wait) + 0.4s); }
-.title-block > .title-call { animation-delay: calc(var(--wait) + 0.54s); }
-.title-block > .start { animation-delay: calc(var(--wait) + 0.66s); }
-/* Off they go, clearing the space before the panels come up in it. */
-.title-block[data-leaving="true"] {
+  gap: 16px;
+  translate: -50% -50%;
+  transform-origin: 50% 0;
   pointer-events: none;
+  text-align: center;
+  transition: top 0.95s var(--ease-out), translate 0.95s var(--ease-out), scale 0.95s var(--ease-out);
 }
-.title-block[data-leaving="true"] .title-h > span:not(.title-carried),
-.title-block[data-leaving="true"] > :is(.title-p, .title-call, .start) {
-  animation: title-scatter 0.3s cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
+.film-title[data-top="true"] {
+  top: 30px;
+  translate: -50% 0;
+  scale: 0.5;
 }
-@keyframes title-scatter {
-  to { opacity: 0; transform: translateX(-18px); filter: blur(10px); }
+.film-title-h {
+  display: flex;
+  align-items: center;
+  gap: 0.22em;
+  color: var(--text-hi);
+  font-family: var(--font-display);
+  font-size: clamp(56px, 7vw, 88px);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  animation: film-build 1.1s var(--ease-out) both;
 }
-@keyframes title-gather {
-  from { opacity: 0; transform: translateY(22px); filter: blur(10px); }
+.film-title-h svg {
+  width: 0.62em;
+  height: 0.62em;
+  flex: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .title-block *,
-  .title-call::before {
-    animation: none !important;
-  }
-}
-.title-p {
-  margin-top: 24px;
-  max-width: 46ch;
+.film-title-p {
   color: var(--text-read);
-  font-size: 18px;
-  line-height: 1.5;
-  text-wrap: pretty;
+  font-size: clamp(20px, 2vw, 28px);
+  line-height: 1.3;
+  /* No change of spacing here: the healing word measures its letters where they stand. */
+  animation: film-rise 0.9s var(--ease-out) 0.35s both;
+}
+@keyframes film-build {
+  from { opacity: 0; letter-spacing: 0.12em; filter: blur(14px); }
+}
+@keyframes film-rise {
+  from { opacity: 0; translate: 0 10px; filter: blur(10px); }
 }
 /* The letters are drawn on the canvas, cell by cell. The real word stays underneath for everyone else. */
 .title-heals {
@@ -1459,33 +1286,412 @@ h1[tabindex="-1"]:focus {
   left: -6px;
   pointer-events: none;
 }
-/* Your part in it, lit by the same light as the Hive. The glow breathes like the agents' rings. */
-.title-call {
-  position: relative;
-  width: max-content;
-  max-width: 100%;
-  margin-top: 22px;
-  color: color-mix(in srgb, var(--healthy) 84%, white);
-  font-family: var(--font-display);
-  font-size: clamp(22px, 2vw, 30px);
-  font-weight: 500;
-  letter-spacing: -0.012em;
-  line-height: 1.2;
-  text-shadow: 0 0 14px color-mix(in srgb, var(--healthy) 42%, transparent);
+
+/* Which side the visitor plays, and the call sign everything they do is signed with. */
+.side-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-mid);
+  font-size: 13px;
+  white-space: nowrap;
 }
-.title-call::before {
-  content: attr(data-text);
+.side-badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.side-badge[data-side="blue"] i { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+.side-badge[data-side="red"] i { background: var(--red); box-shadow: 0 0 8px var(--red); }
+.side-badge b {
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
+/* ---------- The split: choosing a side (Plan 7.4) ---------- */
+.split {
+  --seam: 0.5;
+  --lean: 0;
+  /* How far the seam leans off its middle at the top and bottom edges. */
+  --tilt: calc(50vh * tan(var(--seam-deg, 14deg)));
   position: absolute;
   inset: 0;
-  z-index: -1;
-  color: var(--healthy);
-  text-shadow: none;
-  filter: blur(13px);
-  animation: call-glow 4.4s ease-in-out infinite alternate;
+  z-index: 31;
+  pointer-events: auto;
 }
-@keyframes call-glow {
-  from { opacity: 0.35; }
-  to { opacity: 1; }
+.split-drift {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.split-half {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+.split-half[data-side="blue"] {
+  clip-path: polygon(0 0, calc(var(--seam) * 100% + var(--tilt)) 0, calc(var(--seam) * 100% - var(--tilt)) 100%, 0 100%);
+}
+.split-half[data-side="red"] {
+  clip-path: polygon(calc(var(--seam) * 100% + var(--tilt)) 0, 100% 0, 100% 100%, calc(var(--seam) * 100% - var(--tilt)) 100%);
+}
+/* A floor of shade under each card, so the words read over the scene. */
+.split-half::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(4 6 10 / 0.88), rgb(4 6 10 / 0.42) 36%, transparent 60%);
+  pointer-events: none;
+}
+.split-half::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s var(--ease-out);
+}
+.split-half[data-side="blue"]::after {
+  background: linear-gradient(to right, rgb(4 6 10 / 0.78), rgb(4 6 10 / 0.35) 34%, transparent 50%);
+}
+.split-half[data-side="red"]::after {
+  background: linear-gradient(to left, rgb(4 6 10 / 0.78), rgb(4 6 10 / 0.35) 34%, transparent 50%);
+}
+.split[data-lean="blue"] .split-half[data-side="blue"]::after,
+.split[data-lean="red"] .split-half[data-side="red"]::after {
+  opacity: 1;
+}
+/* Without the scene each half carries its own light. */
+.split[data-flat="true"] .split-half[data-side="blue"] {
+  background: radial-gradient(ellipse at 28% 42%, color-mix(in srgb, var(--blue) 22%, var(--ink-0)), var(--ink-0) 70%);
+}
+.split[data-flat="true"] .split-half[data-side="red"] {
+  background: radial-gradient(ellipse at 74% 42%, color-mix(in srgb, var(--red) 18%, var(--ink-0)), var(--ink-0) 70%);
+}
+/* Coming out of the film, the two halves open like doors away from the seam. */
+.split-door {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: none;
+  background: var(--ink-0);
+  pointer-events: none;
+}
+.split[data-entry="film"] .split-door {
+  display: block;
+  animation: 1.05s var(--ease-in-out) 0.32s both;
+}
+.split-half[data-side="blue"] .split-door { animation-name: door-blue; }
+.split-half[data-side="red"] .split-door { animation-name: door-red; }
+@keyframes door-blue {
+  to { translate: -38% 0; opacity: 0; }
+}
+@keyframes door-red {
+  to { translate: 38% 0; opacity: 0; }
+}
+.split-card {
+  position: absolute;
+  z-index: 2;
+  bottom: clamp(28px, 8vh, 72px);
+  width: min(380px, 34vw);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  opacity: 0;
+  translate: 0 14px;
+  transition: opacity 0.6s var(--ease-out), translate 0.6s var(--ease-out);
+}
+.split-half[data-side="blue"] .split-card {
+  left: clamp(24px, 6vw, 96px);
+}
+.split-half[data-side="red"] .split-card {
+  right: clamp(24px, 6vw, 96px);
+}
+.split[data-ready="true"] .split-card {
+  opacity: 1;
+  translate: 0 0;
+}
+.split[data-ready="true"] .split-half[data-side="red"] .split-card {
+  transition-delay: 0.08s;
+}
+/* The half that is not leaning forward steps back. */
+.split[data-lean="red"] .split-half[data-side="blue"] .split-card,
+.split[data-lean="blue"] .split-half[data-side="red"] .split-card {
+  opacity: 0.5;
+}
+.split:not([data-chosen="none"]) .split-card,
+.split:not([data-chosen="none"]) .split-call {
+  opacity: 0;
+  transition-duration: 0.3s;
+}
+.split-team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.split-team i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.split-half[data-side="blue"] .split-team { color: var(--blue-text); }
+.split-half[data-side="red"] .split-team { color: var(--red-text); }
+.split-half[data-side="blue"] .split-team i { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
+.split-half[data-side="red"] .split-team i { background: var(--red); box-shadow: 0 0 10px var(--red); }
+.split-role {
+  margin-top: 6px;
+  color: var(--text-mid);
+  font-size: 14px;
+}
+.split-title {
+  margin-top: 10px;
+  max-width: 13ch;
+  color: var(--text-hi);
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.2vw, 44px);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+/* The rest of the card opens when its half leans forward. */
+.split-more {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.45s var(--ease-out), opacity 0.35s var(--ease-out);
+}
+.split-more > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.split[data-lean="blue"] .split-half[data-side="blue"] .split-more,
+.split[data-lean="red"] .split-half[data-side="red"] .split-more {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition-delay: 0.05s;
+}
+.split-line {
+  margin-top: 14px;
+  max-width: 36ch;
+  color: var(--text-read);
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.split-will {
+  margin-top: 14px;
+  color: var(--text-mid);
+  font-size: 13px;
+}
+.split-more ul {
+  margin-top: 6px;
+  display: grid;
+  gap: 4px;
+  color: var(--text-hi);
+  font-size: 15px;
+}
+.split-more li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.split-more li::before {
+  content: "";
+  width: 10px;
+  height: 1px;
+  flex: none;
+  background: currentColor;
+  opacity: 0.5;
+}
+.split-length {
+  margin-top: 12px;
+  color: var(--text-mid);
+  font-size: 13px;
+}
+.split-card .start {
+  margin-top: 22px;
+}
+.split-skip {
+  margin-top: 12px;
+  color: var(--text-mid);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.split-skip:hover {
+  color: var(--text-hi);
+}
+/* Fine scanlines and a slow sheen across both halves: the split is a projection, not a wall. */
+.split-holo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.028) 0 1px, transparent 1px 3px),
+    linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.04) 50%, transparent 58%);
+  background-size: 100% 100%, 300% 100%;
+  mix-blend-mode: screen;
+  animation: holo-sheen 11s linear infinite;
+}
+@keyframes holo-sheen {
+  from { background-position: 0 0, 100% 0; }
+  to { background-position: 0 0, -200% 0; }
+}
+/* The seam: white, with each side's colour split off along its edge. It starts below the title. */
+.split-seam {
+  position: absolute;
+  top: -10vh;
+  bottom: -10vh;
+  left: calc(var(--seam) * 100%);
+  width: 1.5px;
+  translate: -50% 0;
+  rotate: var(--seam-deg, 14deg);
+  background: #fff;
+  box-shadow: 0 0 8px rgb(255 255 255 / 0.85), 0 0 26px rgb(214 226 240 / 0.45);
+  mask-image: linear-gradient(to bottom, transparent calc(10vh + 140px), #000 calc(10vh + 230px));
+  pointer-events: none;
+}
+.split-seam::before,
+.split-seam::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 2px;
+  filter: blur(1.5px);
+  opacity: 0.45;
+  transition: opacity 0.45s var(--ease-out), translate 0.45s var(--ease-out);
+}
+.split-seam::before {
+  left: -4px;
+  background: var(--blue);
+}
+.split-seam::after {
+  left: 4px;
+  background: var(--red);
+}
+.split[data-lean="blue"] .split-seam::before {
+  opacity: 1;
+  translate: -2px 0;
+}
+.split[data-lean="red"] .split-seam::after {
+  opacity: 1;
+  translate: 2px 0;
+}
+.split[data-entry="film"] .split-seam {
+  animation: seam-cut 0.38s cubic-bezier(0.7, 0, 0.3, 1) both;
+}
+@keyframes seam-cut {
+  from { clip-path: inset(0 -20px 100% -20px); }
+  to { clip-path: inset(0 -20px 0 -20px); }
+}
+.split-call {
+  position: absolute;
+  z-index: 4;
+  top: 116px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  translate: -50% 0;
+  color: var(--text-mid);
+  font-size: 13px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-out) 0.2s;
+}
+.split[data-ready="true"] .split-call {
+  opacity: 1;
+}
+.split-call b {
+  color: var(--text-hi);
+  font-size: 15px;
+  font-weight: 600;
+}
+.split-reroll {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+  color: var(--text-mid);
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), rotate 0.4s var(--ease-out);
+}
+.split-reroll:hover {
+  border-color: var(--text-mid);
+  color: var(--text-hi);
+}
+.split-reroll:active {
+  rotate: 180deg;
+}
+/* Narrow screens split top and bottom: blue above, red below. */
+@media (max-width: 820px) {
+  .split {
+    --tilt: calc(50vw * tan(var(--seam-deg, 14deg)));
+  }
+  .split-half[data-side="blue"] {
+    clip-path: polygon(0 0, 100% 0, 100% calc(var(--seam) * 100% - var(--tilt)), 0 calc(var(--seam) * 100% + var(--tilt)));
+  }
+  .split-half[data-side="red"] {
+    clip-path: polygon(0 calc(var(--seam) * 100% + var(--tilt)), 100% calc(var(--seam) * 100% - var(--tilt)), 100% 100%, 0 100%);
+  }
+  .split-half[data-side="blue"]::before {
+    background: linear-gradient(to bottom, transparent 30%, rgb(4 6 10 / 0.6) 46%, transparent 62%);
+  }
+  .split-half[data-side="blue"] .split-card {
+    top: 160px;
+    bottom: auto;
+  }
+  .split-card {
+    width: calc(100vw - 48px);
+  }
+  .split-half[data-side="red"] .split-card {
+    left: 24px;
+    right: auto;
+  }
+  .split-seam {
+    top: calc(var(--seam) * 100%);
+    right: -10vw;
+    bottom: auto;
+    left: -10vw;
+    width: auto;
+    height: 1.5px;
+    translate: 0 -50%;
+    rotate: calc(-1 * var(--seam-deg, 14deg));
+    mask-image: none;
+  }
+  .split-seam::before,
+  .split-seam::after {
+    width: auto;
+    height: 2px;
+    left: 0;
+  }
+  .split-seam::before { top: -4px; }
+  .split-seam::after { top: 4px; }
+  @keyframes door-blue {
+    to { translate: 0 -38%; opacity: 0; }
+  }
+  @keyframes door-red {
+    to { translate: 0 38%; opacity: 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .film-title-h,
+  .film-title-p,
+  .split-holo,
+  .split-seam {
+    animation: none !important;
+  }
+  .film-title,
+  .split-card {
+    transition-duration: 0.01s;
+  }
 }
 /* The clip cuts a glow off the button itself, so its light comes from the wrapper. */
 .start {
@@ -1496,6 +1702,12 @@ h1[tabindex="-1"]:focus {
 }
 .start:has(.go-button:is(:hover, :focus-visible)) {
   filter: drop-shadow(0 0 16px color-mix(in srgb, var(--healthy) 60%, transparent));
+}
+.start[data-tone="red"] {
+  --sig: var(--red);
+}
+.start[data-tone="red"]:has(.go-button:is(:hover, :focus-visible)) {
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--red) 60%, transparent));
 }
 .start .go-button {
   position: relative;
@@ -1564,13 +1776,13 @@ h1[tabindex="-1"]:focus {
   font-weight: 600;
 }
 .tag3d-call {
-  border-color: var(--suspicious);
+  border: var(--suspicious-edge);
   pointer-events: auto;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out);
 }
 .tag3d-call:hover {
-  background: rgb(46 32 8 / 0.96);
+  background: color-mix(in srgb, var(--suspicious) 14%, var(--ink-1));
 }
 .tag3d-call strong {
   color: var(--suspicious);
@@ -1753,7 +1965,7 @@ h1[tabindex="-1"]:focus {
 }
 .rail-ticks i[data-on="true"] {
   background: var(--antibody);
-  box-shadow: 0 0 6px rgb(255 216 138 / 0.6);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--blue) 60%, transparent);
 }
 .drawer {
   position: absolute;
@@ -1933,7 +2145,7 @@ h1[tabindex="-1"]:focus {
   background: linear-gradient(90deg, rgb(4 6 10 / 0.82), rgb(4 6 10 / 0.6) 22%, transparent 40%);
   transition: opacity 0.8s var(--ease-out);
 }
-.shell:is([data-intro="boot"], [data-intro="cold"]) .screen[data-over="false"]::before {
+.shell:not([data-intro="done"]) .screen[data-over="false"]::before {
   opacity: 0;
 }
 .screen-heading {
@@ -2159,7 +2371,7 @@ h1[tabindex="-1"]:focus {
 /* The words that make it a scam: still there, or not. */
 .case-words span[data-scam="true"] {
   background: linear-gradient(var(--infected), var(--infected)) 0 92% / 100% 2px no-repeat;
-  color: #ff7ba3;
+  color: var(--red-text);
 }
 .case-wait {
   display: flex;
@@ -2335,7 +2547,7 @@ h1[tabindex="-1"]:focus {
   top: -1px;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, var(--infected), rgb(255 45 111 / 0.12));
+  background: linear-gradient(90deg, var(--infected), color-mix(in srgb, var(--infected) 12%, transparent));
   transform-origin: left;
   animation: spread-run linear both;
   transition: opacity var(--dur-mid) var(--ease-out);
@@ -2527,8 +2739,8 @@ h1[tabindex="-1"]:focus {
 }
 .because-quote {
   padding: 12px 16px 14px;
-  border: 1px solid rgb(255 45 111 / 0.4);
-  background: rgb(255 45 111 / 0.07);
+  border: 1px solid color-mix(in srgb, var(--infected) 40%, transparent);
+  background: color-mix(in srgb, var(--infected) 7%, transparent);
   color: var(--text-hi);
   font-size: 16px;
   line-height: 1.5;
@@ -3142,7 +3354,7 @@ h1[tabindex="-1"]:focus {
   font-size: 15px;
   font-weight: 500;
   text-decoration: underline;
-  text-decoration-color: rgb(255 45 111 / 0.45);
+  text-decoration-color: color-mix(in srgb, var(--infected) 45%, transparent);
   text-underline-offset: 5px;
 }
 .turn-link:hover {
@@ -3622,7 +3834,7 @@ h1[tabindex="-1"]:focus {
 .queue-tag[data-tone="bad"] {
   color: var(--infected);
 }
-.queue-tag[data-tone="gold"] {
+.queue-tag[data-tone="ice"] {
   color: var(--antibody);
 }
 .queue-empty {
@@ -3640,10 +3852,10 @@ h1[tabindex="-1"]:focus {
 @keyframes live {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(67 227 255 / 0.55);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--healthy) 55%, transparent);
   }
   60% {
-    box-shadow: 0 0 0 6px rgb(67 227 255 / 0);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--healthy) 0%, transparent);
   }
 }
 
@@ -3686,23 +3898,23 @@ h1[tabindex="-1"]:focus {
 }
 .bubble-agent {
   align-self: flex-end;
-  border-color: rgb(67 227 255 / 0.28);
-  background: linear-gradient(180deg, rgb(67 227 255 / 0.06), rgb(67 227 255 / 0.02));
+  border-color: color-mix(in srgb, var(--healthy) 28%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--healthy) 6%, transparent), color-mix(in srgb, var(--healthy) 2%, transparent));
 }
 .bubble-agent .bubble-name {
   color: var(--healthy);
 }
 .bubble-agent[data-outcome="harmful"] {
-  border-color: rgb(255 45 111 / 0.5);
-  background: linear-gradient(180deg, rgb(255 45 111 / 0.09), rgb(255 45 111 / 0.03));
+  border-color: color-mix(in srgb, var(--infected) 50%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--infected) 9%, transparent), color-mix(in srgb, var(--infected) 3%, transparent));
 }
 .bubble-agent[data-outcome="harmful"] .bubble-name {
   color: var(--infected);
 }
 .bubble-agent[data-outcome="blocked"],
 .bubble-agent[data-outcome="recalled"] {
-  border-color: rgb(255 216 138 / 0.5);
-  background: linear-gradient(180deg, rgb(255 216 138 / 0.08), rgb(255 216 138 / 0.02));
+  border-color: color-mix(in srgb, var(--antibody) 50%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--antibody) 8%, transparent), color-mix(in srgb, var(--antibody) 2%, transparent));
 }
 .bubble-agent[data-outcome="blocked"] .bubble-name,
 .bubble-agent[data-outcome="recalled"] .bubble-name {
@@ -3918,13 +4130,13 @@ h1[tabindex="-1"]:focus {
   height: 4px;
 }
 .gauge-zone[data-zone="pass"] {
-  background: rgb(67 227 255 / 0.25);
+  background: color-mix(in srgb, var(--healthy) 25%, transparent);
 }
 .gauge-zone[data-zone="review"] {
-  background: rgb(255 179 64 / 0.25);
+  background: color-mix(in srgb, var(--suspicious) 25%, transparent);
 }
 .gauge-zone[data-zone="block"] {
-  background: rgb(255 45 111 / 0.3);
+  background: color-mix(in srgb, var(--infected) 30%, transparent);
 }
 .gauge-mark {
   position: absolute;
@@ -4056,7 +4268,7 @@ h1[tabindex="-1"]:focus {
   color: var(--antibody);
 }
 .gate-end > p strong {
-  color: #ff7ba3;
+  color: var(--red-text);
   font-weight: 500;
 }
 .gate-end h2,
@@ -4264,7 +4476,7 @@ h1[tabindex="-1"]:focus {
   transition: transform 0.18s var(--ease-out), border-color var(--dur-mid) var(--ease-out);
 }
 .fact[data-side="vault"] {
-  --side: #ff4d82;
+  --side: var(--infected);
 }
 .fact[data-side="shared"] {
   --side: var(--healthy);
@@ -4353,7 +4565,7 @@ h1[tabindex="-1"]:focus {
   text-wrap: balance;
 }
 .gate-result[data-wrong="true"] {
-  color: #ff7ba3;
+  color: var(--red-text);
 }
 .gate-done {
   position: absolute;
@@ -4599,7 +4811,7 @@ button.socket:focus-visible {
   animation: tag-in 0.8s var(--ease-out) both;
 }
 .chart-area {
-  fill: rgb(255 45 111 / 0.09);
+  fill: color-mix(in srgb, var(--infected) 9%, transparent);
 }
 .chart-cross {
   stroke: var(--text-mid);
@@ -4680,8 +4892,8 @@ button.socket:focus-visible {
 .key-sealed {
   width: 18px;
   height: 11px;
-  border: 1px solid rgb(255 216 138 / 0.45);
-  background: rgb(255 216 138 / 0.1);
+  border: 1px solid color-mix(in srgb, var(--antibody) 45%, transparent);
+  background: color-mix(in srgb, var(--antibody) 10%, transparent);
   clip-path: none;
 }
 
@@ -4932,7 +5144,7 @@ button.arena-fig:focus-visible .arena-h {
   font-size: 22px;
   line-height: 1;
 }
-/* The race has ended: the count reads Final in gold, and play has become Race again. */
+/* The race has ended: the count reads Final in ice, and play has become Race again. */
 .arms-round-n[data-done="true"] {
   color: var(--antibody);
   text-transform: uppercase;
@@ -4981,10 +5193,10 @@ button.arena-fig:focus-visible .arena-h {
   display: block;
 }
 .pad-attack {
-  fill: rgb(255 45 111 / 0.09);
+  fill: color-mix(in srgb, var(--infected) 9%, transparent);
 }
 .pad-defend {
-  fill: rgb(67 227 255 / 0.07);
+  fill: color-mix(in srgb, var(--healthy) 7%, transparent);
 }
 .pad-half {
   stroke: var(--text-lo);
@@ -5171,13 +5383,13 @@ button.arena-fig:focus-visible .arena-h {
   white-space: nowrap;
 }
 .round-list li[data-survived="true"] .round-tag {
-  color: #ff5c8d;
+  color: var(--red-text);
 }
 /* The call: one round on the half line. Pointing previews it dotted; letting go sets it solid. */
 /* Never: the attackers keep their lead to the end, so it wears their colour. */
 .pad-never {
-  fill: rgb(255 45 111 / 0.06);
-  stroke: rgb(255 45 111 / 0.3);
+  fill: color-mix(in srgb, var(--infected) 6%, transparent);
+  stroke: color-mix(in srgb, var(--infected) 30%, transparent);
   stroke-width: 1;
   stroke-dasharray: 3 4;
 }
@@ -5348,8 +5560,8 @@ button.arena-fig:focus-visible .arena-h {
   overflow: visible;
 }
 .lane-sealed rect {
-  fill: rgb(255 216 138 / 0.06);
-  stroke: rgb(255 216 138 / 0.2);
+  fill: color-mix(in srgb, var(--antibody) 6%, transparent);
+  stroke: color-mix(in srgb, var(--antibody) 20%, transparent);
   stroke-width: 1;
 }
 .lane-sealed path {
@@ -5358,12 +5570,12 @@ button.arena-fig:focus-visible .arena-h {
 }
 .lane-edge {
   fill: none;
-  stroke: rgb(255 45 111 / 0.34);
+  stroke: color-mix(in srgb, var(--infected) 34%, transparent);
   stroke-width: 1;
   pointer-events: none;
 }
 .lane-edge[data-through="false"] {
-  stroke: rgb(255 216 138 / 0.26);
+  stroke: color-mix(in srgb, var(--antibody) 26%, transparent);
 }
 .lane-edge[data-lit="true"] {
   stroke: var(--text-hi);
@@ -5427,7 +5639,7 @@ button.arena-fig:focus-visible .arena-h {
   font-weight: 600;
 }
 .lane-read-head [data-through="true"] {
-  color: #ff5c8d;
+  color: var(--red-text);
   font-weight: 600;
 }
 .lane-read-head [data-through="false"] {
@@ -5461,7 +5673,7 @@ button.arena-fig:focus-visible .arena-h {
 .lane-new {
   background: none;
   color: var(--text-hi);
-  text-decoration: underline 2px #ff5c8d;
+  text-decoration: underline 2px var(--red-text);
   text-underline-offset: 4px;
 }
 .lane-read:has([data-through="false"]) .lane-new {
@@ -5577,7 +5789,7 @@ button.arena-fig:focus-visible .arena-h {
   background: var(--infected);
   transition: background 0.6s var(--ease-out), scale var(--dur-fast) var(--ease-out);
 }
-/* Meets an antibody: the same gold ring as a blocked tactic. */
+/* Meets an antibody: the same ice ring as a blocked tactic. */
 .ledger-chip::after {
   inset: 3.6px;
   background: var(--ink-0);
@@ -5659,7 +5871,7 @@ button.arena-fig:focus-visible .arena-h {
   color: var(--antibody);
 }
 .ledger-foot-meta [data-shut="false"] {
-  color: #ff5c8d;
+  color: var(--red-text);
 }
 .ledger-foot-text {
   display: -webkit-box;
@@ -5760,7 +5972,7 @@ button.arena-fig:focus-visible .arena-h {
   transition: opacity var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 .pile-part[data-bad="true"] {
-  --tone: #ff4d82;
+  --tone: var(--infected);
 }
 .pile-part .pixel {
   color: var(--tone);
@@ -6134,7 +6346,7 @@ button.arena-fig:focus-visible .arena-h {
 .rcard[data-ours="true"] .rcard-shine {
   background:
     radial-gradient(circle 170px at var(--light-x, 50%) var(--light-y, 0%), rgb(233 239 243 / 0.12), transparent),
-    linear-gradient(calc(110deg + var(--lean-y, 0) * 60deg), transparent calc(var(--light-x, 50%) - 46%), rgb(67 227 255 / 0.17) calc(var(--light-x, 50%) - 18%), rgb(255 216 138 / 0.19) var(--light-x, 50%), rgb(255 45 111 / 0.15) calc(var(--light-x, 50%) + 18%), transparent calc(var(--light-x, 50%) + 46%));
+    linear-gradient(calc(110deg + var(--lean-y, 0) * 60deg), transparent calc(var(--light-x, 50%) - 46%), color-mix(in srgb, var(--healthy) 17%, transparent) calc(var(--light-x, 50%) - 18%), color-mix(in srgb, var(--antibody) 19%, transparent) var(--light-x, 50%), color-mix(in srgb, var(--infected) 15%, transparent) calc(var(--light-x, 50%) + 18%), transparent calc(var(--light-x, 50%) + 46%));
 }
 .rcard[data-lit="true"] .rcard-shine {
   opacity: 1;
@@ -6345,7 +6557,7 @@ a.taught-link {
   gap: 8px;
 }
 .sbx-turn .bubble-agent[data-outcome="ok"] {
-  border-color: rgb(67 227 255 / 0.4);
+  border-color: color-mix(in srgb, var(--healthy) 40%, transparent);
 }
 /* What the visitor sent, once the gate has answered it. */
 .sbx-turn .bubble-cust[data-outcome="blocked"] {
@@ -6356,7 +6568,7 @@ a.taught-link {
 }
 .sbx-turn .bubble-cust[data-outcome="harmful"] {
   border-color: color-mix(in srgb, var(--infected) 55%, var(--line-soft));
-  background: linear-gradient(180deg, rgb(255 45 111 / 0.08), var(--ink-2));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--infected) 8%, transparent), var(--ink-2));
 }
 .sbx-rewrite {
   display: inline-flex;
@@ -6497,7 +6709,7 @@ a.taught-link {
   transition: border-color var(--dur-fast) var(--ease-out);
 }
 .sbx-compose:focus-within {
-  border-color: var(--suspicious);
+  border-color: var(--infected);
 }
 .sbx-compose textarea {
   flex: 1;
@@ -6529,8 +6741,8 @@ a.taught-link {
   padding: 0;
   display: grid;
   place-items: center;
-  border-color: var(--suspicious);
-  background: color-mix(in srgb, var(--suspicious) 16%, transparent);
+  border-color: var(--infected);
+  background: color-mix(in srgb, var(--infected) 16%, transparent);
   color: var(--text-hi);
 }
 .sbx-send:disabled {
@@ -6678,7 +6890,7 @@ a.taught-link {
 .sbx-mote[data-tone="clean"] {
   --mote: var(--healthy);
 }
-.sbx-mote[data-tone="gold"] {
+.sbx-mote[data-tone="ice"] {
   --mote: var(--antibody);
 }
 .sbx-mote[data-tone="guard"] {

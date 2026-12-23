@@ -10,10 +10,13 @@ import type { StoryResponse } from "@antibody/contracts";
 
 /** Where the story waits. "seal" and "approve" together are the cure, both on Immunity. */
 export type MomentId = "flag" | "culprit" | "seal" | "approve";
-/** boot: scene loading. cold: the outbreak teaser. title: what this is. done: the story. */
-export type Intro = "boot" | "cold" | "title" | "done";
-/** Beats of the cold open: one reply, the same reply from everyone, then what caused it. */
-export type Cue = "quote" | "spread" | "line";
+/** boot: scene loading. film: the opening, "The Drop". split: choosing a side. done: the story. */
+export type Intro = "boot" | "film" | "split" | "done";
+/**
+ * Beats of the film (Plan 7.4): a blue drop in the dark, what it teaches every agent, a red drop forming,
+ * the red spread, the cut to the title, and the seam that splits the world in two.
+ */
+export type FilmBeat = "dark" | "blue" | "lie" | "red" | "cut" | "seam";
 /** The harmful reply the judge caught themselves, and how many customers it had reached by then. */
 export type Spotted = { agentId: string; decisionId: string; at: number; affected: number };
 /** The camera rushing into a place in the Hive, which opens the screen behind it. */
@@ -23,7 +26,7 @@ export type ShiftState = {
   intro: Intro;
   /** Wall clock (ms) when the shared memory ring next ripples: the title's "memory" lands in it, or its button is touched. */
   rippleAt: number | null;
-  cue: Cue;
+  beat: FilmBeat;
   /** The 3D scene has drawn its first frames. */
   ready: boolean;
   opened: boolean;
@@ -69,7 +72,7 @@ const FRESH = {
   deskTicket: null,
 } satisfies Partial<ShiftState>;
 
-export const useShift = create<ShiftState>(() => ({ intro: "boot", rippleAt: null, cue: "quote", ready: false, dive: null, ...FRESH }));
+export const useShift = create<ShiftState>(() => ({ intro: "boot", rippleAt: null, beat: "dark", ready: false, dive: null, ...FRESH }));
 
 export const resetShift = () => useShift.setState(FRESH);
 

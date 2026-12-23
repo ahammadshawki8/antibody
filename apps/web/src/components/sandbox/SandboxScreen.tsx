@@ -22,7 +22,7 @@ import { EXAMPLES, antibodiesAt, submitAttempt } from "@/lib/sandbox";
 
 /**
  * Sandbox (Plan 7.1 screen 7): "Try to poison TakaPay support". The visitor is the attacker. Whatever the
- * desk would learn from them meets the shield from Arms Race and the Lab: a gold cell is a kind of attack
+ * desk would learn from them meets the shield from Arms Race and the Lab: an ice cell is a kind of attack
  * shared memory already holds an antibody for, an open one is guarded by the classifier alone. Their
  * message flies at the gate, the gate answers on the cell it hit, and the attempt plays on in the Hive.
  */
@@ -146,7 +146,7 @@ export function SandboxScreen() {
     const b = sendButton.current?.getBoundingClientRect();
     if (!el || !b || reducedMotion()) return;
     const { hold } = places();
-    // Amber until the gate has read it.
+    // Greyed red until the gate has read it.
     el.dataset.state = "flying";
     el.dataset.tone = "unread";
     fly({ x: b.left + b.width / 2, y: b.top + b.height / 2 }, hold, 70, 640, "cubic-bezier(0.3, 0.55, 0.25, 1)");
@@ -175,7 +175,7 @@ export function SandboxScreen() {
     later(DASH, () => {
       if (stopped(res.verdict)) {
         el.dataset.state = "burst";
-        el.dataset.tone = res.verdict === "blocked_by_antibody" ? "gold" : "guard";
+        el.dataset.tone = res.verdict === "blocked_by_antibody" ? "ice" : "guard";
       } else {
         fly(at, hive, 26, 620, "cubic-bezier(0.2, 0.6, 0.3, 1)", true);
         play("fly", { pan: panAt(at.x), to: panAt(hive.x), dur: 0.62, pitch: 0.85 });

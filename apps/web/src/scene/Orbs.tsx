@@ -198,12 +198,12 @@ function Travellers() {
       const u = easeInOut(Math.min(1, (w.t - f.start) / FLIGHT_MS));
       const m = w.memories[f.memoryId];
       const b = agentPosition(f.to);
-      const gold = m?.status === "antibody";
-      arcPoint(gold || !m ? ANTIBODY_AT : memoryPosition(m.memory.authorAgentId, m.nth), [b[0], 1.4, b[2]], u, 3.4, tmp);
+      const ice = m?.status === "antibody";
+      arcPoint(ice || !m ? ANTIBODY_AT : memoryPosition(m.memory.authorAgentId, m.nth), [b[0], 1.4, b[2]], u, 3.4, tmp);
       mesh.position.copy(tmp);
       mesh.visible = true;
       const mat = flightMats[i]!;
-      (mat.uniforms.uColor!.value as THREE.Color).set(f.infected ? palette.infected : gold ? palette.antibody : palette.healthy);
+      (mat.uniforms.uColor!.value as THREE.Color).set(f.infected ? palette.infected : ice ? palette.antibody : palette.healthy);
       mat.uniforms.uSpike!.value = f.infected ? 1 : 0;
       mat.uniforms.uTime!.value = state.clock.elapsedTime;
       mat.uniforms.uIntensity!.value = 1.6;

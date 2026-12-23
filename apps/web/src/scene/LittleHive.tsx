@@ -12,8 +12,8 @@ import { studioGem, studioMetal } from "./shaders/studio";
 /** What the model shows this frame: one colour and brightness per agent, the gem, and light on the spokes. */
 export type HiveLook = {
   agents: Array<{ color: THREE.Color; glow: number; lift: number }>;
-  /** 0 smoked glass, 1 gold: how much antibody there is. */
-  gold: number;
+  /** 0 smoked glass, 1 ice: how much antibody there is. */
+  ice: number;
   /** Light running from the middle to the agents: how far it has got (0 to 1.3), or -1. */
   pulse: number;
   pulseColor: THREE.Color;
@@ -47,7 +47,7 @@ export function LittleHive({ read }: { read: (out: HiveLook, now: number) => voi
   const gem = useRef<THREE.Mesh>(null);
   const bodies = useRef<Array<THREE.Mesh | null>>([]);
   const look = useMemo<HiveLook>(
-    () => ({ agents: DEFENDERS.map(() => ({ color: new THREE.Color(palette.healthy), glow: 0.5, lift: 0 })), gold: 0, pulse: -1, pulseColor: new THREE.Color(palette.healthy), wake: 0 }),
+    () => ({ agents: DEFENDERS.map(() => ({ color: new THREE.Color(palette.healthy), glow: 0.5, lift: 0 })), ice: 0, pulse: -1, pulseColor: new THREE.Color(palette.healthy), wake: 0 }),
     [],
   );
   const mats = useMemo(() => DEFENDERS.map(() => studioGem(palette.healthy)), []);
@@ -93,8 +93,8 @@ export function LittleHive({ read }: { read: (out: HiveLook, now: number) => voi
       }
     });
     const lit = gemMat.uniforms.uGlow!;
-    lit.value += (look.gold * 1.3 - lit.value) * k;
-    (gemMat.uniforms.uColor!.value as THREE.Color).copy(SMOKE).lerp(GOLD, Math.min(1, lit.value));
+    lit.value += (look.ice * 1.3 - lit.value) * k;
+    (gemMat.uniforms.uColor!.value as THREE.Color).copy(SMOKE).lerp(ICE, Math.min(1, lit.value));
     if (gem.current) {
       gem.current.rotation.y = t * 0.5;
       gem.current.position.y = 0.2 + Math.sin(t * 1.2) * 0.008;
@@ -127,5 +127,5 @@ export function LittleHive({ read }: { read: (out: HiveLook, now: number) => voi
   );
 }
 
-const GOLD = new THREE.Color("#ffcf7a");
+const ICE = new THREE.Color(palette.ice);
 const SMOKE = new THREE.Color("#4a5663");

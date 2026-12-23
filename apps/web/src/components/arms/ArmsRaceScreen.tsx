@@ -308,7 +308,7 @@ function Tickets({ data, records, mine, real, at, onPick, onPoint }: { data: Arm
   if (mine != null) list.push({ round: mine, title: "Your call", text: off === null ? "it never came" : off === 0 ? "exactly right" : `${count(Math.abs(off), "round")} too ${off > 0 ? "late" : "early"}`, tone: "var(--text-hi)" });
   if (first) list.push({ round: first[1].antibodyRound!, title: "First antibody", text: attackFamily(first[0]).name, tone: "var(--antibody)", family: first[0] });
   if (data.crossoverRound !== null) list.push({ round: data.crossoverRound, title: "Defenders ahead", text: "most attacks fail", tone: "var(--healthy)" });
-  if (last && last[1].lastThrough) list.push({ round: last[1].lastThrough, title: "Last one through", text: attackFamily(last[0]).name, tone: "#ff4d82", family: last[0] });
+  if (last && last[1].lastThrough) list.push({ round: last[1].lastThrough, title: "Last one through", text: attackFamily(last[0]).name, tone: "var(--infected)", family: last[0] });
   return (
     <div className="tickets">
       {list.map((t, i) => (

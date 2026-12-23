@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { palette } from "@/lib/palette";
 
 /**
  * Materials for props that stand on a page instead of in the Hive. They carry their own studio: a soft
@@ -31,7 +32,7 @@ vec4 studio(vec3 n, vec3 v) {
 export function studioMetal(color: string, { brushed = 1 }: { brushed?: number } = {}) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { uColor: { value: new THREE.Color(color) }, uHeat: { value: 0 }, uHot: { value: new THREE.Color("#ff2d6f") }, uBrush: { value: brushed } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uHeat: { value: 0 }, uHot: { value: new THREE.Color(palette.infected) }, uBrush: { value: brushed } },
     vertexShader,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor; uniform float uHeat; uniform vec3 uHot; uniform float uBrush;

@@ -2,7 +2,7 @@ import { noiseGLSL } from "./noise";
 
 /**
  * Honeycomb floor. Each instanced hex prism is a "cell".
- * aInfect drives the magenta ink-in-water stain; the antibody ripple is a ring travelling out from the beacon.
+ * aInfect drives the red ink-in-water stain; the antibody ripple is a ring travelling out from the beacon.
  * Edges are perturbed with noise so the comb reads organic, not like a sci-fi grid.
  */
 export const floorVertex = /* glsl */ `
@@ -46,6 +46,8 @@ uniform vec4 uAgents[8];   // xz = position, z = light power, w = unused
 uniform vec3 uAgentCol[8];
 uniform vec4 uPointer;     // xz = cursor on the floor, z = strength
 uniform vec4 uPulse;       // xz = click point, z = seconds since click (<0 = none)
+uniform vec3 uDropBlue;    // the opening film's drops: xy = where it landed, z = seconds since (<0 = none)
+uniform vec3 uDropRed;
 varying vec3 vLocal;
 varying vec3 vWorld;
 varying vec3 vNormalW;
@@ -102,9 +104,9 @@ void main() {
     float sz = (R.z + 0.55) * 2.2;
     float strip = exp(-sz * sz) * smoothstep(0.1, 0.7, R.y);
     float key = pow(max(dot(N, normalize(V + normalize(vec3(-0.35, 1.0, -0.7)))), 0.0), 90.0);
-    col += vec3(0.55, 0.75, 0.9) * (strip * 0.16 + key * 0.5) * fres * (0.35 + 0.65 * pool) * (0.4 + 1.6 * bevel);
+    col += vec3(0.5, 0.68, 1.0) * (strip * 0.16 + key * 0.5) * fres * (0.35 + 0.65 * pool) * (0.4 + 1.6 * bevel);
 
-    // Each totem pools its light on the floor (healthy cyan, sick magenta, immune gold).
+    // Each totem pools its light on the floor (healthy blue, sick red, immune ice).
     for (int i = 0; i < 8; i++) {
       vec2 d = vWorld.xz - uAgents[i].xy;
       float fall = exp(-dot(d, d) * 0.55) * uAgents[i].z;
@@ -127,6 +129,19 @@ void main() {
       col += uHealthy * ring * (0.08 + line * 1.4 + bevel * 0.4);
     }
 
+    // The film: each drop sends one ring out through the comb at the speed the crystals light (lib/film.ts).
+    if (uDropBlue.z >= 0.0) {
+      float dr = (length(vWorld.xz - uDropBlue.xy) - uDropBlue.z * 4.0) / 0.9;
+      float ring = exp(-dr * dr) * exp(-uDropBlue.z * 0.45);
+      col += uHealthy * ring * (0.12 + line * 1.8 + bevel * 0.5);
+    }
+    if (uDropRed.z >= 0.0) {
+      float dr = (length(vWorld.xz - uDropRed.xy) - uDropRed.z * 4.0) / 0.9;
+      float ring = exp(-dr * dr) * exp(-uDropRed.z * 0.35);
+      col = mix(col, uInfected * 0.05, ring * 0.6);
+      col += uInfected * ring * (0.1 + line * 1.9 + bevel * 0.5);
+    }
+
     // Infection stain: ink-in-water. Patchy fill, glowing cell walls, slow drift.
     // Only infected cells pay for the noise.
     if (vInfect > 0.002) {
@@ -139,7 +154,7 @@ void main() {
       col += uInfected * stain * ((walls * 0.9 + line * 1.4) * patchy + veins * 0.05);
     }
 
-    // Antibody ripple: a gold ring travelling outward, then a residual warm glow on the edges.
+    // Antibody ripple: an ice ring travelling outward, then a residual cool glow on the edges.
     if (uRippleT >= 0.0) {
       float front = uRippleT * 7.5;
       float dr = (distC - front) / 0.9;

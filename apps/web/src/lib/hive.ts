@@ -1,7 +1,7 @@
 /**
  * Hive geography (Plan 7.3, "datapacks as places"):
  * - live: the honeycomb floor where defenders stand
- * - antibody: the gold beacon on the centre tile
+ * - antibody: the ice beacon on the centre tile
  * - quarantine: the sealed vault cut into the rim
  * - attacker: the dark outside the boundary
  * Laid out for the resting camera, which looks north from the south: customers call in from the west,

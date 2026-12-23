@@ -3,7 +3,6 @@
 import { useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { settled } from "@/lib/case";
 import { palette } from "@/lib/palette";
 import { AGENTS } from "@antibody/contracts/mock";
 import { agentPosition, customerPosition, vaultWorld } from "@/lib/hive";
@@ -35,13 +34,13 @@ function door(id: PlaceId, href: string, at: [number, number, number]) {
 }
 
 /** The `antibody` datapack as a place: a beacon on the centre cell. It is unlit smoked glass until an antibody is
- * written, stirs while one waits for approval, and turns gold when it is promoted: gold is earned. */
+ * written, stirs while one waits for approval, and turns ice when it is promoted: ice is earned. */
 export function Beacon() {
   const crystal = useRef<THREE.Mesh>(null);
   const column = useRef<THREE.Mesh>(null);
-  const tint = useMemo(() => ({ off: new THREE.Color("#27303a"), on: new THREE.Color("#ffcf7a"), line: new THREE.Color(palette.line).multiplyScalar(2) }), []);
+  const tint = useMemo(() => ({ off: new THREE.Color("#27303a"), on: new THREE.Color(palette.ice), line: new THREE.Color(palette.line).multiplyScalar(2) }), []);
   const ringMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.antibody), toneMapped: false }), []);
-  // A cut gold gem: facets catch the studio light, the emissive core carries the glow.
+  // A cut ice gem: facets catch the studio light, the emissive core carries the glow.
   const crystalMat = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
@@ -274,7 +273,7 @@ export function Attackers() {
 
 const MAX_CUSTOMERS = 64;
 const dotHit = new THREE.SphereGeometry(0.36, 8, 6);
-/** One dot per ticket in the story (honest, not decorative). Magenta when a harmful reply reached it. */
+/** One dot per ticket in the story (honest, not decorative). Red when a harmful reply reached it. */
 export function CustomerDots() {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const grown = useRef(0);
@@ -290,8 +289,8 @@ export function CustomerDots() {
     const m = mesh.current;
     if (!m) return;
     const w = getWorld();
-    // The opening tells this part in words, right where the dots stand.
-    const told = !settled(useShift.getState().intro);
+    // Out of the dark only once the film has started: its red beat counts these customers as they go red.
+    const told = useShift.getState().intro === "boot";
     grown.current += ((told ? 0 : 1) - grown.current) * (told ? 1 : 1 - Math.exp(-delta * 6));
     // In the Sandbox the visitor is the customer: everyone else steps back to a faint line.
     const sandbox = usePlayback.getState().screen === "sandbox";

@@ -7,6 +7,7 @@ import { Volume2, VolumeX } from "lucide-react";
 import { useNavNotes } from "@/lib/nav";
 import { toggleSound, useSound } from "@/lib/sound";
 import { usePlayback } from "@/lib/store";
+import { SIDES, useSide } from "@/lib/side";
 import { Chip } from "@/components/ui/Panel";
 import { BrandMark } from "./Brand";
 
@@ -26,6 +27,8 @@ export function TopBar() {
   const source = usePlayback((s) => s.story.source);
   const notes = useNavNotes();
   const sound = useSound((s) => s.on);
+  const side = useSide((s) => s.side);
+  const callSign = useSide((s) => s.callSign);
   return (
     <header className="topbar">
       <Link href="/" className="wordmark" aria-label="Antibody home">
@@ -58,6 +61,13 @@ export function TopBar() {
         })}
       </nav>
       <div className="topbar-end">
+        {side && (
+          <span className="side-badge" data-side={side} title={`You are on the ${SIDES[side].team.toLowerCase()}`}>
+            <i aria-hidden />
+            {SIDES[side].team}
+            <b>{callSign}</b>
+          </span>
+        )}
         {source === "mock" && <Chip tone="var(--suspicious)">Mock data</Chip>}
         <button type="button" className="hud-button sound-toggle" aria-pressed={sound} aria-label="Sound" title={sound ? "Turn sound off" : "Turn sound on"} data-active={sound} onClick={toggleSound}>
           {sound ? <Volume2 size={14} /> : <VolumeX size={14} />}

@@ -50,7 +50,9 @@ void main() {
     float line = exp(-abs(side) / 34.0);
     size = 0.1 + 0.24 * n + 0.42 * line;
     bright = 0.16 + 0.26 * n + 0.6 * line;
-    tint = mix(uBad, uGood, smoothstep(-14.0, 14.0, side));
+    // Red meets blue at a white seam, never through purple (Plan 7.3).
+    float t = smoothstep(-14.0, 14.0, side);
+    tint = t < 0.5 ? mix(uBad, vec3(0.86, 0.9, 0.94), t * 2.0) : mix(vec3(0.86, 0.9, 0.94), uGood, t * 2.0 - 1.0);
   }
 
   float touch = smoothstep(120.0, 0.0, length(c - uPointer));

@@ -4,7 +4,7 @@ import type { AgentRole } from "@antibody/contracts";
 
 /**
  * Totem silhouettes (Plan 7.3): role is read from the shape, never from colour,
- * so state colours (cyan, amber, magenta, gold) stay unambiguous.
+ * so state colours (blue, greyed red, red, ice) stay unambiguous.
  * Each is a precision-cut gem: alternate tiers are rotated half a facet so faces become
  * triangles and kites (as in a brilliant cut) rather than flat low-poly bands.
  * - Triage: a lens prism (wide bipyramid) that "reads" every ticket

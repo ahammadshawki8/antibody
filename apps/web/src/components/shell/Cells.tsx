@@ -90,9 +90,11 @@ export function Heals({ children, delay }: { children: string; delay: number }) 
     const measure = () => {
       const text = el.firstChild as Text;
       const box = el.getBoundingClientRect();
+      // Measured on screen, drawn inside the word: undo any scale the word is shown at (the split's title).
+      const k = box.width / (el.offsetWidth || box.width) || 1;
       const style = getComputedStyle(el);
-      const W = box.width + PAD * 2;
-      const H = box.height + PAD * 2;
+      const W = box.width / k + PAD * 2;
+      const H = box.height / k + PAD * 2;
       cv.style.width = `${W}px`;
       cv.style.height = `${H}px`;
       const ctx = fit(cv, W, H);
@@ -105,7 +107,7 @@ export function Heals({ children, delay }: { children: string; delay: number }) 
         range.setStart(text, i);
         range.setEnd(text, i + 1);
         const r = range.getBoundingClientRect();
-        return { ch, x: r.left - box.left + PAD, y: r.top - box.top + PAD + ascent };
+        return { ch, x: (r.left - box.left) / k + PAD, y: (r.top - box.top) / k + PAD + ascent };
       });
       const r = Math.max(2.6, parseFloat(style.fontSize) * 0.043);
       const cells = honeycomb(W, H, r);
@@ -187,11 +189,20 @@ export function Heals({ children, delay }: { children: string; delay: number }) 
 
 const FILL_MS = 520;
 
+/** Each side's cells: the lit colour and the deep one they pulse toward. */
+const TONES = { blue: { lit: WELL, deep: [21, 70, 168] as Rgb }, red: { lit: SICK, deep: [163, 17, 47] as Rgb } };
+
 /**
- * Starts the shift. Cells bloom across it from wherever the pointer came in and drain out where it
- * leaves, and the shared memory ring in the scene answers: that is what this button wakes up.
+ * A way in. Cells bloom across it from wherever the pointer came in and drain out where it leaves. On
+ * the blue side the shared memory ring in the scene answers: that is what this button wakes up.
  */
-export function StartButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+export function StartButton({
+  onClick,
+  children,
+  tone = "blue",
+  buttonRef,
+  ...rest
+}: { onClick: () => void; children: React.ReactNode; tone?: keyof typeof TONES; buttonRef?: (el: HTMLButtonElement | null) => void } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "children" | "type" | "className">) {
   const button = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -227,7 +238,7 @@ export function StartButton({ onClick, children }: { onClick: () => void; childr
         // Bright at the moving edge, and again in the cells under the pointer.
         const lit = 0.85 * (1 - k) + 0.5 * pointer.near * Math.exp(-Math.pow(Math.hypot(c.x - pointer.x, c.y - pointer.y) / 26, 2));
         const pulse = 0.12 * c.n + 0.05 * Math.sin(now / 420 + c.n * TAU);
-        ctx.fillStyle = css(mix(mix(WELL, [20, 150, 190], pulse), [255, 255, 255], clamp(lit)));
+        ctx.fillStyle = css(mix(mix(TONES[tone].lit, TONES[tone].deep, pulse), [255, 255, 255], clamp(lit)));
         hex(ctx, c.x, c.y, r * easeOut(k) * 1.06);
       }
       raf = on || fill > 0 ? requestAnimationFrame(frame) : 0;
@@ -245,7 +256,7 @@ export function StartButton({ onClick, children }: { onClick: () => void; childr
       if (on) return;
       on = true;
       if (fill < 0.05) Object.assign(origin, from);
-      useShift.setState({ rippleAt: performance.now() });
+      if (tone === "blue") useShift.setState({ rippleAt: performance.now() });
       wake();
     };
     const enter = (e: PointerEvent) => {
@@ -276,11 +287,20 @@ export function StartButton({ onClick, children }: { onClick: () => void; childr
       el.removeEventListener("focus", focus);
       el.removeEventListener("blur", blur);
     };
-  }, []);
+  }, [tone]);
 
   return (
-    <span className="start">
-      <button ref={button} type="button" className="go-button" onClick={onClick}>
+    <span className="start" data-tone={tone}>
+      <button
+        {...rest}
+        ref={(el) => {
+          button.current = el;
+          buttonRef?.(el);
+        }}
+        type="button"
+        className="go-button"
+        onClick={onClick}
+      >
         <canvas ref={canvas} aria-hidden />
         <span>{children}</span>
       </button>

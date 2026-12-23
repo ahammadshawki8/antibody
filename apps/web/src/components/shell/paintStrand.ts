@@ -19,13 +19,19 @@ type Rgb = [number, number, number];
 const rgb = (hex: string): Rgb => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 const ink = (c: Rgb, a = 1) => `rgb(${c[0]} ${c[1]} ${c[2]} / ${a})`;
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [0, 1, 2].map((i) => Math.round(a[i]! + (b[i]! - a[i]!) * k)) as Rgb;
+/** Blue toward red through a grey of their mean brightness: the blend never passes through purple. */
+const mixNeutral = (a: Rgb, b: Rgb, k: number): Rgb => {
+  const g = (a[0] + a[1] + a[2] + b[0] + b[1] + b[2]) / 6;
+  const mid: Rgb = [g, g, g];
+  return k < 0.5 ? mix(a, mid, k * 2) : mix(mid, b, k * 2 - 1);
+};
 const HEALTHY = rgb(palette.healthy);
 const INFECTED = rgb(palette.infected);
-const GOLD = rgb(palette.antibody);
+const ICE = rgb(palette.antibody);
 const HI = rgb(palette.textHi);
 const INK = rgb(palette.ink0);
 const GHOST: Rgb = [74, 94, 112];
-export const TONES: Record<Tone, Rgb> = { healthy: HEALTHY, suspicious: rgb(palette.suspicious), infected: INFECTED, antibody: GOLD, plain: HI };
+export const TONES: Record<Tone, Rgb> = { healthy: HEALTHY, suspicious: rgb(palette.suspicious), infected: INFECTED, antibody: ICE, plain: HI };
 
 export type Frame = {
   now: number;
@@ -49,7 +55,7 @@ export class StrandPainter {
   /** Per pixel: half width of the thread, share of sick agents and share of immune ones. */
   private thick = new Float32Array(0);
   private sick = new Float32Array(0);
-  private gold = new Float32Array(0);
+  private ice = new Float32Array(0);
   private worst = 1;
   private thread: CanvasGradient | string = "";
 
@@ -75,7 +81,7 @@ export class StrandPainter {
     const n = Math.max(2, Math.ceil(w) + 1);
     this.thick = new Float32Array(n).fill(0.8);
     this.sick = new Float32Array(n);
-    this.gold = new Float32Array(n);
+    this.ice = new Float32Array(n);
     // Each reply hangs on the thread like a drop of water: the thread swells into it.
     for (const d of this.strand.drops) {
       const c = this.x(d.u);
@@ -90,11 +96,11 @@ export class StrandPainter {
       const t = toT(this.u(i));
       while (k + 1 < levels.length && levels[k + 1]!.t <= t) k++;
       this.sick[i] = levels[k]!.sick;
-      this.gold[i] = levels[k]!.immune;
+      this.ice[i] = levels[k]!.immune;
     }
     this.worst = Math.max(0.01, ...levels.map((l) => l.sick));
     this.sick = soften(this.sick, 11);
-    this.gold = soften(this.gold, 11);
+    this.ice = soften(this.ice, 11);
 
     const along = (stop: (i: number) => string) => {
       const g = this.ctx.createLinearGradient(0, 0, w, 0);
@@ -105,7 +111,7 @@ export class StrandPainter {
   }
 
   private level = (i: number) => this.sick[i]! / this.worst;
-  private colourAt = (i: number) => mix(mix(HEALTHY, GOLD, this.gold[i]!), INFECTED, Math.min(1, this.level(i) * 1.25));
+  private colourAt = (i: number) => mixNeutral(mix(HEALTHY, ICE, this.ice[i]!), INFECTED, Math.min(1, this.level(i) * 1.25));
 
   /** The strand between two px. Up to the playhead it has been developed; after it, it is only a trace. */
   private run(from: number, to: number, head: number, step: number) {

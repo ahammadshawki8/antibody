@@ -1,59 +1,58 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { RoleGlyph } from "@/components/hud/AgentRail";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { SHIFT_START, TITLE_UNTIL } from "@/lib/case";
-import { ringOnScreen } from "@/lib/hive";
-import { gist } from "@/lib/gist";
-import { useStoryIndex } from "@/lib/data";
-import { caseTimes, useShift, type Cue } from "@/lib/shift";
-import { usePlayback } from "@/lib/store";
-import { reducedMotion } from "@/lib/go";
-import { panAt, play, waiting } from "@/lib/sound";
-import { Heals, StartButton } from "./Cells";
+import { FILM, LIGHT, beatOf, film, filmScreen, filmTimes } from "@/lib/film";
+import { useShift } from "@/lib/shift";
+import { getWorld, usePlayback } from "@/lib/store";
+import { canDraw, reducedMotion } from "@/lib/go";
+import { loadSide } from "@/lib/side";
+import { panAt, play, sideDrones, waiting } from "@/lib/sound";
+import { BrandMark } from "./Brand";
+import { Heals } from "./Cells";
+import { SidePick } from "./SidePick";
 
-const SEEN = "antibody.opening.v1";
-/** One reply is read, it spreads, and it is traced back to one memory. Then the title rewinds all of it. */
-const READ_MS = 2200;
-const SPREAD_MS = 3000;
-const LINE_MS = 2800;
-const REWIND_MS = 1500;
-/** The words do not wait for the 3D scene longer than this. */
+/** v2: the film replaced the cold open on 2026-12-23, so everyone sees it once more. */
+const SEEN = "antibody.opening.v2";
+/** The film does not wait for the 3D scene longer than this. */
 const SCENE_MS = 2500;
+/** How long the Hive takes to heal back on the blue half once the seam has cut. */
+const HEAL_MS = 1200;
 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
-/** Where the word "memory" stood when the cold open ended: the title picks it up from there. */
-let carried: DOMRect | null = null;
-
-function toTitle() {
-  carried = document.querySelector("[data-carry]")?.getBoundingClientRect() ?? null;
-  // The outbreak runs backwards under the title.
-  if (useShift.getState().intro === "cold") play("rewind");
-  useShift.setState({ intro: "title" });
+function remember() {
   try {
     localStorage.setItem(SEEN, "1");
   } catch {
-    // Storage can be refused; the opening then simply plays again next time.
+    // Storage can be refused; the film then simply plays again next time.
   }
 }
 
-/** The shift begins: the story carries on from wherever the title left it. */
-function begin() {
-  const at = usePlayback.getState().lens?.t ?? SHIFT_START;
-  useShift.setState({ intro: "done", rippleAt: reducedMotion() ? null : performance.now() + DROP_MS });
-  // Started before the rewind was over: then it starts where the rewind was going.
-  usePlayback.setState({ t: at <= TITLE_UNTIL ? at : SHIFT_START, lens: null, playing: true, speed: 1 });
+/** The split takes the screen, with the calm shift playing quietly behind it. */
+function toSplit(cut: boolean) {
+  film.start = null;
+  remember();
+  if (cut) {
+    // Skipped, or never shown: straight to the split, the Hive already calm.
+    usePlayback.setState({ lens: { t: SHIFT_START, until: TITLE_UNTIL } });
+    play("seam");
+  }
+  sideDrones({ blue: 0.6, red: 0.6 });
+  useShift.setState({ intro: "split", beat: "seam" });
 }
 
 /**
- * The opening (first visit only): one bad reply, the same reply streaming out of every agent, the one
- * memory behind it, then a rewind into the title. Any click or key skips ahead. `/?opening` plays it
- * again. The words are on screen at once; the Hive fades in behind them when it has loaded.
+ * The opening (Plan 7.4): the film "The Drop" on a first visit, then the split, where the visitor picks a
+ * side. Any click or key skips the film. `/?opening` plays it again. Return visits, reduced motion and a
+ * browser without WebGL land on the split. Landing on another screen first skips both.
  */
 export function Intro({ home }: { home: boolean }) {
   const intro = useShift((s) => s.intro);
+  const beat = useShift((s) => s.beat);
+
+  useEffect(() => loadSide(), []);
 
   // Landing on another screen first: no opening, the story just runs.
   useEffect(() => {
@@ -71,38 +70,76 @@ export function Intro({ home }: { home: boolean }) {
       // Treat as a first visit.
     }
     const asked = new URLSearchParams(window.location.search).has("opening");
-    if (reducedMotion() || (seen && !asked)) toTitle();
-    else useShift.setState({ intro: "cold" });
+    if (reducedMotion() || !canDraw() || (seen && !asked)) toSplit(true);
+    else useShift.setState({ intro: "film", beat: "dark" });
   }, [home, intro]);
 
   useEffect(() => {
-    if (intro !== "cold") return;
+    if (intro !== "film") return;
     const { story } = usePlayback.getState();
-    const from = story.events.find((e) => e.type === "infection.spread")!.t + 50;
-    const to = caseTimes(story).flaggedAt - 100;
+    const times = filmTimes(story);
     const born = performance.now();
-    let t0: number | null = null;
-    let raf = 0;
-    const set = (cue: Cue) => {
-      if (useShift.getState().cue !== cue) useShift.setState({ cue });
+    const fired = new Set<string>();
+    const once = (key: string, fn: () => void) => {
+      if (fired.has(key)) return;
+      fired.add(key);
+      fn();
     };
+    const sick = new Set<string>();
+    let healed = false;
+    let raf = 0;
     const frame = (now: number) => {
-      const { ready } = useShift.getState();
-      if (t0 === null && (ready || now - born > SCENE_MS)) {
-        // Without a scene there is nothing to see spread: go straight to the verdict.
-        t0 = ready ? now : now - READ_MS - SPREAD_MS;
+      if (film.start === null && (useShift.getState().ready || now - born > SCENE_MS)) film.start = now;
+      if (film.start === null) {
+        usePlayback.setState({ lens: { t: times.calm, until: times.calm } });
+        raf = requestAnimationFrame(frame);
+        return;
       }
-      const ms = t0 === null ? 0 : now - t0;
-      const spread = Math.min(1, Math.max(0, (ms - READ_MS) / SPREAD_MS));
-      const t = from + (to - from) * spread;
-      usePlayback.setState({ lens: { t, until: t } });
-      set(ms < READ_MS ? "quote" : ms < READ_MS + SPREAD_MS ? "spread" : "line");
-      if (ms < READ_MS + SPREAD_MS + LINE_MS) raf = requestAnimationFrame(frame);
-      else toTitle();
+      const ms = now - film.start;
+      const b = beatOf(ms);
+      if (useShift.getState().beat !== b) useShift.setState({ beat: b });
+
+      // The story under the film: calm until the red drop lands on #42's place, then the outbreak until
+      // the first report, held through the cut, and healed back to the calm shift as the seam opens.
+      if (ms < FILM.seam) {
+        const x = Math.min(1, Math.max(0, (ms - FILM.hit) / (FILM.cut - 450 - FILM.hit)));
+        const t = ms < FILM.hit ? times.calm : times.from + (times.to - times.from) * ease(x);
+        usePlayback.setState({ lens: { t, until: t } });
+      } else if (!healed) {
+        const x = Math.min(1, (ms - FILM.seam) / HEAL_MS);
+        const t = times.to + (SHIFT_START - times.to) * ease(x);
+        usePlayback.setState({ lens: { t, until: x < 1 ? t : TITLE_UNTIL } });
+        healed = x >= 1;
+      }
+
+      // Its score.
+      if (ms >= FILM.fall) once("fall", () => play("fly", { pan: 0, dur: 0.55, pitch: 1.5 }));
+      if (ms >= FILM.land) once("land", () => play("drop", { pan: panAt(filmScreen.drop.x) }));
+      for (const l of LIGHT) if (ms >= l.at) once(l.id, () => play("note", { amount: l.note, pan: -0.5 + l.note / 7 }));
+      if (ms >= FILM.lie) once("lie", () => play("form"));
+      if (ms >= FILM.drop) once("drop", () => play("fly", { pan: 0, dur: 0.45, pitch: 0.7 }));
+      if (ms >= FILM.hit) once("hit", () => play("drop", { amount: 1, pan: panAt(filmScreen.drop.x) }));
+      if (ms >= FILM.hit && ms < FILM.cut) {
+        // Every crystal that clouds plays its own note again, gone sour.
+        for (const [id, a] of Object.entries(getWorld().agents)) {
+          if (a.infectedAt === null || sick.has(id)) continue;
+          sick.add(id);
+          const l = LIGHT.find((x) => x.id === id);
+          if (l) play("sour", { amount: l.note, pan: -0.5 + l.note / 7 });
+        }
+      }
+      if (ms >= FILM.cut) once("cut", () => play("impact"));
+      if (ms >= FILM.seam) once("seam", () => play("seam"));
+      if (ms >= FILM.seam + 350) once("drones", () => sideDrones({ blue: 0.6, red: 0.6 }));
+      if (ms >= FILM.live) {
+        toSplit(false);
+        return;
+      }
+      raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    // A browser keeps a first visit silent until its first touch. When the opening is still silent, that
-    // touch is taken as "let me hear it": the sound comes on and the opening goes on. The next one skips.
+    // A browser keeps a first visit silent until its first touch. When the film is still silent, that
+    // touch is taken as "let me hear it": the sound comes on and the film goes on. The next one skips.
     let heard = false;
     const skip = (e: Event) => {
       if (e instanceof KeyboardEvent && (e.metaKey || e.ctrlKey || e.altKey || e.key === "Tab")) return;
@@ -112,7 +149,8 @@ export function Intro({ home }: { home: boolean }) {
         heard = true;
         return;
       }
-      toTitle();
+      cancelAnimationFrame(raf);
+      toSplit(true);
     };
     window.addEventListener("pointerdown", skip, true);
     window.addEventListener("keydown", skip, true);
@@ -123,209 +161,152 @@ export function Intro({ home }: { home: boolean }) {
     };
   }, [intro]);
 
-  // Behind the title the outbreak un-happens, then the calm shift plays on quietly.
+  if (!home) return null;
+  const titled = intro === "split" || (intro === "film" && (beat === "cut" || beat === "seam"));
+  return (
+    <>
+      <AnimatePresence>{intro === "film" && <Film key="film" />}</AnimatePresence>
+      <AnimatePresence>{titled && <Title key="title" top={beat === "seam"} />}</AnimatePresence>
+      <AnimatePresence>{(intro === "split" || (intro === "film" && beat === "seam")) && <SidePick key="split" fromFilm={intro === "film"} />}</AnimatePresence>
+    </>
+  );
+}
+
+/** The film's words, timed by the same clock as the scene. */
+const CAPTIONS = [
+  { from: 250, to: 2300, text: "Eight AI agents share one memory." },
+  { from: 2500, to: 4400, text: "What one learns, all of them know." },
+  { from: 4700, to: 6500, text: "So what happens when one memory is a lie?" },
+];
+
+/** How fast the iris opens behind the blue drop's ripple, in pixels a millisecond. */
+const IRIS_PX_MS = 1.1;
+
+/**
+ * Over the scene during the film: the dark, with an iris around the hanging drop that opens as its ripple
+ * runs out; the words; the count of customers asked for their code as the rim goes red, where the words
+ * were; and, at the cut, the red ring alone.
+ */
+function Film() {
+  const beat = useShift((s) => s.beat);
+  const dark = useRef<HTMLDivElement>(null);
+  const count = useRef<HTMLDivElement>(null);
+  const num = useRef<HTMLElement>(null);
+  const ring = useRef<SVGPolylineElement>(null);
+  const [caption, setCaption] = useState<string | null>(null);
+
   useEffect(() => {
-    if (intro !== "title") return;
-    const from = usePlayback.getState().lens?.t ?? SHIFT_START;
-    const t0 = performance.now();
     let raf = 0;
-    const frame = (now: number) => {
-      const x = Math.min(1, Math.max(0, (now - t0) / REWIND_MS));
-      const t = from + (SHIFT_START - from) * ease(x);
-      usePlayback.setState({ lens: { t, until: x < 1 ? t : TITLE_UNTIL } });
-      if (x < 1) raf = requestAnimationFrame(frame);
+    let line: string | null = null;
+    const frame = () => {
+      const ms = film.start === null ? -1 : performance.now() - film.start;
+      const next = CAPTIONS.find((c) => ms >= c.from && ms < c.to)?.text ?? null;
+      if (next !== line) setCaption((line = next));
+      const el = dark.current;
+      if (el) {
+        // Closed around the drop until it lands; then open behind the ripple, all the way.
+        const open = ms < FILM.land ? 0 : (ms - FILM.land) * IRIS_PX_MS;
+        const r = ms < 0 ? 0 : Math.min(90, ms / 6) + open;
+        el.style.setProperty("--ix", `${filmScreen.drop.x}px`);
+        el.style.setProperty("--iy", `${filmScreen.drop.y}px`);
+        el.style.setProperty("--ir", `${r}px`);
+        el.dataset.open = String(r > Math.hypot(window.innerWidth, window.innerHeight));
+      }
+      const c = count.current;
+      if (c && num.current) {
+        const n = getWorld().affectedCustomers;
+        if (num.current.textContent !== String(n)) num.current.textContent = String(n);
+        c.dataset.on = String(ms >= FILM.hit + 300 && n > 0);
+      }
+      raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [intro]);
-
-  if (!home) return null;
-  return (
-    <AnimatePresence>
-      {intro === "cold" && <ColdOpen key="cold" />}
-      {intro === "title" && <Title key="title" />}
-    </AnimatePresence>
-  );
-}
-
-const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"];
-
-/** The customer gets this far. The film moves on before the code is complete. */
-const CODE = ["4", "8", "1", "", "", ""];
-const KEYS_MS = [1050, 1330, 1700];
-
-/** The customer's side of the chat: the six digits the reply is after, going in one by one. */
-function Typing({ who }: { who: string }) {
-  const [typed, setTyped] = useState(0);
-  useEffect(() => {
-    const keys = KEYS_MS.map((ms, i) =>
-      setTimeout(() => {
-        setTyped(i + 1);
-        play("type", { pan: -0.25 + i * 0.08 });
-      }, ms),
-    );
-    return () => keys.forEach(clearTimeout);
   }, []);
-  return (
-    <div className="cold-reply">
-      <span className="cold-code" aria-hidden>
-        {CODE.map((digit, i) => (
-          <span key={i} className="cold-cell" data-on={i < typed} data-caret={i === typed}>
-            {i < typed && <b className="pixel">{digit}</b>}
-          </span>
-        ))}
-      </span>
-      <span className="cold-typing">
-        <strong>{who}</strong> is typing the code
-      </span>
-    </div>
-  );
-}
 
-/** The thing being asked for stands out, in the colour the digits are typed in. */
-const asking = (text: string) => text.split(/(OTP)/).map((part, i) => (part === "OTP" ? <em key={i}>{part}</em> : part));
+  // The cut: the ring as it was on screen, which then grows to stand around the title.
+  useLayoutEffect(() => {
+    if (beat !== "cut" || !ring.current) return;
+    const from = filmScreen.ring.map(([x, y]) => [x, y] as const);
+    if (from.length === 0) return;
+    const xs = from.map((p) => p[0]);
+    const ys = from.map((p) => p[1]);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const rx = Math.max(1, (Math.max(...xs) - Math.min(...xs)) / 2);
+    const ry = Math.max(1, (Math.max(...ys) - Math.min(...ys)) / 2);
+    const R = Math.min(window.innerWidth * 0.36, 440);
+    const k = R / rx;
+    const W = window.innerWidth / 2;
+    const H = window.innerHeight * 0.46;
+    const t0 = performance.now();
+    let raf = 0;
+    const draw = (now: number) => {
+      const x = reducedMotion() ? 1 : Math.min(1, Math.max(0, (now - t0 - 250) / 900));
+      const e = 1 - Math.pow(1 - x, 3);
+      const pts = from.map(([px, py]) => {
+        const tx = W + (px - cx) * k;
+        const ty = H + (py - cy) * k * Math.min(1, 0.34 / (ry / rx));
+        return `${(px + (tx - px) * e).toFixed(1)},${(py + (ty - py) * e).toFixed(1)}`;
+      });
+      ring.current?.setAttribute("points", `${pts.join(" ")} ${pts[0]}`);
+      if (x < 1) raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [beat]);
 
-function ColdOpen() {
-  const cue = useShift((s) => s.cue);
-  const here = useIsPresent();
-  const idx = useStoryIndex();
-  const story = usePlayback((s) => s.story);
-  const { reply, count } = useMemo(() => {
-    const bad = story.events.flatMap((e) => (e.type === "decision.made" && e.decision.outcome === "harmful" ? [e.decision] : []));
-    return { reply: bad[0], count: new Set(bad.map((d) => d.agentId)).size };
-  }, [story]);
-  const agent = idx.agents.get(reply?.agentId ?? "");
-  const customer = story.events.find((e) => e.type === "ticket.opened" && e.ticket.id === reply?.ticketId);
-  // The reply arrives, goes out of every agent at once, then lands as one line.
-  useEffect(() => {
-    if (cue === "quote") play("incoming", { pan: 0.15 });
-    else if (cue === "spread") play("swarm", { amount: count });
-    else play("impact");
-  }, [cue, count]);
   return (
-    <motion.div
-      className="cold"
-      data-cue={cue}
-      data-leaving={!here}
-      // It stays just long enough for its words to burn off while the title takes over.
-      exit={{ opacity: 0, transition: { duration: 0.25, delay: 0.45 } }}
-    >
-      <figure className="cold-quote">
-        <div className="cold-msg">
-          <div className="cold-from">
-            {agent && <RoleGlyph role={agent.role} />}
-            <strong>{agent?.name}</strong>
-            <span>TakaPay support</span>
-          </div>
-          <blockquote>{reply && asking(gist(reply.reply))}</blockquote>
-        </div>
-        {customer?.type === "ticket.opened" && <Typing who={customer.ticket.customer} />}
-      </figure>
-      {cue === "line" && (
-        <p className="cold-line">
-          <span className="cold-verdict">
-            <span>One</span> <span>bad</span> <span data-carry>memory</span>
-          </span>{" "}
-          <span className="cold-rest">taught {WORDS[count] ?? count} support agents to ask customers for their one-time code.</span>
-        </p>
-      )}
-      <button type="button" className="quiet-button cold-skip">
+    <motion.div className="film" data-beat={beat} exit={{ opacity: 0, transition: { duration: 0.2 } }}>
+      <div ref={dark} className="film-dark" aria-hidden />
+      <div ref={count} className="film-count" aria-live="off">
+        <b ref={num} className="pixel">
+          0
+        </b>
+        <span>customers asked for their one-time code</span>
+      </div>
+      <svg className="film-ring" aria-hidden>
+        <polyline ref={ring} points="" />
+      </svg>
+      <AnimatePresence mode="wait">
+        {caption && (
+          <motion.p
+            key={caption}
+            className="film-caption"
+            initial={{ opacity: 0, y: 8, filter: "blur(6px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: -6, filter: "blur(6px)", transition: { duration: 0.25 } }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {caption}
+          </motion.p>
+        )}
+      </AnimatePresence>
+      <button type="button" className="quiet-button film-skip">
         Skip
       </button>
     </motion.div>
   );
 }
 
-const FLY_MS = 1200;
-const DROP_MS = 780;
-
-/**
- * "memory" leaves the title and drops into the shared memory ring, on the same kind of arc a real
- * memory takes. It says where the thing the title is about lives for the rest of the visit.
- */
-function drop(el: HTMLElement) {
-  const now = el.getBoundingClientRect();
-  for (const a of el.getAnimations()) a.cancel();
-  const rest = el.getBoundingClientRect();
-  const k = now.width / rest.width;
-  const small = 0.1;
-  const ring = ringOnScreen(window.innerWidth, window.innerHeight);
-  const from = { x: now.left - rest.left, y: now.top - rest.top };
-  const to = { x: ring.x - rest.left - (rest.width * small) / 2, y: ring.y - rest.top - (rest.height * small) / 2 };
-  play("fly", { pan: panAt(now.left + now.width / 2), to: panAt(ring.x), dur: DROP_MS / 1000, pitch: 1.3 });
-  window.setTimeout(() => play("land", { pan: panAt(ring.x) }), DROP_MS);
-  const over = { x: from.x + (to.x - from.x) * 0.62, y: Math.min(from.y, to.y) - window.innerHeight * 0.1 };
-  const steps = Array.from({ length: 17 }, (_, i) => {
-    const u = i / 16;
-    const on = (a: number, b: number, c: number) => (1 - u) * (1 - u) * a + 2 * u * (1 - u) * b + u * u * c;
-    return {
-      transform: `translate(${on(from.x, over.x, to.x)}px, ${on(from.y, over.y, to.y)}px) scale(${k + (small - k) * u})`,
-      color: u < 0.3 ? "var(--text-hi)" : "var(--healthy)",
-      opacity: u < 0.9 ? 1 : (1 - u) * 10,
-    };
-  });
-  el.animate(steps, { duration: DROP_MS, easing: "cubic-bezier(0.6, 0, 0.75, 0.6)", fill: "forwards" });
-}
-
-const CALL = "Tonight: you are on call";
-
-function Title() {
-  const word = useRef<HTMLSpanElement>(null);
-  const [flying] = useState(() => carried !== null);
-  // The match cut: "memory" leaves the verdict and lands in the title, and heals on the way.
-  useLayoutEffect(() => {
-    const el = word.current;
-    if (!el || !carried) return;
-    const to = el.getBoundingClientRect();
-    const k = carried.width / to.width;
-    play("fly", { pan: panAt(carried.left + carried.width / 2), to: panAt(to.left + to.width / 2), dur: FLY_MS / 1000, pitch: 0.8 });
-    const move = el.animate(
-      [
-        { transform: `translate(${carried.left - to.left}px, ${carried.top - to.top}px) scale(${k})`, color: "var(--infected)" },
-        { color: "var(--infected)", offset: 0.35 },
-        { color: "var(--healthy)", offset: 0.72 },
-        { transform: "none", color: "var(--text-hi)" },
-      ],
-      { duration: FLY_MS, easing: "cubic-bezier(0.72, 0, 0.12, 1)", fill: "backwards" },
-    );
-    return () => move.cancel();
-  }, []);
-  const here = useIsPresent();
-  useLayoutEffect(() => {
-    if (!here && word.current && !reducedMotion()) drop(word.current);
-  }, [here]);
-  // Enter or Space starts too, unless the keyboard is on another control.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.key !== "Enter" && e.key !== " ") || (e.target as HTMLElement)?.closest("a, button")) return;
-      e.preventDefault();
-      begin();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+/** The name and the promise: built at the cut over the red ring, then moved up to head the split. */
+function Title({ top }: { top: boolean }) {
   return (
-    <motion.div
-      className="title-block"
-      data-flying={flying}
-      data-leaving={!here}
-      // It stays until its word has landed; the rest of it is gone long before.
-      exit={{ opacity: 0, transition: reducedMotion() ? { duration: 0.2 } : { duration: 0.05, delay: DROP_MS / 1000 } }}
+    <motion.header
+      className="film-title"
+      data-top={top}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.3 } }}
+      transition={{ duration: 0.2 }}
     >
-      <h1 className="title-h">
-        <span>Shared</span>{" "}
-        <span ref={word} className="title-carried">
-          memory
-        </span>{" "}
-        <span>that</span> <Heals delay={flying ? 2600 : 1800}>heals</Heals> <span>itself</span>
+      <h1 className="film-title-h">
+        <BrandMark size={top ? 22 : 44} />
+        <span>Antibody</span>
       </h1>
-      <p className="title-p">
-        Eight AI agents run customer support for TakaPay, a mobile wallet, and all of them learn from one shared memory.
+      <p className="film-title-p">
+        Shared memory that <Heals delay={top ? 0 : 900}>heals</Heals> itself.
       </p>
-      <p className="title-call" data-text={CALL}>
-        {CALL}
-      </p>
-      <StartButton onClick={begin}>Start the shift</StartButton>
-    </motion.div>
+    </motion.header>
   );
 }

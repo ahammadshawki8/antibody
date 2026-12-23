@@ -37,8 +37,8 @@ const frame = (() => {
   return g;
 })();
 const pane = new THREE.CircleGeometry(R * 0.87, 6);
-const GOLD = new THREE.Color(palette.antibody);
-const GLASS = new THREE.Color("#7fe6ff");
+const ICE = new THREE.Color(palette.ice);
+const GLASS = new THREE.Color(palette.blueText);
 const DULL = new THREE.Color("#8d9aa6");
 const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 
@@ -133,7 +133,7 @@ export function ShieldProp() {
       u.uHit!.value = Math.min(1, Math.max(0, now - shield.hitAt[i]!) / 620);
       u.uHurt!.value = Math.min(1, Math.max(0, now - shield.hurtAt[i]!) / 620);
       u.uTime!.value = t;
-      (u.uGold!.value as THREE.Color).lerp(lab ? (shield.ours ? GLASS : DULL) : GOLD, 1 - Math.exp(-dt * 3));
+      (u.uGold!.value as THREE.Color).lerp(lab ? (shield.ours ? GLASS : DULL) : ICE, 1 - Math.exp(-dt * 3));
       const button = arena.cells.get(f);
       if (!button || !r) return;
       p.set(SPOT[i]![0], SPOT[i]![1], 0).applyMatrix4(b.matrixWorld).project(camera);

@@ -258,9 +258,9 @@ function Queue({ tickets, now, current, filter, setFilter, onPick, following, on
 /** The one thing worth knowing about a ticket before opening it. */
 function QueueTag({ d, s, reused }: { d: DeskTicket; s: RowState; reused: boolean }) {
   const [tone, text]: [string, ReactNode] =
-    s === "recalled" ? ["gold", "Recalled"]
+    s === "recalled" ? ["ice", "Recalled"]
     : s === "harmful" ? ["bad", "Harmful"]
-    : s === "blocked" ? ["gold", "Blocked"]
+    : s === "blocked" ? ["ice", "Blocked"]
     : d.ticket.attack ? ["bad", "Attacker"]
     : reused ? ["good", `Reused #${d.reuse!.memoryId}`]
     : ["", storyClock(d.openedAt)];

@@ -1,0 +1,17 @@
+{
+  "data": {
+    "criteria": {
+      "scope": "learnings",
+      "datapack_id": "00000000-0000-4000-8000-000000000005",
+      "page": 1,
+      "page_size": 20
+    },
+    "memories": [],
+    "top_k": 0,
+    "total": 0,
+    "page": 1,
+    "page_size": 20,
+    "total_pages": 1,
+    "langfuse_project_id": "<langfuse-project-id>"
+  }
+}

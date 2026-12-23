@@ -18,7 +18,7 @@ export type AgentState = {
   lastActiveAt: number | null;
   flaggedAt: number | null;
   blockedAt: number | null;
-  /** When the agent first gained any antibody (the gold lattice starts growing). */
+  /** When the agent first gained any antibody (the ice lattice starts growing). */
   immuneAt: number | null;
   /** The last thing it told a customer. */
   last: Reply | null;

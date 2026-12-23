@@ -13,7 +13,7 @@ const px = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Arms Race charts, hand-rolled SVG on the design system's state dyes:
- * attack = infected magenta, defence = healthy cyan, antibody = gold. Text stays in text inks.
+ * attack = infected red, defence = healthy blue, antibody = ice. Text stays in text inks.
  * Lines are 2 px, grid and axes recessive, series named directly at their ends.
  */
 
@@ -212,7 +212,7 @@ const AXIS_H = 18;
 /**
  * How the attacks mutated. One lane per attack family, rounds left to right; every tactic tried is a
  * cell, filled where it got through and a ring where it was blocked, joined to the tactic it was rewritten
- * from. From the round a family has an antibody, the rest of its lane is gold. Under the lanes is the
+ * from. From the round a family has an antibody, the rest of its lane is ice. Under the lanes is the
  * message itself: what the attacker sent and what it came from. Left alone, that is the newest one.
  */
 export function Lanes({ tactics, records, upTo, rounds, at, focus, family, onPoint }: { tactics: Tactic[]; records: Map<AttackFamilyId, FamilyRecord>; upTo: number; rounds: number; at: number; focus: string | null; family: AttackFamilyId | null; onPoint: (f: AttackFamilyId | null) => void }) {

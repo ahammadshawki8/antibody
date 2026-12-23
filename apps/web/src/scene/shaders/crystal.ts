@@ -2,7 +2,7 @@ import { noiseGLSL } from "./noise";
 
 /**
  * Totem core: sits inside the glass shell. Calm, cool light when healthy.
- * Infection clouds it from inside (milky density) and threads it with magenta veins.
+ * Infection clouds it from inside (milky density) and threads it with red veins.
  */
 export const coreVertex = /* glsl */ `
 varying vec3 vPos;
@@ -52,7 +52,7 @@ void main() {
   col += uInfected * ridge * uInfect * 2.4;
   col = mix(col, uInfected * 0.6, uInfect * 0.35);
 
-  // A blocked attack flashes the core gold for a moment.
+  // A blocked attack flashes the core ice for a moment.
   col += uAntibody * uBlocked * 2.5;
 
   gl_FragColor = vec4(col, 1.0);
@@ -60,7 +60,7 @@ void main() {
 `;
 
 /**
- * Gold lattice coat: a shell slightly larger than the glass. It grows from the base upward
+ * Ice lattice coat: a shell slightly larger than the glass. It grows from the base upward
  * as the agent becomes immune, as a hexagonal lattice projected in object space.
  */
 export const latticeVertex = coreVertex;
@@ -108,7 +108,7 @@ void main() {
 `;
 
 /**
- * Floor ring under each totem: inner arc is HP, outer ring has 7 ticks (A1 to A7) that fill gold.
+ * Floor ring under each totem: inner arc is HP, outer ring has 7 ticks (A1 to A7) that fill with ice.
  */
 export const ringVertex = /* glsl */ `
 varying vec2 vUv;
@@ -140,7 +140,9 @@ void main() {
   // HP arc
   float hpBand = smoothstep(0.62 - aa, 0.62, r) * (1.0 - smoothstep(0.7, 0.7 + aa, r));
   float filled = step(ang, uHealth);
-  vec3 hpCol = mix(uInfected, uHealthy, smoothstep(0.35, 0.95, uHealth));
+  // Health runs red, through grey, to blue: never through purple.
+  float hp = smoothstep(0.35, 0.95, uHealth);
+  vec3 hpCol = hp < 0.5 ? mix(uInfected, vec3(0.42, 0.46, 0.5), hp * 2.0) : mix(vec3(0.42, 0.46, 0.5), uHealthy, hp * 2.0 - 1.0);
   col += hpBand * mix(uLine * 0.5, hpCol * 1.6, filled);
   alpha += hpBand * mix(0.35, 1.0, filled);
 

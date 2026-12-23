@@ -3,7 +3,7 @@ import { caseTimes, type MomentId } from "./shift";
 
 /**
  * The shift as one strand: every reply is a drop on it, infected agents make it swell and grow
- * spikes, immunity wraps it in gold, and the moments worth going back to are pegs. Built once from the
+ * spikes, immunity wraps it in ice, and the moments worth going back to are pegs. Built once from the
  * event log; components/shell/paintStrand draws it.
  */
 

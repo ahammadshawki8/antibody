@@ -3,6 +3,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { lerpNeutral } from "./tint";
 import { arena, FAMILIES, shield, TO_AGENTS, TO_SHIELD } from "@/lib/arena";
 import { palette } from "@/lib/palette";
 import { panAt, play } from "@/lib/sound";
@@ -214,11 +215,11 @@ function Battle() {
     const flash = decay(since, 260);
     out.pulse = since < 620 ? (since / 620) * 1.3 : -1;
     out.pulseColor.copy(out.pulse < 0 ? COLORS.healthy : COLORS.infected);
-    out.gold = arena.shut.size / FAMILIES.length;
+    out.ice = arena.shut.size / FAMILIES.length;
     out.agents.forEach((a, i) => {
       // The agents fall ill one by one as more gets through, and recover the same way.
       const sick = THREE.MathUtils.smoothstep(attack.current * 8 - i, 0, 1);
-      a.color.copy(COLORS.healthy).lerp(COLORS.infected, sick);
+      lerpNeutral(a.color.copy(COLORS.healthy), COLORS.infected, sick);
       a.glow = 0.35 + flash * 1.1;
       a.lift = -flash * 0.012;
     });

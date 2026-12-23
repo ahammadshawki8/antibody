@@ -40,18 +40,18 @@ function readShared(out: HiveLook, now: number) {
   out.pulse = since < 900 ? (since / 900) * 1.3 : -1;
   out.pulseColor.copy(COLORS[gate.sharedTone]);
   out.wake = Math.max(near, beat * 0.35);
-  let gold = 0;
+  let ice = 0;
   CREW.forEach((id, i) => {
     const a = w.agents[id];
     const o = out.agents[i]!;
     if (!a) return;
     const immune = a.immuneTo.length > 0;
-    if (immune) gold++;
+    if (immune) ice++;
     o.color.copy(gate.poisoned && since > 620 ? COLORS.infected : a.health < 0.6 ? COLORS.infected : immune ? COLORS.immune : COLORS.healthy);
     o.glow = 0.34 + near * 0.35 + (since > 620 ? decay(since - 620, 500) * 1.1 : 0);
     o.lift = near * 0.02;
   });
-  out.gold = Math.max(gold / CREW.length, gate.calls === "shared" ? 0.25 + beat * 0.35 : 0, gate.sharedTone === "immune" ? decay(since, 2400) : 0);
+  out.ice = Math.max(ice / CREW.length, gate.calls === "shared" ? 0.25 + beat * 0.35 : 0, gate.sharedTone === "immune" ? decay(since, 2400) : 0);
 }
 
 const OUT = 0.485;

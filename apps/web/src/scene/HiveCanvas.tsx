@@ -9,8 +9,10 @@ import * as THREE from "three";
 import { AGENTS } from "@antibody/contracts/mock";
 import { palette } from "@/lib/palette";
 import { getWorld, useHeld, usePlayback } from "@/lib/store";
-import { LEFT_PANEL, SCENE_LIFT, agentPosition, memoryPosition } from "@/lib/hive";
+import { LEFT_PANEL, SCENE_LIFT, agentPosition } from "@/lib/hive";
+import { BLUE_AT, RED_AT } from "@/lib/film";
 import { useShift } from "@/lib/shift";
+import { canDraw } from "@/lib/go";
 import { heldProps, ON_STAGE, useStage } from "@/lib/stage";
 import type { ScreenId } from "@/lib/screens";
 import { HexFloor } from "./HexFloor";
@@ -28,7 +30,9 @@ import { ArenaProps } from "./Arena";
 import { BenchProps } from "./Bench";
 import { FieldProp } from "./Field";
 import { ShieldProp } from "./Shield";
-import { Streams } from "./Streams";
+import { FilmDrops } from "./FilmDrops";
+import { SplitGrade } from "./SplitGrade";
+import { SplitShards } from "./SplitShards";
 import { TagProjector } from "./Tags";
 
 /** Advances the story playhead with the render loop. */
@@ -54,13 +58,13 @@ function Studio() {
   return (
     <Environment resolution={512} frames={1}>
       <color attach="background" args={["#000000"]} />
-      <Lightformer form="rect" intensity={2.2} color="#bfe9ff" position={[0, 8, -6]} scale={[14, 3, 1]} />
+      <Lightformer form="rect" intensity={2.2} color="#c8dcff" position={[0, 8, -6]} scale={[14, 3, 1]} />
       <Lightformer form="rect" intensity={1.2} color="#ffffff" position={[-9, 3, 4]} rotation={[0, Math.PI / 2, 0]} scale={[8, 2, 1]} />
-      <Lightformer form="rect" intensity={0.8} color="#ffd9a0" position={[9, 2, 2]} rotation={[0, -Math.PI / 2, 0]} scale={[6, 1.5, 1]} />
-      <Lightformer form="ring" intensity={1.5} color="#43e3ff" position={[0, 10, 0]} rotation={[Math.PI / 2, 0, 0]} scale={6} />
+      <Lightformer form="rect" intensity={0.8} color="#e6ecf2" position={[9, 2, 2]} rotation={[0, -Math.PI / 2, 0]} scale={[6, 1.5, 1]} />
+      <Lightformer form="ring" intensity={1.5} color={palette.healthy} position={[0, 10, 0]} rotation={[Math.PI / 2, 0, 0]} scale={6} />
       {/* Thin hard strips: crisp specular lines on facets and machined edges. */}
       <Lightformer form="rect" intensity={4} color="#ffffff" position={[-4, 6, 8]} rotation={[-0.6, 0, 0]} scale={[10, 0.15, 1]} />
-      <Lightformer form="rect" intensity={2.5} color="#d8f2ff" position={[6, 5, -8]} rotation={[0.6, Math.PI, 0]} scale={[8, 0.12, 1]} />
+      <Lightformer form="rect" intensity={2.5} color="#d8e6ff" position={[6, 5, -8]} rotation={[0.6, Math.PI, 0]} scale={[8, 0.12, 1]} />
     </Environment>
   );
 }
@@ -91,8 +95,8 @@ function Framing() {
       lift = size.height / 2 - (r.top + r.height / 2);
     } else if (W > 900 && !dive) {
       if (screen === "hive") {
-        // The cold open has the whole screen; the title moves the Hive over to make room for itself.
-        left = intro === "done" ? LEFT_PANEL : intro === "title" ? W * TITLE_SHARE : 0;
+        // The film and the split have the whole screen.
+        left = intro === "done" ? LEFT_PANEL : 0;
         right = selection || reportOpen ? 408 : 0;
       } else if (screen === "sandbox") {
         // Behind the gate: the chat and the shield on the left, the Hive in what is left of the screen.
@@ -102,7 +106,7 @@ function Framing() {
     }
     const target = (left - right) / 2;
     const prev = current.current ?? { x: target, y: lift };
-    const k = 1 - Math.exp(-Math.min(delta, 0.05) * (intro === "title" ? 3 : 5));
+    const k = 1 - Math.exp(-Math.min(delta, 0.05) * 5);
     const next = { x: prev.x + (target - prev.x) * k, y: prev.y + (lift - prev.y) * k };
     if (current.current !== null && Math.abs(next.x - prev.x) < 0.05 && Math.abs(next.y - prev.y) < 0.05) return;
     current.current = next;
@@ -112,8 +116,6 @@ function Framing() {
   return null;
 }
 
-/** How much of the width the opening's words take. */
-const TITLE_SHARE = 0.44;
 /** The resting view: from the south, with customers on the left, attackers on the horizon and the vault near on the right. */
 const POLAR = 0.92;
 const FACING = 0.05;
@@ -127,8 +129,18 @@ const SWAY = { angle: 0.085, rate: 0.17 };
 /** Far enough back to keep customers and vault inside the free part of the screen. */
 const restDistance = (W: number, H: number, left: number) => THREE.MathUtils.clamp((34 * 980 * (H / 665)) / Math.max(1, W - left), 34.5, 49);
 
-/** The poisoned memory, which the cold open starts and ends on. */
-const SOURCE = memoryPosition("account-1", 1);
+/**
+ * The split (Plan 7.4): seen from the south-east, so the Hive stands on the left and the attackers wait in
+ * the dark on the right, with the boundary between them near the middle of the screen, where the seam runs.
+ */
+const SPLIT = (() => {
+  const [x, , z] = agentPosition("attacker-2");
+  const l = Math.hypot(x, z);
+  const d = [x / l, z / l] as const;
+  return { at: [d[0] * 8, -1.6, d[1] * 8] as const, azimuth: Math.atan2(-d[1], d[0]), polar: 1.02, distance: 33 };
+})();
+/** How low the camera may go while the opening has it, for the split's horizon. */
+const OPENING_POLAR = 1.15;
 
 /** Where the camera rests behind each screen: on the place that screen is about. */
 const REST: Partial<Record<ScreenId, { at: [number, number, number]; distance: number }>> = {
@@ -147,7 +159,7 @@ function Camera() {
   const selection = usePlayback((s) => s.selection);
   const screen = usePlayback((s) => s.screen);
   const intro = useShift((s) => s.intro);
-  const cue = useShift((s) => s.cue);
+  const beat = useShift((s) => s.beat);
   const dive = useShift((s) => s.dive);
   const held = useHeld();
   const onStage = useStage((s) => s.agentId);
@@ -166,7 +178,7 @@ function Camera() {
       swung.current = 0;
     };
     const opening = screen === "hive" && intro !== "done";
-    c.maxPolarAngle = onStage && !dive ? 1.4 : MAX_POLAR;
+    c.maxPolarAngle = opening ? OPENING_POLAR : onStage && !dive ? 1.4 : MAX_POLAR;
     c.minDistance = dive || opening ? 2 : 10;
     c.smoothTime = dive ? 0.22 : 0.6;
     if (dive) {
@@ -175,28 +187,44 @@ function Camera() {
       return;
     }
     if (opening) {
-      const [x, y, z] = SOURCE;
-      // First frame: right on the memory. Everything after is one move away from it and back.
-      if (!placed.current) {
+      const split = (smooth: boolean) => {
+        c.normalizeRotations();
+        void c.moveTo(...SPLIT.at, smooth);
+        void c.rotateTo(SPLIT.azimuth, SPLIT.polar, smooth);
+        void c.dollyTo(SPLIT.distance, smooth);
+      };
+      if (intro === "split") {
+        // At the end of the film the camera is already here; a return visit or a skip lands here at once.
+        split(false);
         placed.current = true;
-        void c.moveTo(x, y, z, false);
-        void c.dollyTo(6, false);
-        void c.rotateTo(-0.55, POLAR, false);
+        return;
       }
-      if (intro === "title") {
-        c.smoothTime = 0.85;
+      if (!placed.current) {
+        // First frame of the film: under the blue drop, looking up at it hanging in the dark.
+        placed.current = true;
+        void c.moveTo(BLUE_AT[0], 5, BLUE_AT[2], false);
+        void c.rotateTo(FACING + 0.45, 1.05, false);
+        void c.dollyTo(15, false);
+      }
+      if (beat === "blue") {
+        // It falls; the camera pulls back to see every crystal take the light.
+        c.smoothTime = 1.3;
+        void c.moveTo(0, 0.5, 0, true);
+        void c.rotateTo(FACING + 0.3, 0.95, true);
+        void c.dollyTo(25, true);
+      } else if (beat === "lie") {
+        c.smoothTime = 1.4;
+        void c.moveTo(RED_AT[0] * 0.6, 2.4, RED_AT[2] * 0.6, true);
+        void c.dollyTo(17, true);
+      } else if (beat === "red") {
+        // The spread, from a crane over the whole Hive.
+        c.smoothTime = 1.6;
         void c.moveTo(0, 0, 0, true);
-        void c.dollyTo(restDistance(size.width, size.height, size.width * TITLE_SHARE), true);
-        face();
-      } else if (cue === "spread") {
-        c.smoothTime = 0.55;
-        void c.moveTo(0, 1.2, 0, true);
-        void c.dollyTo(27, true);
-      } else if (cue === "line") {
-        // Back onto the memory, held high so the words have the rest of the frame.
-        c.smoothTime = 0.38;
-        void c.moveTo(x, y - 1.15, z, true);
-        void c.dollyTo(6.4, true);
+        void c.rotateTo(c.azimuthAngle + 0.25, 0.62, true);
+        void c.dollyTo(32, true);
+      } else if (beat === "cut" || beat === "seam") {
+        // Hidden by the cut to black: the camera is already where the split needs it when the seam opens.
+        split(beat === "seam");
       }
       return;
     }
@@ -237,13 +265,14 @@ function Camera() {
       void c.moveTo(0, 0, 0, true);
       void c.dollyTo(home, true);
     }
-  }, [selection, screen, intro, cue, dive, held, size, onStage, slot]);
+  }, [selection, screen, intro, beat, dive, held, size, onStage, slot]);
   useFrame((_, delta) => {
     const c = controls.current;
     if (c && !usePlayback.getState().selection && !useShift.getState().dive) {
       swung.current += delta;
       // Added to wherever the camera is heading, so it never cancels a move in progress.
-      void c.rotate(delta * (intro === "cold" ? (cue === "spread" ? 0.2 : 0.05) : SWAY.angle * SWAY.rate * Math.cos(swung.current * SWAY.rate)), 0, true);
+      const filming = intro === "film" && (beat === "blue" || beat === "lie" || beat === "red");
+      void c.rotate(delta * (filming ? 0.05 : SWAY.angle * SWAY.rate * Math.cos(swung.current * SWAY.rate)), 0, true);
     }
   });
   return (
@@ -271,20 +300,9 @@ function Post() {
     on("vignette") && <Vignette key="v" offset={0.28} darkness={0.78} />,
     on("noise") && <Noise key="n" blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.2} />,
     on("tone") && <ToneMapping key="t" mode={ToneMappingMode.AGX} />,
+    on("split") && <SplitGrade key="s" />,
   ].filter(Boolean) as React.ReactElement[];
   return <EffectComposer multisampling={4}>{effects}</EffectComposer>;
-}
-
-/** Whether this browser can draw the scene at all. Debug: ?nogl acts as if it cannot. */
-function canDraw() {
-  if (window.location.search.includes("nogl")) return false;
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    return gl !== null;
-  } catch {
-    return false;
-  }
 }
 
 /** Where the scene would be, when it cannot be drawn: the screens and their panels still work around it. */
@@ -336,7 +354,7 @@ export default function HiveCanvas() {
 
 function Scene() {
   const select = usePlayback((s) => s.select);
-  const opening = useShift((s) => s.intro === "boot" || s.intro === "cold");
+  const opening = useShift((s) => s.intro === "boot" || s.intro === "film");
   // Adaptive resolution: start at 1.5x, step up on fast GPUs and down when frames drop.
   const [dpr, setDpr] = useState(1.5);
   return (
@@ -384,7 +402,8 @@ function Scene() {
         ))}
         <Orbs />
         <Spores />
-        <Streams />
+        <FilmDrops />
+        <SplitShards />
         <StageProps />
         <GateProps />
         <ArenaProps />

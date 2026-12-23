@@ -32,7 +32,7 @@ function useStrand(): Strand {
 
 /**
  * The shift on one strand (Plan 7.1). Every reply is a drop, the outbreak swells and bristles, immunity
- * winds round it in gold. The pegs are the moments worth going back to: press one to stand there.
+ * winds round it in ice. The pegs are the moments worth going back to: press one to stand there.
  */
 export function Timeline() {
   const strand = useStrand();

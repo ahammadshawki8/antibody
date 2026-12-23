@@ -16,3 +16,17 @@ export function diveTo(href: string, at: [number, number, number]) {
 export const DIVE_MS = 620;
 
 export const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let drawable: boolean | null = null;
+/** Whether this browser can draw the 3D scene at all, asked once. Debug: ?nogl acts as if it cannot. */
+export function canDraw() {
+  if (drawable !== null) return drawable;
+  if (window.location.search.includes("nogl")) return (drawable = false);
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return (drawable = gl !== null);
+  } catch {
+    return (drawable = false);
+  }
+}

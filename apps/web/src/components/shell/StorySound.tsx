@@ -7,6 +7,7 @@ import { panAt, play, setMood, startSound, useSound, type Cue, type Mood } from 
 import { screenOf, type ScreenId } from "@/lib/screens";
 import { agentPosition, customerPosition, memoryPosition, seen } from "@/lib/hive";
 import { offHive } from "@/lib/stage";
+import { useShift } from "@/lib/shift";
 import { FLIGHT_MS, SPARK_MS } from "@/lib/world";
 import type { AntibodyEvent } from "@antibody/contracts";
 
@@ -92,7 +93,8 @@ export function StorySound() {
       const step = t - at;
       at = t;
       const i = getWorld().lastEventIndex;
-      if (step > 0 && step < 1200) {
+      // The film and the split score themselves; the story is heard once the visitor is in it.
+      if (step > 0 && step < 1200 && useShift.getState().intro === "done") {
         const hive = s.screen === "hive" && !offHive();
         for (let k = heard + 1; k <= i; k++) voice(s.story.events[k]!, k, hive);
       }

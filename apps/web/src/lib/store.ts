@@ -124,8 +124,8 @@ export const getWorld = (): World => worldOf(usePlayback.getState());
 function worldOf(s: Pick<PlaybackState, "t" | "lens" | "story">): World {
   const t = viewTime(s);
   const { found, intro } = useShift.getState();
-  // Until someone traces it, the poisoned memory looks like any other. The teaser may show it.
-  const known = found || intro === "cold";
+  // Until someone traces it, the poisoned memory looks like any other. The opening film may show it.
+  const known = found || intro === "film";
   if (!cache || cache.t !== t || cache.story !== s.story || cache.known !== known) cache = { t, story: s.story, known, world: deriveWorld(s.story.agents, s.story.events, t, known) };
   return cache.world;
 }

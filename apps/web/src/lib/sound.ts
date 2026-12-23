@@ -43,11 +43,16 @@ export type Cue =
   | "fly"
   | "swarm"
   | "land"
-  // The opening.
-  | "incoming"
-  | "type"
+  // The opening film and the split.
+  | "drop"
+  | "note"
+  | "sour"
+  | "form"
   | "impact"
   | "rewind"
+  | "seam"
+  | "side"
+  | "pick"
   // Desk and Trace.
   | "reuse"
   | "same"
@@ -168,6 +173,7 @@ function wake() {
     woke = true;
     hum(true);
     play("power");
+    if (drones.want) sideDrones(drones.want);
   };
   if (c.state === "running") live();
   else starting = c.resume().then(live);
@@ -454,6 +460,9 @@ const step = (at: number) => {
 /** A clean data blip: FM at ratio 1 starts bright and settles into a sine. */
 const blip = (o: Place & { f: number; d: number; level: number; index?: number; a?: number }) => bell({ ratio: 1, index: o.index ?? 0.8, ...o });
 
+/** The chord the film's eight crystals play in turn: A major, rising, with the seventh and the ninth. */
+const CHORD = [440, 554.4, 659.3, 830.6, 987.8, 1108.7, 1318.5, 1760];
+
 const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
   // Data: memories.
   /** With `dur`, the new memory is heard rising from its author (pan) into the shared ring (to). */
@@ -620,21 +629,66 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
     tone({ f: 1318.5, to: 659.3, glide: 0.04, d: 0.08, level: 0.02, pan, send: 0.3 });
     hiss({ kind: "lowpass", f: 600, d: 0.03, level: 0.03, pan });
   },
-  // The opening.
-  incoming: (pan) => {
-    whoosh({ dur: 0.22, from: pan + 0.3, to: pan, f: 3600, q: 1.6, level: 0.018 });
-    blip({ f: 1318.5, at: 0.12, d: 0.08, level: 0.034, pan, send: 0.3 });
-    blip({ f: 1975.5, at: 0.2, d: 0.32, level: 0.028, pan, send: 0.45 });
+  // The opening film (Plan 7.4).
+  /** A drop reaching shared memory: a clean high plink, then the thud of it landing. amount 1: the red drop, darker, with a rasp. */
+  drop: (pan, o) => {
+    if ((o.amount ?? 0) > 0.5) {
+      tone({ f: 72, to: 36, glide: 0.4, a: 0.004, d: 0.6, level: 0.15, pan });
+      growl({ f: 55, cutoff: 640, a: 0.005, d: 0.4, level: 0.028, pan });
+      hiss({ kind: "lowpass", f: 320, d: 0.22, level: 0.07, pan });
+      bell({ f: 233.1, ratio: 1.41, index: 2.4, d: 1.5, level: 0.028, pan, send: 0.6 });
+      return;
+    }
+    tone({ f: 2637, to: 1318.5, glide: 0.07, d: 0.14, level: 0.045, pan, send: 0.4 });
+    tone({ f: 92, to: 46, glide: 0.28, a: 0.004, d: 0.4, level: 0.11, pan });
+    hiss({ kind: "lowpass", f: 520, d: 0.08, level: 0.045, pan });
+    bell({ f: 440, ratio: 2, index: 0.9, at: 0.03, d: 1.6, level: 0.018, pan, send: 0.7 });
   },
-  type: (pan) => {
-    hiss({ kind: "highpass", f: 2800, d: 0.006, level: 0.03, pan });
-    tone({ f: 1800 * drift(40), d: 0.01, level: 0.008, pan });
+  /** One note of the chord the Hive plays as every agent learns the same thing. amount: which note, 0 to 7. */
+  note: (pan, o) => {
+    const f = CHORD[Math.round(clamp(o.amount ?? 0, 0, CHORD.length - 1))]!;
+    blip({ f, index: 0.9, d: 1.2, level: 0.03, pan, send: 0.55 });
+    tone({ f: f / 2, type: "triangle", a: 0.01, d: 0.7, level: 0.01, pan, send: 0.35 });
+  },
+  /** The same note gone sour: it bends a semitone flat and beats against itself. amount as for `note`. */
+  sour: (pan, o) => {
+    const f = CHORD[Math.round(clamp(o.amount ?? 0, 0, CHORD.length - 1))]!;
+    tone({ f, to: f * 0.944, glide: 0.35, type: "triangle", a: 0.01, d: 0.9, level: 0.024, pan, send: 0.45 });
+    tone({ f: f * 1.012, to: f * 0.93, glide: 0.5, type: "triangle", a: 0.02, d: 0.9, level: 0.016, pan: pan * 0.7, send: 0.45 });
+    glitch({ n: 4, f: f / 2, d: 0.18, level: 0.006, cutoff: 2200, pan });
+  },
+  /** A red drop forming in the quiet: two high tones close enough to beat against each other. */
+  form: () => {
+    tone({ f: 1975.5, a: 0.9, d: 1.4, level: 0.006, send: 0.6 });
+    tone({ f: 1984, a: 1.1, d: 1.3, level: 0.005, send: 0.6 });
+    hiss({ kind: "bandpass", f: 3400, a: 1.2, d: 0.5, level: 0.005 });
   },
   impact: (pan) => {
     tone({ f: 82, to: 36, glide: 0.5, a: 0.005, d: 0.9, level: 0.2, pan });
     hiss({ kind: "lowpass", f: 180, d: 0.3, level: 0.14, pan });
     glitch({ n: 9, f: 440, d: 0.35, level: 0.02, cutoff: 2400, pan, send: 0.3 });
     bell({ f: 110, ratio: 1.41, index: 3, d: 1.6, level: 0.03, pan, send: 0.6 });
+  },
+  /** The seam cutting the frame: a bright sweep along it, top to bottom. */
+  seam: () => {
+    whoosh({ dur: 0.5, from: 0.25, to: -0.25, f: 6200, q: 2.2, level: 0.05, send: 0.25, tone: 2400 });
+    hiss({ kind: "highpass", f: 5200, to: 1800, a: 0.01, d: 0.35, level: 0.028 });
+    tone({ f: 3520, to: 880, glide: 0.4, d: 0.42, level: 0.008, send: 0.4 });
+  },
+  /** Leaning toward a side at the split. amount 0: blue, a soft FM tone; 1: red, a short rasp. */
+  side: (pan, o) => {
+    if ((o.amount ?? 0) > 0.5) {
+      growl({ f: 110, cutoff: 900, a: 0.006, d: 0.12, level: 0.016, pan });
+      hiss({ kind: "bandpass", f: 1400, d: 0.05, level: 0.01, pan });
+    } else bell({ f: 659.3, ratio: 2, index: 1.4, d: 0.35, level: 0.02, pan, send: 0.4 });
+  },
+  /** A side chosen: it locks in and sweeps across. amount as for `side`. */
+  pick: (pan, o) => {
+    const red = (o.amount ?? 0) > 0.5;
+    tone({ f: red ? 82 : 110, to: red ? 41 : 55, glide: 0.3, a: 0.004, d: 0.5, level: 0.09, pan });
+    whoosh({ dur: 0.7, from: -pan * 0.5, to: pan, f: red ? 1800 : 3200, q: 1.4, level: 0.04, send: 0.3, tone: 900 });
+    if (red) glitch({ n: 6, f: 330, d: 0.25, level: 0.011, cutoff: 2600, pan });
+    else [440, 554.4, 659.3].forEach((f, i) => blip({ f, index: 0.8, at: 0.05 + i * 0.06, d: 0.8, level: 0.02, pan, send: 0.5 }));
   },
   rewind: () => {
     whoosh({ dur: 1.2, from: 0.5, to: -0.5, f: 3000, q: 2, level: 0.04, send: 0.3 });
@@ -708,7 +762,7 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
 };
 
 /** The least time between two of the same cue, in seconds, so a burst never piles up into noise. */
-const GAP: Partial<Record<Cue, number>> = { power: 2, finish: 1, reply: 0.05, ticket: 0.05, detent: 0.02, bet: 0.02, type: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
+const GAP: Partial<Record<Cue, number>> = { note: 0.04, sour: 0.04, drop: 0.2, form: 1, seam: 1, side: 0.08, pick: 1, power: 2, finish: 1, reply: 0.05, ticket: 0.05, detent: 0.02, bet: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
 const last = new Map<Cue, number>();
 
 /**
@@ -717,7 +771,7 @@ const last = new Map<Cue, number>();
  * turning points about -8. The ceiling holds everything under -6, however many play at once.
  */
 const TRIM: Partial<Record<Cue, number>> = {
-  press: 17, tab: 5, detent: 16, land: 19, type: 16, round: 21, bet: 12,
+  press: 17, tab: 5, detent: 16, land: 19, round: 21, bet: 12, side: 8, note: 2, sour: 0, form: 4, seam: 0, drop: -2, pick: -2,
   write: 1, recall: -5, same: 9, reply: 4, ticket: -3, query: 1, patter: 2, reuse: -1,
   launch: 15, deflect: 11, pass: 6,
   flip: -3, open: 3, nav: -1, carry: -2, fly: -1, swarm: -2, rewind: 2, version: -2, share: -3, undo: 1, blocked: 1,
@@ -850,4 +904,96 @@ export function setMood(m: Mood, force = false) {
   to(room_.calm, m === "sick" ? 0.6 : 1);
   to(room_.sick, m === "sick" ? 1 : 0);
   to(room_.well, m === "well" ? 1 : 0);
+}
+
+/**
+ * The split, heard: a slow FM pad from the blue half and a low gritty pulse from the red, each from its
+ * own side. Levels 0 to 1 (the half leaning forward is louder); null fades both out. Asked for before the
+ * engine is awake, they start when it wakes.
+ */
+const drones: { want: { blue: number; red: number } | null; bus: { blue: GainNode; red: GainNode } | null } = { want: null, bus: null };
+/** How loud a drone is at level 1, next to the hum. */
+const DRONE = 0.9;
+
+export function sideDrones(level: { blue: number; red: number } | null) {
+  drones.want = level;
+  if (!ctx || ctx.state !== "running" || !dry || !room) return;
+  const c = ctx;
+  if (!drones.bus) {
+    if (!level) return;
+    const side = (pan: number) => {
+      const g = c.createGain();
+      g.gain.value = 0.0001;
+      const p = c.createStereoPanner();
+      p.pan.value = pan;
+      g.connect(p).connect(dry!);
+      const wet = c.createGain();
+      wet.gain.value = 0.4;
+      p.connect(wet).connect(room!);
+      return g;
+    };
+    const blue = side(-0.45);
+    const red = side(0.45);
+    // Blue: two FM voices a fifth apart, their brightness breathing slowly.
+    for (const [f, detune] of [[110, -3], [164.8, 4]] as const) {
+      const car = c.createOscillator();
+      car.frequency.value = f;
+      car.detune.value = detune;
+      const mod = c.createOscillator();
+      mod.frequency.value = f * 2;
+      const index = c.createGain();
+      index.gain.value = f * 0.5;
+      const lfo = c.createOscillator();
+      lfo.frequency.value = 0.08 + detune * 0.004;
+      const depth = c.createGain();
+      depth.gain.value = f * 0.45;
+      lfo.connect(depth).connect(index.gain);
+      mod.connect(index).connect(car.frequency);
+      const shade = c.createBiquadFilter();
+      shade.type = "lowpass";
+      shade.frequency.value = 1300;
+      const v = c.createGain();
+      v.gain.value = 0.0045;
+      car.connect(shade).connect(v).connect(blue);
+      for (const o of [car, mod, lfo]) o.start();
+    }
+    // Red: a low pair of saws through a hard shaper, throbbing a little faster than a resting heart.
+    const grit = c.createWaveShaper();
+    const curve = new Float32Array(512);
+    for (let i = 0; i < curve.length; i++) curve[i] = Math.round(Math.tanh(((i / 511) * 2 - 1) * 3) * 6) / 6;
+    grit.curve = curve;
+    const shade = c.createBiquadFilter();
+    shade.type = "lowpass";
+    shade.frequency.value = 420;
+    shade.Q.value = 2;
+    const throb = c.createGain();
+    throb.gain.value = 0.55;
+    const beat = c.createOscillator();
+    beat.type = "square";
+    beat.frequency.value = 2.2;
+    const round = c.createBiquadFilter();
+    round.type = "lowpass";
+    round.frequency.value = 24;
+    const reach = c.createGain();
+    reach.gain.value = 0.45;
+    beat.connect(round).connect(reach).connect(throb.gain);
+    const v = c.createGain();
+    v.gain.value = 0.006;
+    grit.connect(shade).connect(throb).connect(v).connect(red);
+    for (const f of [55, 55.5]) {
+      const saw = c.createOscillator();
+      saw.type = "sawtooth";
+      saw.frequency.value = f;
+      saw.connect(grit);
+      saw.start();
+    }
+    beat.start();
+    drones.bus = { blue, red };
+  }
+  const t = c.currentTime;
+  for (const k of ["blue", "red"] as const) {
+    const g = drones.bus[k].gain;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(level ? Math.max(0.0001, level[k] * DRONE) : 0.0001, t, level ? 0.3 : 0.5);
+  }
 }

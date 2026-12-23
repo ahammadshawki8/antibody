@@ -1,6 +1,6 @@
 /**
- * One cell of the shield. Open, it is a hole with a faint rim. Shut, it is a pane of gold antibody.
- * A tactic that gets through tears it magenta; one that is stopped rings on it.
+ * One cell of the shield. Open, it is a hole with a faint rim. Shut, it is a pane of ice antibody.
+ * A tactic that gets through tears it red; one that is stopped rings on it.
  */
 export const cellVertex = /* glsl */ `
 varying vec2 vP;
@@ -37,8 +37,10 @@ void main() {
   float tear = exp(-pow((r - uHurt * 1.3) / 0.2, 2.0)) * hurt;
   vec3 col = uGold * uGold * pane * 1.25 + uGold * line * 0.5 * uShut;
   col += mix(uGuard, uGold, uShut) * (ring * 0.75 + hit * hit * (0.16 + 0.3 * rim));
-  col += uBad * (tear * 0.8 + hurt * hurt * (0.3 * rim + 0.1));
   col += uGuard * line * (0.13 + 0.45 * uPoint) * (1.0 - uShut * 0.8);
   col += mix(uGuard, uGold, uShut) * uPoint * 0.1;
+  // A tear replaces the pane's light instead of adding to it: red over blue must never sum to purple.
+  float bad = tear * 0.8 + hurt * hurt * (0.3 * rim + 0.1);
+  col = mix(col, vec3(dot(col, vec3(0.3333))), min(1.0, bad * 5.0)) * (1.0 - min(1.0, bad * 2.2)) + uBad * bad;
   gl_FragColor = vec4(min(col, vec3(0.85)), 1.0);
 }`;

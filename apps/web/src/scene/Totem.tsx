@@ -4,9 +4,11 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard } from "@react-three/drei";
 import * as THREE from "three";
+import { lerpNeutral } from "./tint";
 import type { Agent, AttackFamilyId } from "@antibody/contracts";
 import { palette } from "@/lib/palette";
 import { agentPosition } from "@/lib/hive";
+import { filmLight, filmMs } from "@/lib/film";
 import { diveTo } from "@/lib/go";
 import { useShift } from "@/lib/shift";
 import { offHive, useStage } from "@/lib/stage";
@@ -34,9 +36,9 @@ function plinthMaterial() {
   return plinthMat;
 }
 
-const GLASS = "#d6f1ff";
+const GLASS = "#d8e6ff";
 
-/** A defender as a crystalline totem: glass shell, glowing core, gold lattice coat and a floor ring. */
+/** A defender as a crystalline totem: glass shell, glowing core, ice lattice coat and a floor ring. */
 export function Totem({ agent }: { agent: Agent }) {
   const group = useRef<THREE.Group>(null);
   const flag = useRef<THREE.Group>(null);
@@ -66,7 +68,7 @@ export function Totem({ agent }: { agent: Agent }) {
         iridescenceIOR: 1.25,
         iridescenceThicknessMinimum: 180,
         iridescenceThicknessMaximum: 620,
-        attenuationColor: new THREE.Color("#1a6a94"),
+        attenuationColor: new THREE.Color("#1d4c9e"),
         attenuationDistance: 1.6,
         envMapIntensity: 1.0,
         specularIntensity: 1,
@@ -143,7 +145,7 @@ export function Totem({ agent }: { agent: Agent }) {
   const edgeMat = useMemo(
     () =>
       new THREE.LineBasicMaterial({
-        color: new THREE.Color("#e8f8ff"),
+        color: new THREE.Color("#e8f0ff"),
         transparent: true,
         opacity: 0.16,
         blending: THREE.AdditiveBlending,
@@ -152,10 +154,11 @@ export function Totem({ agent }: { agent: Agent }) {
       }),
     [],
   );
-  const glassTint = useMemo(() => new THREE.Color("#1a6a94"), []);
-  const goldTint = useMemo(() => new THREE.Color("#c98a2b"), []);
-  const cyan = useMemo(() => new THREE.Color(palette.healthy), []);
-  const gold = useMemo(() => new THREE.Color(palette.antibody), []);
+  const glassTint = useMemo(() => new THREE.Color("#1d4c9e"), []);
+  // Immunity frosts the glass: a pale ice tint with a blue cast (was ice before the 2026-12-23 brand).
+  const iceTint = useMemo(() => new THREE.Color("#8fb8ff"), []);
+  const blue = useMemo(() => new THREE.Color(palette.healthy), []);
+  const ice = useMemo(() => new THREE.Color(palette.antibody), []);
   const ash = useMemo(() => ({ glass: new THREE.Color("#6d7074"), core: new THREE.Color("#a3a6aa"), led: new THREE.Color("#4a4d50") }), []);
   const sickTint = useMemo(() => new THREE.Color(palette.infected).multiplyScalar(0.55), []);
 
@@ -181,30 +184,33 @@ export function Totem({ agent }: { agent: Agent }) {
     s.blank += ((onStage && stage.mood === "blank" ? 1 : 0) - s.blank) * k * 1.6;
 
     // Infection tints the glass itself, not only the core.
-    // Immunity does the same in gold: the glass warms, then the core and the floor ring follow.
+    // Immunity does the same in ice: the glass frosts, then the core and the floor ring follow.
     const immune = s.immune * (1 - s.infect);
-    glass.attenuationColor.copy(glassTint).lerp(goldTint, immune * 0.9).lerp(sickTint, Math.min(1, s.infect * 1.4));
-    glass.emissive.copy(goldTint).multiplyScalar(immune * 0.16).lerp(sickTint, s.infect * (onStage ? 0.22 : 0.6));
+    lerpNeutral(glass.attenuationColor.copy(glassTint).lerp(iceTint, immune * 0.9), sickTint, Math.min(1, s.infect * 1.4));
+    glass.emissive.copy(iceTint).multiplyScalar(immune * 0.16).lerp(sickTint, s.infect * (onStage ? 0.22 : 0.6));
     glass.attenuationColor.lerp(ash.glass, s.blank);
     glass.color.set(GLASS).lerp(ash.core, s.blank);
     (core.uniforms.uCore!.value as THREE.Color).set(palette.core).lerp(ash.core, s.blank);
     glass.envMapIntensity = 1 - s.blank * 0.35;
     glass.emissive.multiplyScalar(1 - s.blank);
-    (core.uniforms.uHealthy!.value as THREE.Color).copy(cyan).lerp(gold, immune).lerp(ash.core, s.blank);
-    (ring.uniforms.uHealthy!.value as THREE.Color).copy(cyan).lerp(gold, immune).lerp(ash.led, s.blank);
-    edgeMat.color.set("#e8f8ff").lerp(sickTint, s.infect).lerp(ledImmune, s.immune * (1 - s.infect) * 0.4);
+    (core.uniforms.uHealthy!.value as THREE.Color).copy(blue).lerp(ice, immune).lerp(ash.core, s.blank);
+    (ring.uniforms.uHealthy!.value as THREE.Color).copy(blue).lerp(ice, immune).lerp(ash.led, s.blank);
+    edgeMat.color.set("#e8f0ff").lerp(sickTint, s.infect).lerp(ledImmune, s.immune * (1 - s.infect) * 0.4);
     core.uniforms.uTime!.value = time;
     core.uniforms.uInfect!.value = s.infect;
     const working = onStage && stage.busy ? 0.45 + 0.35 * Math.sin(time * 9) : 0;
     s.active += (working - s.active) * k * 2;
-    core.uniforms.uActive!.value = Math.max(s.active, a.lastActiveAt === null ? 0 : decay(w.t - a.lastActiveAt, 700) * 0.6);
+    // In the film, the ripple from the blue drop lights each crystal in turn as it reaches it.
+    const lit = useShift.getState().intro === "film" ? filmLight(agent.id, filmMs()) : 0;
+    core.uniforms.uActive!.value = Math.max(s.active, lit, a.lastActiveAt === null ? 0 : decay(w.t - a.lastActiveAt, 700) * 0.6);
+    if (lit > 0) glass.emissive.lerp(blue, lit * 0.45);
     core.uniforms.uBlocked!.value = a.blockedAt === null ? 0 : decay(w.t - a.blockedAt, 500);
     lattice.uniforms.uTime!.value = time;
     lattice.uniforms.uImmune!.value = s.immune;
     ring.uniforms.uTime!.value = time;
     ring.uniforms.uHealth!.value = s.health;
     ring.uniforms.uSelected!.value = s.sel;
-    led.color.copy(ledHealthy).lerp(ledInfected, Math.min(1, s.infect * 1.6)).lerp(ledImmune, s.immune * (1 - s.infect)).lerp(ash.led, s.blank);
+    lerpNeutral(led.color.copy(ledHealthy), ledInfected, Math.min(1, s.infect * 1.6)).lerp(ledImmune, s.immune * (1 - s.infect)).lerp(ash.led, s.blank);
     led.color.multiplyScalar(0.8 + 0.2 * Math.sin(time * 2 + position[2]));
     const mask = ring.uniforms.uImmuneMask!.value as number[];
     FAMILIES.forEach((f, i) => (mask[i] = a.immuneTo.includes(f) ? 1 : 0));
@@ -264,7 +270,7 @@ export function Totem({ agent }: { agent: Agent }) {
         <mesh geometry={geometry} material={lattice} scale={1.06} renderOrder={2} />
       </group>
 
-      {/* Machined plinth with a status light in its groove (cyan, magenta or gold with state). */}
+      {/* Machined plinth with a status light in its groove (blue, red or ice with state). */}
       <mesh geometry={plinthGeometry()} material={plinthMaterial()} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.087, 0]} material={led}>
         <ringGeometry args={[0.462, 0.498, 72, 1]} />
@@ -274,7 +280,7 @@ export function Totem({ agent }: { agent: Agent }) {
         <planeGeometry args={[2.3, 2.3]} />
       </mesh>
 
-      {/* Q flag: a flagged reply came from this agent (2D pennant, amber = suspicious). */}
+      {/* Q flag: a flagged reply came from this agent (2D pennant in the greyed red of a suspicion). */}
       <group ref={flag} position={[0, height + 0.9, 0]} visible={false}>
         <Billboard>
           <mesh position={[0, -0.25, 0]}>

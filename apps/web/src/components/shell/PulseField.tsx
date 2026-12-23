@@ -110,7 +110,10 @@ export function PulseField({ kind, color }: { kind: Texture; color: string }) {
     const tint = (x: number) => {
       if (kind !== "split") return sig;
       const k = Math.min(1, Math.max(0, x / w));
-      return [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k] as const;
+      // Red to blue through a pale seam, never through purple.
+      const S = [205, 214, 222] as const;
+      const [p, q, u] = k < 0.5 ? [A, S, k * 2] : [S, B, k * 2 - 1];
+      return [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, p[2] + (q[2] - p[2]) * u] as const;
     };
 
     const build = () => {

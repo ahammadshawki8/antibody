@@ -3,10 +3,13 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { lerpNeutral } from "./tint";
 import { palette } from "@/lib/palette";
 import { FLOOR_HEXES, HIVE_RADIUS, SQRT3, agentHex, axialToWorld, hexDistance, VAULT_HEX } from "@/lib/hive";
 import { offHive, useStage } from "@/lib/stage";
 import { getWorld } from "@/lib/store";
+import { BLUE_AT, FILM, RED_AT, filmMs, sinceLanding } from "@/lib/film";
+import { useShift } from "@/lib/shift";
 import { AGENTS } from "@antibody/contracts/mock";
 import { hexPrismGeometry } from "./geometries";
 import { floorFragment, floorVertex } from "./shaders/floor";
@@ -60,6 +63,9 @@ export function HexFloor() {
           uPointer: { value: new THREE.Vector4(0, 0, 0, 0) },
           uStage: { value: new THREE.Vector3() },
           uPulse: { value: new THREE.Vector4(0, 0, -1, 0) },
+          // The film's two drops: xy = where each landed, z = seconds since (-1: none).
+          uDropBlue: { value: new THREE.Vector3(BLUE_AT[0], BLUE_AT[2], -1) },
+          uDropRed: { value: new THREE.Vector3(RED_AT[0], RED_AT[2], -1) },
         },
       }),
     [],
@@ -132,6 +138,10 @@ export function HexFloor() {
     if (uPulse.z > 4) p.clickAt = -1;
     material.uniforms.uTime!.value = state.clock.elapsedTime;
     material.uniforms.uRippleT!.value = w.antibodyPromotedAt === null ? -1 : (w.t - w.antibodyPromotedAt) / 1000;
+    const filming = useShift.getState().intro === "film";
+    const ms = filmMs();
+    (material.uniforms.uDropBlue!.value as THREE.Vector3).z = filming ? sinceLanding(ms, FILM.land) : -1;
+    (material.uniforms.uDropRed!.value as THREE.Vector3).z = filming ? sinceLanding(ms, FILM.hit) : -1;
 
     const stage = useStage.getState();
     const uS = material.uniforms.uStage!.value as THREE.Vector3;
@@ -155,7 +165,7 @@ export function HexFloor() {
       const onStage = stage.agentId === id;
       const sick = onStage ? (stage.mood === "infected" ? 1 : 0) : 1 - a.health;
       const immune = onStage ? (stage.mood === "immune" ? 1 : 0) : a.immuneAt === null ? 0 : Math.min(1, (w.t - a.immuneAt) / 1400);
-      target.copy(healthy).lerp(sick > 0.05 ? infected : healthy, Math.min(1, sick * 1.5)).lerp(antibody, immune * (1 - sick) * 0.6);
+      lerpNeutral(target.copy(healthy), sick > 0.05 ? infected : healthy, Math.min(1, sick * 1.5)).lerp(antibody, immune * (1 - sick) * 0.6);
       if (onStage && stage.mood === "blank") target.multiplyScalar(0.12);
       poolCols[i]!.lerp(target, 0.08);
       const lit = away && !onStage ? 0 : 1;
