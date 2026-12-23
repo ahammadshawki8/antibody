@@ -1,8 +1,8 @@
 import { SandboxScreen } from "@/components/sandbox/SandboxScreen";
 
-export const metadata = { title: "Sandbox" };
+export const metadata = { title: "Open range" };
 
-/** Sandbox (Plan 7.1 screen 7): "Try to poison TakaPay support", with the attempt shown live in the Hive. */
+/** The Open range (Plan 7.6, 9.4), at /sandbox: the operation in free play against the gate as the story left it. */
 export default function SandboxPage() {
   return <SandboxScreen />;
 }

@@ -16,7 +16,8 @@ export type Hovered = Selection | { kind: "place"; id: PlaceId } | { kind: "cust
  * A screen's own moment. While a lens is set the Hive behind the screen shows this time instead of
  * the story clock, so opening Trace or Immunity never moves the story. It plays up to `until`.
  */
-export type Lens = { t: number; until: number };
+/** `speed`: how fast the moment plays, for a cutscene that tells a stretch of the story in less time. */
+export type Lens = { t: number; until: number; speed?: number };
 
 type PlaybackState = {
   story: StoryResponse;
@@ -53,7 +54,7 @@ type PlaybackState = {
 const story = buildStory();
 
 /** The story only runs where you can watch it: the Hive and the Desk. Elsewhere it waits for you. */
-const WATCHABLE: Record<ScreenId, boolean> = { hive: true, desk: true, trace: false, immunity: false, arms: false, lab: false, sandbox: false };
+const WATCHABLE: Record<ScreenId, boolean> = { hive: true, desk: true, trace: false, immunity: false, arms: false, lab: false, sandbox: false, operation: false };
 
 const RUSH_SPEED = 5;
 
@@ -76,7 +77,7 @@ export const usePlayback = create<PlaybackState>((set, get) => ({
   advance: (deltaMs) => {
     const s = get();
     if (s.lens) {
-      if (s.lens.t < s.lens.until) set({ lens: { ...s.lens, t: Math.min(s.lens.until, s.lens.t + deltaMs) } });
+      if (s.lens.t < s.lens.until) set({ lens: { ...s.lens, t: Math.min(s.lens.until, s.lens.t + deltaMs * (s.lens.speed ?? 1)) } });
       return;
     }
     if (!s.playing || (s.drive === null && !WATCHABLE[s.screen])) return;

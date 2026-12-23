@@ -63,6 +63,12 @@ export function chooseSide(side: Side) {
   save();
 }
 
+/** Back to the split: off this side, with the side to go to next lit (this one again, unless told). */
+export function leaveSide(next?: Side) {
+  useSide.setState((s) => ({ side: null, last: next ?? s.side ?? s.last }));
+  save();
+}
+
 export function rerollCallSign() {
   useSide.setState((s) => ({ callSign: newCallSign(s.callSign) }));
   save();
@@ -89,8 +95,8 @@ export const SIDES: Record<Side, SideCopy> = {
     line: "One poisoned memory is fooling all eight agents.",
     youWill: ["Catch the scam reply", "Trace it to one memory", "Make every agent immune"],
     spec: [
-      { value: 6, unit: "steps" },
-      { value: 4, unit: "min", about: true },
+      { value: 15, unit: "steps" },
+      { value: 6, unit: "min", about: true },
     ],
     cta: "Defend",
   },
@@ -101,8 +107,8 @@ export const SIDES: Record<Side, SideCopy> = {
     line: "Fool one memory and you fool all eight agents.",
     youWill: ["Plant one lie", "Watch it spread", "Outrun the cure"],
     spec: [
-      { value: 5, unit: "acts" },
-      { value: 7, unit: "min", about: true },
+      { value: 3, unit: "acts" },
+      { value: 5, unit: "min", about: true },
     ],
     cta: "Attack",
   },

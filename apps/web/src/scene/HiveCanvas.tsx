@@ -13,7 +13,7 @@ import { LEFT_PANEL, SCENE_LIFT, agentPosition } from "@/lib/hive";
 import { BLUE_AT, FILM, RED_AT, filmMs } from "@/lib/film";
 import { useShift } from "@/lib/shift";
 import { canDraw } from "@/lib/go";
-import { heldProps, ON_STAGE, useStage } from "@/lib/stage";
+import { ON_STAGE, useStage } from "@/lib/stage";
 import type { ScreenId } from "@/lib/screens";
 import { HexFloor } from "./HexFloor";
 import { Totem } from "./Totem";
@@ -36,6 +36,7 @@ import { SplitGrade } from "./SplitGrade";
 import { SplitShards } from "./SplitShards";
 import { Streams } from "./Streams";
 import { TagProjector } from "./Tags";
+import { emit, orbit } from "@/lib/tourBus";
 
 /** Advances the story playhead with the render loop. */
 function Clock() {
@@ -100,10 +101,14 @@ function Framing() {
         // The film and the split have the whole screen.
         left = intro === "done" ? LEFT_PANEL : 0;
         right = selection || reportOpen ? 408 : 0;
-      } else if (screen === "sandbox") {
-        // Behind the gate: the chat and the shield on the left, the Hive in what is left of the screen.
-        const gate = heldProps.get("guard")?.el.getBoundingClientRect();
-        left = gate ? gate.right + 16 : Math.min(520, W * 0.38) + 24;
+      } else if (screen === "operation" || screen === "sandbox") {
+        // The operation's two columns (the console, then the gate and the arsenal) on the left; the Hive past them.
+        // The Open range is built the same way.
+        // During their intercepted feed the panels are gone and the shot is the whole frame.
+        const mid = document.querySelector(".operation:not([data-stage=\"feed\"]) .op-mid")?.getBoundingClientRect();
+        left = mid ? mid.right + 8 : document.querySelector(".operation") ? 0 : Math.min(760, W * 0.52);
+        // At the war record the handler's closing card stands under the Hive: the Hive rises clear of it.
+        if (document.querySelector(".operation[data-stage=\"record\"]") && document.querySelector(".bud-layer[data-shown=\"true\"] .debrief")) lift = Math.min(110, size.height * 0.16);
       } else if (!ON_STAGE.has(screen)) left = W * 0.2;
     }
     const target = (left - right) / 2;
@@ -141,15 +146,22 @@ const SPLIT = (() => {
   const d = [x / l, z / l] as const;
   return { at: [d[0] * 8, -1.6, d[1] * 8] as const, azimuth: Math.atan2(-d[1], d[0]), polar: 1.02, distance: 33 };
 })();
+/** The red team's view: from behind the attackers, looking in across the boundary. */
+const OUTSIDE = (() => {
+  const [x, , z] = agentPosition("attacker-2");
+  return { azimuth: Math.atan2(x, z) };
+})();
 /** How low the camera may go while the opening has it, for the split's horizon. */
 const OPENING_POLAR = 1.15;
 
 /** Where the camera rests behind each screen: on the place that screen is about. */
-const REST: Partial<Record<ScreenId, { at: [number, number, number]; distance: number }>> = {
+const REST: Partial<Record<ScreenId, { at: [number, number, number]; distance: number; azimuth?: number; polar?: number }>> = {
   // Once #42 is found: the whole Hive, showing how far it went.
   trace: { at: [0, 0, 0], distance: 34 },
-  // Beside the gate, all of it: the agents the visitor is trying to reach.
-  sandbox: { at: [-0.6, 0, 0], distance: 42 },
+  // The Open range is the operation in free play: the same view from outside, the agents across the dark.
+  sandbox: { at: [0, 0, 0], distance: 40, azimuth: OUTSIDE.azimuth, polar: 0.95 },
+  // From outside the boundary, where the attackers wait: the whole Hive across the dark, the crew in front.
+  operation: { at: [0, 0, 0], distance: 40, azimuth: OUTSIDE.azimuth, polar: 0.95 },
 };
 
 /**
@@ -170,6 +182,22 @@ function Camera() {
   const size = useThree((s) => s.size);
   /** Seconds of sway since the camera last took up its resting view, so it always swings around that. */
   const swung = useRef(0);
+  /** What a guide wants the player to click in the Hive, which the camera leans toward. */
+  const [lean, setLean] = useState<[number, number, number] | null>(null);
+  // A hand on the camera is news to a guide; a guide can also turn it, to show what that does.
+  useEffect(() => {
+    const c = controls.current;
+    if (!c) return;
+    const touched = () => emit({ type: "look" });
+    c.addEventListener("controlstart", touched);
+    orbit.nudge = (angle) => void c.rotate(angle, 0, true);
+    orbit.focus = (at) => setLean((was) => (was && at && was.every((v, i) => Math.abs(v - at[i]!) < 0.05) ? was : at));
+    return () => {
+      c.removeEventListener("controlstart", touched);
+      orbit.nudge = null;
+      orbit.focus = null;
+    };
+  }, []);
   useEffect(() => {
     const c = controls.current;
     if (!c) return;
@@ -250,10 +278,29 @@ function Camera() {
       return;
     }
     if (screen !== "hive") {
-      face();
       const rest = REST[screen];
+      if (rest?.azimuth !== undefined) {
+        c.normalizeRotations();
+        const turn = Math.atan2(Math.sin(rest.azimuth - c.azimuthAngle), Math.cos(rest.azimuth - c.azimuthAngle));
+        void c.rotateTo(c.azimuthAngle + turn, rest.polar ?? POLAR, true);
+        swung.current = 0;
+      } else face();
       void c.moveTo(...(rest?.at ?? ([0, 0, 0] as const)), true);
       void c.dollyTo(rest?.distance ?? 36, true);
+      return;
+    }
+    if (lean && selection?.kind !== "memory") {
+      // A guide is asking for a click: bring the thing near and toward the front, without spinning the Hive
+      // around (customers stay on the left, the vault on the right). Something at the back is also seen a
+      // little more from above, so the agents in front of it do not stand in the way.
+      const [x, , z] = lean;
+      c.normalizeRotations();
+      const off = Math.atan2(Math.sin(Math.atan2(x, z) - FACING), Math.cos(Math.atan2(x, z) - FACING));
+      const back = THREE.MathUtils.clamp(-z / 5, 0, 1);
+      void c.rotateTo(FACING + THREE.MathUtils.clamp(off, -1, 1) * 0.55, POLAR - 0.05 - back * 0.12, true);
+      void c.moveTo(x * 0.34, 0, z * 0.34, true);
+      void c.dollyTo(home * 0.86, true);
+      swung.current = 0;
       return;
     }
     const flagged = held === "flag" ? getWorld().flagged?.agentId : undefined;
@@ -271,7 +318,7 @@ function Camera() {
       void c.moveTo(0, 0, 0, true);
       void c.dollyTo(home, true);
     }
-  }, [selection, screen, intro, beat, dive, held, size, onStage, slot]);
+  }, [selection, screen, intro, beat, dive, held, size, onStage, slot, lean]);
   useFrame((_, delta) => {
     const c = controls.current;
     if (c && !usePlayback.getState().selection && !useShift.getState().dive) {

@@ -1,44 +1,33 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { MousePointer2 } from "lucide-react";
 import { reducedMotion } from "@/lib/go";
+import type { Gesture } from "@/lib/tour";
+import { aimed } from "./aim";
 
-/** Where the spotlight stands this frame, in viewport pixels. The Guide reads it to keep out of the way. */
-export const spot: { rect: DOMRect | null } = { rect: null };
-
-const PAD = 8;
-/** How long a new target holds the room's attention before the dim relaxes and only the frame stays. */
-const FOCUS_MS = 1900;
-
-/** The first selector with something showing on screen wins; within it, the first that shows. */
-export function findShown(selectors: string[]): HTMLElement | null {
-  for (const sel of selectors) {
-    for (const el of document.querySelectorAll<HTMLElement>(sel)) {
-      const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth) return el;
-    }
-  }
-  return null;
-}
+const PAD = 10;
+/** How long a new target holds the shade a little deeper before it settles. */
+const FOCUS_MS = 1400;
 
 /**
- * The guide pointing (Plan 7.5): the room dims around one thing, a frame locks onto it, then the dim
- * relaxes so the rest of the screen stays readable. It follows its target as it moves (a speech
- * bubble over the Hive, a row that slides) and never takes a click: the whole screen stays usable.
+ * What the buddy points at (Plan 7.5). The rest of the screen sinks a shade, very slightly, for as long as it
+ * points there, deeper for a moment when it first lands; the thing itself sits in a soft-edged pool of light
+ * (round for a place in the Hive), with a frame that locks onto it. A ghost hand shows how: a tap on what to
+ * click, a press and a pull on what to drag, a sweep across the Hive to turn it. It follows its target as it
+ * moves, steps back while the player's hand is down, and never takes a click.
  */
-export function Spotlight({ selectors, el, focus }: { selectors: string[]; el: HTMLElement | null; focus: number }) {
+export function Spotlight({ target, focus, gesture, pull }: { target: string; focus: number; gesture: Gesture | null; pull?: "left" | "right" }) {
   const root = useRef<HTMLDivElement>(null);
-  const key = selectors.join("|");
 
-  // Each new target (or a hint, or Show me) brings the dim up again, then lets it go.
+  // Each new target (or a nudge, or Show me) deepens the shade for a moment, then lets it settle.
   useEffect(() => {
     const node = root.current;
     if (!node) return;
     node.dataset.focus = "on";
-    node.dataset.lock = String(focus);
     const t = window.setTimeout(() => (node.dataset.focus = "off"), FOCUS_MS);
     return () => window.clearTimeout(t);
-  }, [key, el, focus]);
+  }, [target, focus]);
 
   useEffect(() => {
     const node = root.current;
@@ -47,51 +36,54 @@ export function Spotlight({ selectors, el, focus }: { selectors: string[]; el: H
     let raf = 0;
     let last = performance.now();
     let cur: { x: number; y: number; w: number; h: number } | null = null;
-    let target: HTMLElement | null = null;
-    let frame = 0;
     const tick = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now;
-      // Looking the target up is the costly part; a few times a second is enough to notice a new one.
-      if (el) target = el;
-      else if (frame++ % 6 === 0 || !target?.isConnected) target = findShown(selectors);
-      const r = target?.isConnected ? target.getBoundingClientRect() : null;
+      const r = aimed.rect;
       if (!r || r.width === 0) {
         node.dataset.shown = "false";
-        spot.rect = null;
         cur = null;
       } else {
         const goal = { x: r.left - PAD, y: r.top - PAD, w: r.width + PAD * 2, h: r.height + PAD * 2 };
         // A fresh target irises in from a wider frame; a moving one is followed, critically damped.
-        if (!cur) cur = still ? goal : { x: goal.x - 48, y: goal.y - 48, w: goal.w + 96, h: goal.h + 96 };
-        const k = still ? 1 : 1 - Math.exp(-dt / 70);
+        if (!cur) cur = still ? goal : { x: goal.x - 56, y: goal.y - 56, w: goal.w + 112, h: goal.h + 112 };
+        const k = still ? 1 : 1 - Math.exp(-dt / 90);
         cur = { x: cur.x + (goal.x - cur.x) * k, y: cur.y + (goal.y - cur.y) * k, w: cur.w + (goal.w - cur.w) * k, h: cur.h + (goal.h - cur.h) * k };
-        node.style.setProperty("--sx", `${cur.x}px`);
-        node.style.setProperty("--sy", `${cur.y}px`);
-        node.style.setProperty("--sw", `${cur.w}px`);
-        node.style.setProperty("--sh", `${cur.h}px`);
+        node.style.setProperty("--sx", `${cur.x.toFixed(1)}px`);
+        node.style.setProperty("--sy", `${cur.y.toFixed(1)}px`);
+        node.style.setProperty("--sw", `${cur.w.toFixed(1)}px`);
+        node.style.setProperty("--sh", `${cur.h.toFixed(1)}px`);
         node.dataset.shown = "true";
-        spot.rect = new DOMRect(goal.x, goal.y, goal.w, goal.h);
       }
+      node.dataset.round = String(aimed.round);
+      node.dataset.pressed = String(aimed.pressed);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(raf);
-      spot.rect = null;
-    };
-    // The selectors are compared by value: a new array with the same targets is the same spotlight.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, el]);
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
+  // Turning the Hive is about all of it: no shade and no frame, only the sweep.
+  const framed = gesture !== "look";
   return (
-    <div ref={root} className="spot" data-shown="false" data-focus="off" aria-hidden>
-      <div className="spot-hole" />
-      <div className="spot-frame" key={`${key}-${focus}`}>
-        <i data-c="tl" />
-        <i data-c="tr" />
-        <i data-c="bl" />
-        <i data-c="br" />
+    <div ref={root} className="spot" data-shown="false" data-focus="off" data-framed={framed} data-round="false" data-pressed="false" aria-hidden>
+      {framed && <div className="spot-hole" />}
+      <div className="spot-frame" key={`${target}-${focus}`}>
+        {framed && (
+          <>
+            <i data-c="tl" />
+            <i data-c="tr" />
+            <i data-c="bl" />
+            <i data-c="br" />
+          </>
+        )}
+        {gesture && gesture !== "watch" && (
+          <span className="ghost" data-kind={gesture} data-pull={pull ?? "left"}>
+            <i className="ghost-trail" />
+            <i className="ghost-ring" />
+            <MousePointer2 className="ghost-hand" size={22} strokeWidth={1.6} />
+          </span>
+        )}
       </div>
     </div>
   );

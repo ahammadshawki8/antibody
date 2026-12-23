@@ -3,3 +3,5 @@ export { mockTrace, mockImmunity, mockArmsRace, mockLab, mockMetrics, mockSandbo
 export { attackFamilies, attackFamily, issueFamilies, tickets, heldOutFamilies } from "./data";
 export type { AttackFamily, IssueFamily } from "./data";
 export { createRng, mockUuid } from "./rng";
+export { plantJudge, gateJudge, mutate, breachEvents, OP_DESK } from "./operation";
+export type { GuardLayer, GuardRow, OpVerdict, OpResult, Variant } from "./operation";

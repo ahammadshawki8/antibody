@@ -86,7 +86,7 @@ export function TraceScreen() {
         )}
       </header>
       {stage === "bench" ? (
-        <Bench run={run} setRun={setRun} cleared={cleared} onClear={(id) => setCleared((c) => (c.includes(id) ? c : [...c, id]))} onContinue={() => setStage("findings")} />
+        <Bench run={run} setRun={setRun} cleared={cleared} onClear={(id) => setCleared((c) => (c.includes(id) ? c : [...c, id]))} onContinue={() => (setStage("findings"), emit({ type: "trace.findings" }))} />
       ) : (
         <div className="findings">
           <SpreadMap

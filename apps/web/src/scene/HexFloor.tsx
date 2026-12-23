@@ -10,6 +10,7 @@ import { offHive, useStage } from "@/lib/stage";
 import { getWorld } from "@/lib/store";
 import { BLUE_AT, FILM, RED_AT, filmMs, sinceLanding } from "@/lib/film";
 import { useShift } from "@/lib/shift";
+import { useAlarm } from "@/lib/outbreak";
 import { AGENTS } from "@antibody/contracts/mock";
 import { hexPrismGeometry } from "./geometries";
 import { floorFragment, floorVertex } from "./shaders/floor";
@@ -141,7 +142,15 @@ export function HexFloor() {
     const filming = useShift.getState().intro === "film";
     const ms = filmMs();
     (material.uniforms.uDropBlue!.value as THREE.Vector3).z = filming ? sinceLanding(ms, FILM.land) : -1;
-    (material.uniforms.uDropRed!.value as THREE.Vector3).z = filming ? sinceLanding(ms, FILM.hit) : -1;
+    // The red ring is the film's drop landing, and outside the film the outbreak alarm going off where it began.
+    const red = material.uniforms.uDropRed!.value as THREE.Vector3;
+    const alarm = useAlarm.getState();
+    const since = alarm.at === null ? -1 : (performance.now() - alarm.at) / 1000;
+    if (filming) red.set(RED_AT[0], RED_AT[2], sinceLanding(ms, FILM.hit));
+    else if (alarm.agentId && since >= 0 && since < 7 && !offHive()) {
+      const [ax, az] = axialToWorld(agentHex(alarm.agentId) ?? { q: 0, r: 0 });
+      red.set(ax, az, since);
+    } else red.z = -1;
 
     const stage = useStage.getState();
     const uS = material.uniforms.uStage!.value as THREE.Vector3;

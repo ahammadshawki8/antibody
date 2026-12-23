@@ -5,6 +5,7 @@ import { ArrowRight } from "lucide-react";
 import type { ArmsRaceRound } from "@antibody/contracts";
 import { panAt, play } from "@/lib/sound";
 import { betLine, smooth } from "@/lib/sketch";
+import { emit } from "@/lib/tourBus";
 import { useBox } from "./charts";
 
 const px = (v: number) => Math.round(v * 100) / 100;
@@ -58,6 +59,7 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
   const choose = (r: number) => {
     setBet(r);
     setHover(null);
+    emit({ type: "arms.call", round: r });
   };
 
   const onKey = (e: KeyboardEvent<SVGRectElement>) => {

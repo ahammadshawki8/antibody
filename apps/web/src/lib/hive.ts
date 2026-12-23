@@ -62,6 +62,9 @@ const DEFENDER_SLOTS: Record<string, Axial> = {
   "billing-3": ring3[16]!,
 };
 
+/** The eight support agents, in no particular order. */
+export const DEFENDERS = Object.keys(DEFENDER_SLOTS);
+
 export const VAULT_HEX: Axial = { q: HIVE_RADIUS, r: 0 };
 
 export function agentPosition(id: string): [number, number, number] {
@@ -110,7 +113,11 @@ export const agentHex = (id: string): Axial | null => DEFENDER_SLOTS[id] ?? null
 
 /** The column of words and panels on the left of the Hive, in pixels, and how far above the middle the scene sits. */
 /** Where a point of the Hive is across the screen right now (px from the left, or null behind the camera). The scene keeps it current. */
-export const seen: { x: ((p: [number, number, number]) => number | null) | null } = { x: null };
+export const seen: {
+  x: ((p: [number, number, number]) => number | null) | null;
+  /** The box on screen around a ball of radius `r` at a point of the Hive, or null while it is behind the camera. */
+  box: ((p: [number, number, number], r: number) => DOMRect | null) | null;
+} = { x: null, box: null };
 
 export const LEFT_PANEL = 416;
 export const SCENE_LIFT = 0.02;

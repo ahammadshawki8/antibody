@@ -16,6 +16,7 @@ import { count } from "@/lib/plural";
 import { useShift } from "@/lib/shift";
 import { turningRound } from "@/lib/sketch";
 import { play } from "@/lib/sound";
+import { emit } from "@/lib/tourBus";
 import { ArenaView } from "./ArenaView";
 import { Forecast } from "./Forecast";
 import { CrossoverChart, Lanes, Ledger, RoundScrubber } from "./charts";
@@ -87,6 +88,7 @@ export function ArmsRaceScreen() {
 
   /** From round 1, as if for the first time: the result is drawn again round by round. */
   const start = () => {
+    emit({ type: "arms.run" });
     setStage("replay");
     setOver(false);
     setRound(1);
@@ -116,6 +118,11 @@ export function ArmsRaceScreen() {
   const news = shown > 1 ? cur.antibodies - data.rounds[shown - 2]!.antibodies : cur.antibodies;
   /** The round the judge called, while the replay is on: the moment it is checked. */
   const called = replay && sketch && mine !== null ? mine : null;
+
+  // A guide on the line hears each round as it is shown.
+  useEffect(() => {
+    if (replay) emit({ type: "arms.round", round: shown, real, over });
+  }, [replay, shown, real, over]);
 
   // The replay is heard as it goes: a tick per round, a swell when the defenders take over, a bell at the call.
   const heard = useRef(0);

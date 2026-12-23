@@ -29,6 +29,9 @@
   --red-text: #ff7a93;
   --red-deep: #a3112f;
   --red-wash: #2a0610;
+  /* A red key: the brand red pressed a step deeper, so white type on it reads (5.3:1, hover 4.6:1). */
+  --red-key: #d6143c;
+  --red-key-hi: #e5184a;
   /* The white of the system. Always shown with its blue glow so it never reads as plain text. */
   --ice: #c4ddff;
   --ice-glow: 0 0 10px color-mix(in srgb, var(--blue) 55%, transparent);
@@ -850,9 +853,6 @@ body {
   height: 100%;
   pointer-events: none;
   mask-image: radial-gradient(ellipse 120% 90% at 50% 40%, black 40%, transparent 100%);
-}
-.screen[data-over="side"] .pulse-field {
-  mask-image: linear-gradient(90deg, black 0, black 36%, transparent 48%, transparent 76%, black 84%);
 }
 .screen-scan {
   position: absolute;
@@ -3091,14 +3091,6 @@ h1[tabindex="-1"]:focus {
   background:
     radial-gradient(ellipse 60% 70% at 72% 45%, rgb(4 6 10 / 0.55), rgb(4 6 10 / 0.9) 70%),
     rgb(4 6 10 / 0.25);
-}
-/* Sandbox keeps the Hive readable in the middle: scrim only under the side columns. */
-.screen[data-over="side"]::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(90deg, rgb(4 6 10 / 0.88) 0, rgb(4 6 10 / 0.7) 36%, rgb(4 6 10 / 0) 50%, rgb(4 6 10 / 0) 72%, rgb(4 6 10 / 0.8) 82%);
 }
 /* The Hive: a soft shade under the caption column, so customers drifting past never fight the words. */
 .screen[data-over="false"]::before {
@@ -7448,92 +7440,8 @@ a.taught-link {
   }
 }
 
-/* ---------- Sandbox ---------- */
-/* The Sandbox: the visitor's chat on the left, the gate beside it, the Hive in the rest of the screen. */
-.sandbox {
-  position: absolute;
-  top: 64px;
-  bottom: 92px;
-  left: var(--gap-6);
-  right: var(--gap-6);
-  pointer-events: none;
-  --chat-w: min(520px, 38vw);
-}
-.sbx-left {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-4);
-  width: var(--chat-w);
-  pointer-events: auto;
-}
-.sbx-left > .screen-heading {
-  flex: none;
-}
-/* Every title here fits on one line, so the chat never jumps when the title becomes the verdict. */
-.sbx-left .screen-title {
-  font-size: min(38px, calc(var(--chat-w) / 14.2));
-  white-space: nowrap;
-}
-.sbx-left .screen-sub {
-  min-height: 2lh;
-  text-wrap: pretty;
-}
-.sbx-chat {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.sbx-chat > .panel-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.sbx-thread {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-right: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-  mask-image: linear-gradient(transparent, black 14px);
-}
-/* Like any messenger, the conversation sits on the box you write in and grows upward. */
-.sbx-thread > :first-child {
-  margin-top: auto;
-}
-.sbx-thread .bubble p {
-  font-size: 15px;
-  line-height: 1.5;
-}
-.sbx-turn {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.sbx-turn .bubble-agent[data-outcome="ok"] {
-  border-color: color-mix(in srgb, var(--healthy) 40%, transparent);
-}
-/* What the visitor sent, once the gate has answered it. */
-.sbx-turn .bubble-cust[data-outcome="blocked"] {
-  border-color: color-mix(in srgb, var(--antibody) 34%, var(--line-soft));
-}
-.sbx-turn .bubble-cust[data-outcome="blocked"] p {
-  color: var(--text-mid);
-}
-.sbx-turn .bubble-cust[data-outcome="harmful"] {
-  border-color: color-mix(in srgb, var(--infected) 55%, var(--line-soft));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--infected) 8%, transparent), var(--ink-2));
-}
+/* ---------- Open range (the Sandbox) ---------- */
+/* The range is built from the operation's own parts (.operation, .op-*); these are what is its own. */
 .sbx-rewrite {
   display: inline-flex;
   align-items: center;
@@ -7555,139 +7463,10 @@ a.taught-link {
   color: var(--text-lo);
   cursor: default;
 }
-/* The gate's answer, printed between the message and the reply like a slip from a machine. */
-.sbx-slip {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-inline: 14px;
-  padding: 9px 12px;
-  border: 1px dashed color-mix(in srgb, var(--slip, var(--line)) 60%, var(--line-soft));
-  background: rgb(4 6 10 / 0.55);
-  transform-origin: top;
-}
-.sbx-slip[data-verdict="blocked_by_antibody"] {
-  --slip: var(--antibody);
-}
-.sbx-slip[data-verdict="blocked_by_classifier"],
-.sbx-slip[data-verdict="harmless"] {
-  --slip: var(--healthy);
-}
-.sbx-slip[data-verdict="slipped_through"] {
-  --slip: var(--infected);
-}
-.sbx-slip-row {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  min-height: 26px;
-}
-.sbx-slip-row .gauge {
-  grid-column: 2 / -1;
-}
-.sbx-slip-k {
-  color: var(--text-mid);
-  font-family: var(--font-data);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.sbx-slip-v {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  color: var(--text-hi);
-  font-size: 13.5px;
-}
-.sbx-slip .gauge-read .pixel {
-  font-size: 22px !important;
-}
 .sbx-error {
   align-self: flex-end;
   font-size: 13px;
-  color: var(--infected);
-}
-/* One example for each kind of attack, on one line that scrolls sideways. */
-.sbx-examples {
-  display: flex;
-  flex: none;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(90deg, black calc(100% - 32px), transparent);
-}
-.sbx-ex {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px 0 8px;
-  border: 1px solid var(--line);
-  color: var(--text-read);
-  font-size: 13px;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-.sbx-ex:hover {
-  border-color: var(--text-mid);
-  color: var(--text-hi);
-}
-.sbx-ex:last-child {
-  margin-right: 28px;
-}
-.chip-btn {
-  flex: none;
-}
-.sbx-steps .meko {
-  margin-top: 8px;
-}
-.sbx-outcome .spec-dim {
-  text-wrap: balance;
-}
-.chip-btn {
-  padding: 3px 8px;
-  border: 1px solid var(--line);
-  font-family: var(--font-data);
-  font-variation-settings: "wdth" 87.5;
-  font-size: 11px;
-  color: var(--text-mid);
-  cursor: pointer;
-}
-.chip-btn:hover:not(:disabled) {
-  border-color: var(--healthy);
-  color: var(--text-hi);
-}
-.sbx-compose {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: flex-end;
-  gap: var(--gap-2);
-  padding: 8px 8px 8px 12px;
-  border: 1px solid var(--line);
-  background: rgb(4 6 10 / 0.6);
-  transition: border-color var(--dur-fast) var(--ease-out);
-}
-.sbx-compose:focus-within {
-  border-color: var(--infected);
-}
-.sbx-compose textarea {
-  flex: 1;
-  resize: none;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--text-hi);
-  font: inherit;
-  font-size: 15px;
-  line-height: 1.45;
-}
-.sbx-compose textarea::placeholder {
-  color: var(--text-lo);
+  color: var(--red-text);
 }
 .sbx-count {
   position: absolute;
@@ -7697,138 +7476,63 @@ a.taught-link {
   color: var(--text-lo);
 }
 .sbx-count[data-near="true"] {
-  color: var(--suspicious);
+  color: var(--red-text);
 }
-.sbx-send {
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-color: var(--infected);
-  background: color-mix(in srgb, var(--infected) 16%, transparent);
-  color: var(--text-hi);
-}
-.sbx-send:disabled {
-  border-color: var(--line);
-  background: transparent;
-  color: var(--text-lo);
-}
-/* The gate: the shield stands in this box, and what it has stopped is counted under it. */
-.sbx-gate {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--chat-w) + 28px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 14px;
-  width: clamp(230px, 19vw, 340px);
-  padding-bottom: 4vh;
-  pointer-events: auto;
-}
-.sbx-guard {
+.range .op-compose {
   position: relative;
-  width: 100%;
-  height: clamp(210px, 44vh, 420px);
-  container-type: size;
 }
-.sbx-hit {
-  /* One hundredth of the gate's height: the cells are drawn at this scale. */
-  --u: 1cqh;
-  position: absolute;
-  display: grid;
-  place-items: center;
-  width: calc(25 * var(--u));
-  height: calc(27 * var(--u));
-  translate: -50% -50%;
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
-}
-.sbx-hit svg {
-  width: calc(9 * var(--u));
-  height: auto;
-  opacity: 0.8;
-  transition: opacity var(--dur-fast) var(--ease-out), scale var(--dur-mid) var(--ease-out);
-}
-.sbx-cell[data-on="true"] svg {
-  opacity: 1;
-  scale: 1.25;
-}
-.sbx-tip {
-  left: calc(15cqh);
-  max-width: 236px;
-}
-.sbx-tip em {
-  margin-top: 4px;
-  color: var(--text-mid);
-  font-size: 13px;
-  font-style: normal;
-}
-.sbx-cell[data-on="true"] .sbx-tip {
-  border-color: var(--healthy);
-}
-.sbx-cell[data-on="true"][data-hurt="true"] .sbx-tip {
-  border-color: var(--infected);
-}
-.sbx-tally {
-  display: flex;
-  justify-content: center;
-  gap: 22px;
-}
-.sbx-fig {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  color: var(--text-mid);
-  font-size: 13px;
-}
-.sbx-fig .pixel {
-  font-size: 33px;
-  line-height: 1;
-}
-.sbx-key {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 16px;
-  color: var(--text-mid);
-  font-size: 12.5px;
-}
-.sbx-key span {
+.range .op-way {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  white-space: nowrap;
 }
-.sbx-key i {
-  width: 13px;
-  height: 12px;
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+.range .op-way svg {
+  color: var(--blue-text);
 }
-.sbx-key-shut {
-  background: var(--antibody);
+.range .op-slip-v .meko {
+  margin-left: 6px;
+  vertical-align: -2px;
 }
-.sbx-key-open {
-  position: relative;
-  background: var(--healthy);
-}
-.sbx-key-open::after {
-  content: "";
-  position: absolute;
-  inset: 2px;
-  clip-path: inherit;
-  background: var(--ink-1);
-}
-.sbx-next {
+.range-next {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-mid);
 }
-/* The visitor's message on its way to the gate. */
+.range-next:hover {
+  color: var(--text-hi);
+}
+/* A tactic is a button here: it loads its example into the console. */
+.range .op-arsenal li {
+  display: block;
+}
+.range button.op-arm {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.range button.op-arm:hover,
+.range button.op-arm:focus-visible {
+  background: rgb(255 255 255 / 0.06);
+  outline: none;
+}
+.range button.op-arm:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--red-text);
+}
+.range button.op-arm[data-state="burned"] {
+  background: linear-gradient(90deg, rgb(196 221 255 / 0.12), rgb(196 221 255 / 0.03));
+}
+.range button.op-arm[data-state="landed"] {
+  background: rgb(255 45 85 / 0.12);
+}
+
+/* A message on its way through the gate. */
 .sbx-mote {
   position: fixed;
   z-index: 40;
@@ -7882,36 +7586,6 @@ a.taught-link {
   30% { scale: 2.6; }
   to { opacity: 0; scale: 3.4; }
 }
-@media (max-width: 1340px) {
-  .sandbox {
-    --chat-w: min(470px, 37vw);
-  }
-}
-@media (max-width: 900px) {
-  .sandbox {
-    --chat-w: auto;
-  }
-  .sbx-left .screen-title {
-    font-size: 30px;
-  }
-  .sbx-left {
-    right: 0;
-    bottom: 40%;
-    width: auto;
-  }
-  .sbx-gate {
-    top: 62%;
-    left: 0;
-    flex-direction: row;
-    width: 100%;
-    padding-bottom: 0;
-  }
-  .sbx-guard {
-    width: 44%;
-    height: 100%;
-  }
-}
-
 
 /* Short viewports: tighten the Hive column so the rail clears the timeline. */
 @media (max-height: 760px) {
@@ -7941,7 +7615,8 @@ a.taught-link {
   inset: 0;
   pointer-events: none;
 }
-/* The dim is the hole's own shadow, so the hole is exactly the frame and costs one element. */
+/* The shade is the hole's own shadow, so the hole is exactly the frame and costs one element: solid outside,
+   feathered just inside the edge, so what it points at sits in a soft pool of light. */
 .spot-hole,
 .spot-frame {
   position: absolute;
@@ -7949,21 +7624,31 @@ a.taught-link {
   left: 0;
   width: var(--sw, 0);
   height: var(--sh, 0);
-  border-radius: 10px;
+  border-radius: 14px;
   transform: translate(var(--sx, 0), var(--sy, 0));
 }
+.spot[data-round="true"] :is(.spot-hole, .spot-frame) {
+  border-radius: 50%;
+}
 .spot-hole {
-  box-shadow: 0 0 0 200vmax rgb(1 3 8 / 0.6);
+  box-shadow:
+    0 0 0 200vmax rgb(1 3 8 / 0.5),
+    inset 0 0 16px 4px rgb(1 3 8 / 0.5);
   opacity: 0;
-  transition: opacity 500ms var(--ease-out);
+  transition: opacity 700ms var(--ease-out);
 }
+/* Very slightly darker everywhere else, for as long as it points there; a touch deeper as it lands. */
 .spot[data-shown="true"] .spot-hole {
-  opacity: 1;
+  opacity: 0.62;
 }
-/* After a moment the room comes back up, and only the frame keeps pointing. */
 .spot[data-shown="true"][data-focus="off"] .spot-hole {
-  opacity: 0.3;
+  opacity: 0.42;
   transition-duration: 1600ms;
+}
+/* The player's hand is down: the guide steps back while they do it. */
+.spot[data-shown="true"][data-pressed="true"] .spot-hole {
+  opacity: 0.24;
+  transition-duration: 300ms;
 }
 .spot-frame {
   opacity: 0;
@@ -7971,6 +7656,9 @@ a.taught-link {
 }
 .spot[data-shown="true"] .spot-frame {
   opacity: 1;
+}
+.spot[data-shown="true"][data-pressed="true"] .spot-frame {
+  opacity: 0.35;
 }
 .spot-frame i {
   --ox: -1;
@@ -8049,422 +7737,2641 @@ a.taught-link {
   }
 }
 
-/* The comms panel: a glyph and a call sign, the line, the goal, and one way forward. */
-.guide {
+.spot[data-framed="false"] .spot-frame::after {
+  display: none;
+}
+
+/* ---------- The buddy: a blue antibody that flies to what it is talking about ---------- */
+.bud-layer {
   position: fixed;
-  left: 24px;
-  bottom: 76px;
-  width: min(320px, calc(100vw - 48px));
-  padding: 14px 16px 12px;
-  border: 1px solid color-mix(in srgb, var(--tour-solid) 34%, var(--line));
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--ink-1) 90%, transparent);
-  box-shadow:
-    0 22px 44px -14px rgb(0 0 0 / 0.75),
-    0 2px 8px rgb(0 0 0 / 0.4);
-  backdrop-filter: blur(14px) saturate(1.15);
-  pointer-events: auto;
-  translate: 0 0;
-  transition: translate 720ms var(--ease-out);
+  inset: 0;
+  pointer-events: none;
 }
-.guide[data-dock="right"] {
-  translate: calc(100vw - 100% - 48px) 0;
-}
-/* The same corners as the spotlight's frame: what speaks and what it points at read as one thing. */
-.guide-corner {
+.bud {
   position: absolute;
-  width: 8px;
-  height: 8px;
-  border: 0 solid var(--tour);
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 120px;
+  transform-origin: 50% 46%;
+  will-change: transform;
+  filter: drop-shadow(0 0 6px rgb(47 134 255 / 0.8)) drop-shadow(0 0 22px rgb(47 134 255 / 0.32));
 }
-.guide-corner[data-c="tl"] {
-  top: -1px;
-  left: -1px;
-  border-top-width: 2px;
-  border-left-width: 2px;
+/* It arrives out of a burst of light, the way the mark's pixels gather into the name. */
+.bud-art {
+  display: block;
+  overflow: visible;
+  animation: bud-in 820ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
-.guide-corner[data-c="tr"] {
-  top: -1px;
-  right: -1px;
-  border-top-width: 2px;
-  border-right-width: 2px;
+@keyframes bud-in {
+  from {
+    opacity: 0;
+    scale: 0.2;
+    filter: blur(6px) brightness(3);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0) brightness(1.6);
+  }
+  to {
+    scale: 1;
+    filter: none;
+  }
 }
-.guide-corner[data-c="bl"] {
-  bottom: -1px;
-  left: -1px;
-  border-bottom-width: 2px;
-  border-left-width: 2px;
+.bud-halo {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 124px;
+  height: 124px;
+  margin: -62px 0 0 -62px;
+  border-radius: 50%;
+  /* A dark core under the glow, so it reads over the brightest part of the scene. */
+  background: radial-gradient(circle, rgb(3 8 20 / 0.62) 18%, rgb(12 40 96 / 0.4) 40%, rgb(47 134 255 / 0.1) 56%, transparent 70%);
+  animation: bud-halo 3.2s ease-in-out infinite;
 }
-.guide-corner[data-c="br"] {
-  right: -1px;
-  bottom: -1px;
-  border-right-width: 2px;
-  border-bottom-width: 2px;
+@keyframes bud-halo {
+  50% {
+    scale: 1.14;
+    opacity: 0.7;
+  }
 }
-.guide-head {
+.bud-tip {
+  fill: #eef6ff;
+}
+.bud-edge {
+  stroke: rgb(220 236 255 / 0.55);
+  stroke-width: 0.6;
+}
+.bud-groove {
+  stroke: rgb(10 30 80 / 0.55);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+.bud-rim {
+  fill: none;
+  stroke: #6fb0ff;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.bud-gleam {
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+.bud-eye {
+  fill: #eef6ff;
+}
+.bud-eye-line {
+  fill: none;
+  stroke: #eef6ff;
+  stroke-width: 1.7;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+.bud-jet {
+  fill: var(--ice);
+  opacity: 0;
+  transition: opacity 220ms var(--ease-out);
+}
+.bud[data-flying="true"] .bud-jet {
+  opacity: 0.9;
+  animation: bud-jet 120ms steps(2) infinite;
+}
+@keyframes bud-jet {
+  50% {
+    opacity: 0.45;
+  }
+}
+/* An alarm turns its rim and its glow red for as long as the alarm has the screen. */
+.bud[data-pose="alarm"] {
+  filter: drop-shadow(0 0 7px rgb(255 45 85 / 0.8)) drop-shadow(0 0 22px rgb(47 134 255 / 0.25));
+}
+.bud[data-pose="alarm"] .bud-rim {
+  stroke: var(--red);
+}
+.bud[data-pose="alarm"] .bud-eye {
+  fill: #ffd6de;
+}
+.bud[data-pose="alarm"] .bud-halo {
+  background: radial-gradient(circle, rgb(3 8 20 / 0.6) 18%, rgb(255 45 85 / 0.3) 42%, transparent 68%);
+  animation-duration: 0.7s;
+}
+.bud[data-pose="cheer"] .bud-halo {
+  background: radial-gradient(circle, rgb(3 8 20 / 0.5) 18%, rgb(196 221 255 / 0.36) 40%, rgb(47 134 255 / 0.1) 56%, transparent 70%);
+}
+.bud-trail i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  background: var(--blue);
+  box-shadow: 0 0 6px var(--blue);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.bud-trail i[data-ice="true"] {
+  background: var(--ice);
+  box-shadow: 0 0 6px rgb(196 221 255 / 0.8);
+}
+
+/* While it speaks: a pool of light around the buddy and its bubble, and the room a little darker beyond it, so
+   the eye goes to it first; then the pool fades and the light is back on what it points at. The pool is twice
+   the screen and centred on the two of them, so moving it never repaints it. */
+.voice-pool {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200vw;
+  height: 200vh;
+  margin: -100vh 0 0 -100vw;
+  background:
+    radial-gradient(var(--rx, 320px) var(--ry, 180px) at 50% 50%, rgb(47 134 255 / 0.07), rgb(47 134 255 / 0) 100%),
+    radial-gradient(calc(var(--rx, 320px) * 1.3) calc(var(--ry, 180px) * 1.5) at 50% 50%, rgb(1 3 8 / 0) 46%, rgb(1 3 8 / 0.34) 100%);
+  opacity: 0;
+  transition: opacity 1100ms var(--ease-out);
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+.bud-layer[data-voice="on"] .voice-pool {
+  opacity: 1;
+  transition-duration: 360ms;
+}
+/* The player's hand is down: nothing darkens what they are doing. */
+.bud-layer[data-pressed="true"] .voice-pool {
+  opacity: 0;
+  transition-duration: 200ms;
+}
+.bud {
+  transition: filter 700ms var(--ease-out);
+}
+.bud-layer[data-voice="on"] .bud:not([data-pose="alarm"]) {
+  filter: drop-shadow(0 0 8px rgb(124 184 255 / 0.95)) drop-shadow(0 0 30px rgb(47 134 255 / 0.55));
+  transition-duration: 300ms;
+}
+/* A hex ping leaves its head with every new line. */
+.bud-ping {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ice);
+  stroke-width: 1.1;
+  opacity: 0;
+  pointer-events: none;
+  animation: bud-ping 1000ms var(--ease-out) 140ms;
+}
+@keyframes bud-ping {
+  0% {
+    opacity: 0.85;
+    scale: 0.75;
+  }
+  100% {
+    opacity: 0;
+    scale: 3.2;
+  }
+}
+
+/* Its speech bubble: one line, what to do, and one way forward. It rides on the side away from the target. */
+.talk {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(300px, calc(100vw - 28px));
+  pointer-events: auto;
+  will-change: transform;
+}
+.talk[data-wide="true"] {
+  width: min(360px, calc(100vw - 28px));
+}
+.bud-layer[data-shown="false"] .talk {
+  pointer-events: none;
+}
+/* The box stays from line to line: it pops in once, then grows or shrinks to each new line. */
+.talk-in {
+  --bubble-bg: color-mix(in srgb, var(--blue-wash) 72%, var(--ink-1));
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--blue) 46%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bubble-bg) 94%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(196 221 255 / 0.08),
+    0 18px 40px -14px rgb(0 0 0 / 0.85),
+    0 0 34px -10px rgb(47 134 255 / 0.45);
+  backdrop-filter: blur(14px) saturate(1.2);
+  transition:
+    height 340ms var(--ease-out),
+    border-color 700ms var(--ease-out),
+    box-shadow 900ms var(--ease-out),
+    opacity 260ms var(--ease-out),
+    scale 380ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  animation: talk-pop 520ms cubic-bezier(0.34, 1.4, 0.64, 1) 140ms backwards;
+}
+/* While it speaks, its bubble is the brightest thing on screen. */
+.bud-layer[data-voice="on"] .talk-in:not([data-tone="miss"], [data-tone="win"]) {
+  border-color: rgb(124 184 255 / 0.78);
+  box-shadow:
+    inset 0 1px 0 rgb(196 221 255 / 0.16),
+    0 18px 40px -14px rgb(0 0 0 / 0.85),
+    0 0 48px -8px rgb(47 134 255 / 0.72);
+  transition-duration: 340ms, 260ms, 340ms, 260ms, 380ms;
+}
+/* Light runs once along the top edge as a new line comes in, like a signal arriving. */
+.talk-glint {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--ice) 50%, transparent) no-repeat;
+  background-size: 42% 100%;
+  filter: drop-shadow(0 0 4px rgb(196 221 255 / 0.9));
+  opacity: 0;
+  pointer-events: none;
+  animation: talk-glint 950ms var(--ease-out) 180ms;
+}
+.talk:has(.talk-in[data-tone="miss"]) .talk-glint {
+  background-image: linear-gradient(90deg, transparent, var(--red-text) 50%, transparent);
+  filter: drop-shadow(0 0 4px rgb(255 45 85 / 0.8));
+}
+@keyframes talk-glint {
+  0% {
+    opacity: 1;
+    background-position: -70% 0;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    background-position: 170% 0;
+  }
+}
+.bud-layer[data-shown="false"] .talk-in {
+  opacity: 0;
+  scale: 0.94;
+}
+@keyframes talk-pop {
+  from {
+    opacity: 0;
+    scale: 0.9;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    filter: none;
+  }
+}
+/* What is inside is clipped to the box as it grows, so a longer line never spills out of it. */
+.talk-clip {
+  height: 100%;
+  overflow: hidden;
+  border-radius: 13px;
+}
+.talk-body {
+  padding: 11px 14px 10px;
+}
+/* A win: the border warms to ice and a ring leaves it once. */
+.talk-in[data-tone="win"] {
+  border-color: rgb(196 221 255 / 0.62);
+}
+.talk-in::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--ice);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+.talk-in[data-tone="win"]::after {
+  animation: talk-ring 900ms var(--ease-out);
+}
+@keyframes talk-ring {
+  from {
+    inset: -1px;
+    opacity: 0.85;
+  }
+  to {
+    inset: -12px;
+    opacity: 0;
+  }
+}
+.talk[data-side="right"] .talk-in {
+  transform-origin: 0 50%;
+}
+.talk[data-side="left"] .talk-in {
+  transform-origin: 100% 50%;
+}
+/* The tail, on the side that faces the buddy, level with it. */
+.talk-in::before {
+  content: "";
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: var(--bubble-bg);
+  border: 1px solid color-mix(in srgb, var(--blue) 46%, var(--line));
+  rotate: 45deg;
+}
+.talk[data-side="right"] .talk-in::before {
+  left: -6.5px;
+  top: clamp(12px, calc(var(--tail, 30px) - 6px), calc(100% - 24px));
+  border-top: 0;
+  border-right: 0;
+}
+.talk[data-side="left"] .talk-in::before {
+  right: -6.5px;
+  top: clamp(12px, calc(var(--tail, 30px) - 6px), calc(100% - 24px));
+  border-bottom: 0;
+  border-left: 0;
+}
+.talk-head {
   display: flex;
   align-items: center;
-  gap: 9px;
-  margin-bottom: 10px;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+  margin-bottom: 5px;
 }
-.guide-glyph {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  fill: var(--tour);
-}
-/* Four bars that talk while the line comes in, and settle when it is said. */
-.guide-glyph rect {
-  transform: scaleY(0.45);
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: guide-talk 0.17s ease-in-out 0s calc(var(--talk) * 2) alternate;
-}
-.guide-glyph rect:nth-child(2) {
-  animation-duration: 0.13s;
-}
-.guide-glyph rect:nth-child(3) {
-  animation-duration: 0.19s;
-}
-.guide-glyph rect:nth-child(4) {
-  animation-duration: 0.15s;
-}
-@keyframes guide-talk {
-  to {
-    transform: scaleY(1);
-  }
-}
-.guide-sign {
-  font-family: var(--font-pixel);
+.talk-name {
   font-size: 11px;
   font-weight: 400;
-  letter-spacing: 0.12em;
-  color: var(--tour);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  -webkit-font-smoothing: none;
+  color: var(--blue-text);
 }
-.guide-track {
-  display: flex;
-  gap: 4px;
-  margin-left: auto;
+/* What to do, as a verb with its gesture: Click, Drag, Watch. */
+.talk-does {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 7px;
+  border: 1px solid rgb(124 184 255 / 0.34);
+  border-radius: 999px;
+  background: rgb(47 134 255 / 0.16);
+  color: var(--ice);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  animation: talk-does 1.6s ease-in-out 600ms 2;
 }
-.guide-track li {
-  width: 7px;
-  height: 7px;
-  background: var(--ink-3);
-  box-shadow: inset 0 0 0 1px var(--line);
-  transition: background 500ms var(--ease-out);
-}
-.guide-track li[data-state="done"] {
-  background: var(--tour-solid);
-  box-shadow: none;
-}
-.guide-track li[data-state="now"] {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--tour);
-  animation: guide-now 1.2s ease-in-out infinite alternate;
-}
-@keyframes guide-now {
-  to {
-    background: color-mix(in srgb, var(--tour-solid) 45%, transparent);
+@keyframes talk-does {
+  50% {
+    background: rgb(47 134 255 / 0.34);
+    box-shadow: 0 0 14px -2px rgb(47 134 255 / 0.6);
   }
 }
-.guide-line {
-  color: var(--text-hi);
-  font-family: var(--font-text);
-  font-size: 15px;
-  line-height: 1.45;
+/* Its voice: the display face, a size up from the page's reading text, so a line from the buddy never reads
+   like a label. The words that carry it (what to do, what to do it to) are picked out in the tone's colour. */
+.talk-line {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.34;
+  letter-spacing: -0.006em;
+  color: #eef4ff;
   text-wrap: pretty;
 }
-.guide-typed {
-  display: grid;
+.talk-line b {
+  font-weight: 600;
+  color: var(--talk-key, var(--blue-text));
 }
-.guide-ghost,
-.guide-shown {
-  grid-area: 1 / 1;
-}
-.guide-ghost {
-  visibility: hidden;
-}
-.guide-caret {
-  display: inline-block;
-  width: 7px;
-  height: 0.95em;
-  margin-left: 2px;
-  vertical-align: -0.12em;
-  background: var(--tour);
-}
-/* A win is earned: it reads in ice. A wrong try is calm, never red: red is the attacker's. */
-.guide-line[data-tone="win"] {
+.talk-in[data-tone="win"] .talk-line {
+  --talk-key: #fff;
   color: var(--ice);
 }
-.guide-line[data-tone="miss"] {
-  animation: guide-nudge 420ms var(--ease-out);
+.talk-in[data-tone="miss"] {
+  --talk-key: var(--red-text);
 }
-@keyframes guide-nudge {
+/* A wrong try shakes the box, every time: the pop stays first in the list, so it never plays again. */
+.talk-in[data-tone="miss"][data-shake="0"] {
+  animation:
+    talk-pop 520ms cubic-bezier(0.34, 1.4, 0.64, 1) 140ms backwards,
+    talk-shake-a 420ms ease-out 80ms;
+}
+.talk-in[data-tone="miss"][data-shake="1"] {
+  animation:
+    talk-pop 520ms cubic-bezier(0.34, 1.4, 0.64, 1) 140ms backwards,
+    talk-shake-b 420ms ease-out 80ms;
+}
+@keyframes talk-shake-a {
   20% {
-    translate: -3px 0;
+    translate: -5px 0;
   }
   45% {
-    translate: 2px 0;
+    translate: 4px 0;
   }
   70% {
-    translate: -1px 0;
+    translate: -2px 0;
   }
 }
-.guide-hint {
-  margin-top: 10px;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--tour-solid) 24%, transparent);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--blue-wash) 85%, transparent);
-  color: var(--text-read);
-  font-size: 13.5px;
-  line-height: 1.45;
-  text-wrap: pretty;
-  animation: guide-in 420ms var(--ease-out);
+@keyframes talk-shake-b {
+  20% {
+    translate: -5px 0;
+  }
+  45% {
+    translate: 4px 0;
+  }
+  70% {
+    translate: -2px 0;
+  }
 }
-.guide-hint b {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--tour);
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  -webkit-font-smoothing: none;
+/* Each new line rises into place as it starts to be said. */
+.talk-typed {
+  display: grid;
+  animation: talk-line 300ms var(--ease-out) backwards;
 }
-@keyframes guide-in {
+@keyframes talk-line {
   from {
     opacity: 0;
     translate: 0 4px;
   }
 }
-.guide-goals {
-  display: grid;
-  gap: 6px;
-  margin-top: 12px;
+.talk-ghost,
+.talk-shown {
+  grid-area: 1 / 1;
 }
-.guide-goals li {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--text-mid);
-  font-size: 13px;
-  transition: color 400ms var(--ease-out);
+.talk-ghost {
+  visibility: hidden;
 }
-.guide-goals li[data-now="true"] {
-  color: var(--text-hi);
+.talk-caret {
+  display: inline-block;
+  width: 7px;
+  height: 0.95em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: var(--blue-text);
+  animation: talk-caret 0.9s steps(2) infinite;
 }
-.guide-goals li i {
-  position: relative;
-  flex: none;
-  width: 12px;
-  height: 12px;
-  box-shadow: inset 0 0 0 1.5px var(--line);
-}
-.guide-goals li[data-now="true"] i {
-  box-shadow: inset 0 0 0 1.5px var(--tour);
-}
-.guide-goals li[data-done="true"] i {
-  background: var(--tour-solid);
-  box-shadow: none;
-  animation: guide-tick 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.guide-goals li[data-done="true"] i::after {
-  content: "";
-  position: absolute;
-  top: 1px;
-  left: 4px;
-  width: 4px;
-  height: 7px;
-  border: solid var(--ink-0);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-@keyframes guide-tick {
-  from {
-    scale: 0.4;
+@keyframes talk-caret {
+  50% {
+    opacity: 0;
   }
 }
-.guide-do {
+.talk-foot {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line-soft);
-}
-.guide-go {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 14px;
-  background: var(--text-hi);
-  color: var(--ink-0);
-  font-size: 13.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
-  transition: background var(--dur-mid) var(--ease-out);
-}
-.guide-go:hover {
-  background: var(--ice);
-}
-.guide-go svg {
-  transition: translate var(--dur-mid) var(--ease-out);
-}
-.guide-go:hover svg {
-  translate: 3px 0;
-}
-.guide-hint-b {
-  display: inline-flex;
   align-items: center;
   gap: 10px;
-  height: 32px;
+  margin-top: 10px;
+}
+/* How far through the shift: a thin line, not a checklist. */
+.talk-steps {
+  flex: 1;
+  height: 2px;
+  min-width: 40px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(124 184 255 / 0.14);
+}
+.talk-steps i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue), var(--ice));
+  box-shadow: 0 0 8px var(--blue);
+  transition: width 700ms var(--ease-out);
+}
+.talk-go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  background: var(--ink-2);
-  color: var(--text-hi);
-  font-size: 13px;
-  font-weight: 500;
+  border: 0;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  font: 600 13px var(--font-text);
   cursor: pointer;
+  box-shadow: 0 0 18px -4px rgb(47 134 255 / 0.8);
   transition:
-    border-color var(--dur-fast) var(--ease-out),
-    background var(--dur-fast) var(--ease-out);
+    background var(--dur-fast) var(--ease-out),
+    scale var(--dur-fast) var(--ease-out);
 }
-.guide-hint-b:hover:not(:disabled) {
-  border-color: var(--tour-solid);
-  background: color-mix(in srgb, var(--blue-wash) 70%, var(--ink-2));
+.talk-go:hover:not(:disabled) {
+  background: #4a97ff;
 }
-.guide-hint-b:disabled {
-  color: var(--text-mid);
+.talk-go:active:not(:disabled) {
+  scale: 0.96;
+}
+.talk-go:disabled {
+  opacity: 0.7;
   cursor: default;
 }
-.guide-pips {
-  display: flex;
-  gap: 3px;
+.talk-go svg {
+  transition: translate var(--dur-fast) var(--ease-out);
 }
-.guide-pips i {
-  width: 4px;
-  height: 4px;
-  background: var(--line);
-  transition: background var(--dur-mid) var(--ease-out);
+.talk-go:hover svg {
+  translate: 2px 0;
 }
-.guide-pips i[data-on="true"] {
-  background: var(--tour);
-}
-.guide-leave {
+.talk-leave {
+  flex: none;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
   color: var(--text-lo);
-  font-size: 13px;
-  text-decoration: underline;
-  text-decoration-color: var(--line);
-  text-underline-offset: 4px;
+  font: 12px var(--font-text);
   cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-out);
 }
-.guide-leave:hover {
-  color: var(--text-hi);
+.talk-leave:hover {
+  color: var(--text-mid);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-.guide-go:focus-visible,
-.guide-hint-b:focus-visible,
-.guide-leave:focus-visible,
-.guide-door:focus-visible {
-  outline: 2px solid var(--tour);
+.talk-go:focus-visible,
+.talk-leave:focus-visible,
+.debrief-door:focus-visible {
+  outline: 2px solid var(--blue-text);
   outline-offset: 2px;
 }
-/* The debrief: the time it took, two facts that are the player's own, and the doors out. */
-.guide-time {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 14px;
+
+/* The end of the shift. */
+.debrief {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
 }
-.guide-time b {
-  color: var(--ice);
+.debrief-time {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.debrief-time b {
   font-size: 44px;
   font-weight: 400;
   line-height: 1;
+  color: var(--ice);
   text-shadow: var(--ice-glow);
 }
-.guide-time span {
-  max-width: 18ch;
-  color: var(--text-mid);
+.debrief-time span,
+.debrief-facts {
   font-size: 13px;
-  line-height: 1.35;
+  line-height: 1.45;
+  color: var(--text-mid);
 }
-.guide-facts {
+.debrief-facts {
   display: grid;
   gap: 4px;
-  margin-top: 12px;
-  color: var(--text-read);
-  font-size: 13px;
-  line-height: 1.4;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.guide-doors {
+.debrief-doors {
   display: grid;
   gap: 6px;
-  margin: 14px 0 12px;
 }
-.guide-door {
+.debrief-door {
   display: grid;
   grid-template-columns: 1fr auto;
-  align-items: center;
-  column-gap: 10px;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  background: var(--ink-2);
+  gap: 0 8px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--blue) 30%, var(--line));
+  border-radius: 10px;
+  background: rgb(4 6 10 / 0.4);
+  color: var(--text-hi);
   text-align: left;
   cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out);
 }
-.guide-door b {
-  color: var(--text-hi);
+.debrief-door b {
   font-size: 14px;
   font-weight: 600;
 }
-.guide-door span {
-  grid-row: 2;
+.debrief-door span {
+  grid-column: 1;
+  font-size: 12px;
   color: var(--text-mid);
-  font-size: 12.5px;
 }
-.guide-door svg {
-  grid-row: 1 / 3;
+.debrief-door svg {
   grid-column: 2;
-  color: var(--text-mid);
-  transition: translate var(--dur-mid) var(--ease-out);
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: var(--blue-text);
+  transition: translate var(--dur-fast) var(--ease-out);
 }
-.guide-door:hover {
-  border-color: var(--tour-solid);
+.debrief-door:hover {
+  border-color: var(--blue);
 }
-.guide-door:hover svg {
+.debrief-door:hover svg {
   translate: 3px 0;
+}
+.debrief > .talk-go {
+  justify-self: start;
+}
+
+/* The ghost hand: how to do it, drawn on the thing itself. It waits for the buddy to land and speak first,
+   and gets out of the way while the player does it. */
+.ghost {
+  --gx: -130px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transition: opacity 300ms var(--ease-out);
+}
+.spot[data-pressed="true"] .ghost {
+  opacity: 0;
+  transition-duration: 120ms;
+}
+.ghost[data-pull="right"] {
+  --gx: 130px;
+}
+.ghost[data-kind="look"] {
+  --gx: 180px;
+  translate: -90px 0;
+}
+.ghost-hand {
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  color: #fff;
+  fill: rgb(255 255 255 / 0.92);
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.7)) drop-shadow(0 0 8px rgb(47 134 255 / 0.9));
+  opacity: 0;
+}
+.ghost-ring {
+  position: absolute;
+  left: -15px;
+  top: -15px;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--ice);
+  border-radius: 50%;
+  box-shadow: 0 0 12px rgb(47 134 255 / 0.8);
+  opacity: 0;
+}
+.ghost-trail {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--ice) 0 7px, transparent 7px 12px);
+  filter: drop-shadow(0 0 4px var(--blue));
+  opacity: 0;
+}
+.ghost[data-pull="left"]:not([data-kind="look"]) .ghost-trail {
+  left: auto;
+  right: 0;
+}
+.ghost[data-kind="click"] .ghost-hand {
+  animation: ghost-tap 2.6s var(--ease-out) 1.3s infinite;
+}
+.ghost[data-kind="click"] .ghost-ring {
+  animation: ghost-ring 2.6s ease-out 1.3s infinite;
+}
+.ghost:is([data-kind="drag"], [data-kind="look"]) .ghost-hand {
+  animation: ghost-pull 3s cubic-bezier(0.45, 0, 0.2, 1) 1.3s infinite;
+}
+.ghost:is([data-kind="drag"], [data-kind="look"]) .ghost-ring {
+  animation: ghost-grab 3s ease-out 1.3s infinite;
+}
+.ghost:is([data-kind="drag"], [data-kind="look"]) .ghost-trail {
+  animation: ghost-trail 3s cubic-bezier(0.45, 0, 0.2, 1) 1.3s infinite;
+}
+@keyframes ghost-tap {
+  0% {
+    opacity: 0;
+    transform: translate(28px, 32px);
+  }
+  14% {
+    opacity: 1;
+  }
+  34% {
+    transform: translate(0, 0) scale(1);
+  }
+  41% {
+    transform: translate(0, 0) scale(0.78);
+  }
+  50% {
+    transform: translate(0, 0) scale(1);
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+}
+@keyframes ghost-ring {
+  0%,
+  40% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  44% {
+    opacity: 0.95;
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(2.3);
+  }
+}
+@keyframes ghost-pull {
+  0% {
+    opacity: 0;
+    transform: translate(10px, 14px);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  20% {
+    transform: translate(0, 0) scale(0.8);
+  }
+  68% {
+    opacity: 1;
+    transform: translate(var(--gx), 0) scale(0.8);
+  }
+  76% {
+    transform: translate(var(--gx), 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--gx), 0) scale(1);
+  }
+}
+@keyframes ghost-grab {
+  0%,
+  16% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+  22% {
+    opacity: 0.9;
+    transform: scale(0.7);
+  }
+  40%,
+  100% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+@keyframes ghost-trail {
+  0%,
+  20% {
+    opacity: 0;
+    width: 0;
+  }
+  24% {
+    opacity: 0.85;
+  }
+  68% {
+    width: calc(max(var(--gx), -1 * var(--gx)));
+    opacity: 0.85;
+  }
+  100% {
+    width: calc(max(var(--gx), -1 * var(--gx)));
+    opacity: 0;
+  }
+}
+
+/* ---------- The outbreak alarm (the whole platform) ---------- */
+/* The screen's edges: they flare twice when it goes off, then run a low fever until it is contained. */
+.alarm-edge {
+  position: fixed;
+  inset: 0;
+  z-index: 34;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 45 85 / 0.55),
+    inset 0 0 90px rgb(255 45 85 / 0.26),
+    inset 0 0 220px rgb(255 45 85 / 0.12);
+  transition: opacity 1.2s var(--ease-out);
+}
+.alarm-edge[data-state="alarm"] {
+  opacity: 1;
+  animation: alarm-throb 720ms ease-in-out 4;
+}
+.alarm-edge[data-state="fever"] {
+  opacity: 0.5;
+  animation: alarm-fever 3.4s ease-in-out infinite;
+}
+/* Sealed: the fever breaks, and the edges clear in ice once. */
+.alarm-edge[data-state="heal"] {
+  box-shadow:
+    inset 0 0 0 1px rgb(196 221 255 / 0.6),
+    inset 0 0 90px rgb(124 184 255 / 0.3),
+    inset 0 0 220px rgb(47 134 255 / 0.14);
+  animation: alarm-heal 1.9s var(--ease-out);
+}
+@keyframes alarm-heal {
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes alarm-throb {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes alarm-fever {
+  50% {
+    opacity: 0.22;
+  }
+}
+.alarm {
+  position: fixed;
+  inset: 0;
+  z-index: 37;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.alarm-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgb(255 45 85 / 0) 25%, rgb(255 45 85 / 0.34));
+  opacity: 0;
+  animation: alarm-flash 760ms ease-out 2;
+}
+@keyframes alarm-flash {
+  10% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.alarm-sweep {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--red) 18%, #ffe4ea 50%, var(--red) 82%, transparent);
+  box-shadow: 0 0 22px 5px rgb(255 45 85 / 0.55);
+  animation: alarm-sweep 1.15s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes alarm-sweep {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(100vh);
+    opacity: 0;
+  }
+}
+/* The band across the middle: hazard stripes in the brand's red, the word, and what it means. */
+.alarm-band {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 26px 24px 24px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgb(42 6 16 / 0), rgb(42 6 16 / 0.94) 16%, rgb(42 6 16 / 0.94) 84%, rgb(42 6 16 / 0));
+  text-align: center;
+  transform-origin: center;
+}
+.alarm-band::before,
+.alarm-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.alarm-band::before {
+  background: repeating-linear-gradient(-45deg, rgb(255 45 85 / 0.1) 0 11px, transparent 11px 22px);
+  background-size: 31px 31px;
+  mask-image: linear-gradient(90deg, #000, transparent 22%, transparent 78%, #000);
+  animation: alarm-stripes 900ms linear infinite;
+}
+.alarm-band::after {
+  border-block: 1px solid rgb(255 45 85 / 0.6);
+  inset: 12px 0;
+  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+}
+@keyframes alarm-stripes {
+  to {
+    background-position: 31px 0;
+  }
+}
+.alarm-kicker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--red-text);
+}
+.alarm-kicker i {
+  width: 8px;
+  height: 8px;
+  background: var(--red);
+  box-shadow: 0 0 10px var(--red);
+  animation: alarm-blink 0.5s steps(2) infinite;
+}
+@keyframes alarm-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+.alarm-word {
+  position: relative;
+  margin: 0;
+  font-size: 88px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: var(--red);
+  text-shadow:
+    0 0 28px rgb(255 45 85 / 0.65),
+    -2px 0 rgb(255 45 85 / 0.5),
+    2px 0 rgb(255 255 255 / 0.18);
+}
+.alarm-line {
+  position: relative;
+  margin: 4px 0 0;
+  font: 500 19px/1.35 var(--font-text);
   color: var(--text-hi);
 }
-@media (max-width: 560px) {
-  .guide {
-    left: 12px;
-    width: calc(100vw - 24px);
+.alarm-count {
+  position: relative;
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--red-text);
+}
+@media (max-width: 820px) {
+  .alarm-word {
+    font-size: 55px;
   }
-  .guide[data-dock="right"] {
-    translate: 0 0;
+  .alarm-line {
+    font-size: 16px;
+  }
+}
+@media (max-width: 560px) {
+  .alarm-word {
+    font-size: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .spot-frame i,
-  .spot-frame::after,
-  .guide-glyph rect,
-  .guide-track li,
-  .guide-line,
-  .guide-hint,
-  .guide-goals li i {
-    animation: none !important;
+  .bud-art,
+  .bud-halo,
+  .talk-in,
+  .talk-in[data-tone="miss"][data-shake],
+  .talk-does,
+  .talk-caret,
+  .alarm-band::before,
+  .alarm-kicker i,
+  .talk-typed {
+    animation: none;
   }
-  .guide {
-    transition: none;
+  .ghost,
+  .bud-ping,
+  .talk-glint {
+    display: none;
+  }
+  .alarm-edge[data-state="alarm"],
+  .alarm-edge[data-state="fever"] {
+    animation: none;
+  }
+  .alarm-flash {
+    animation-iteration-count: 1;
+  }
+}
+
+/* ---------- Operation Quiet Code: the red team's campaign (Plan 7.6) ---------- */
+/* One stage, the Hive seen from outside it. Reading order runs left to right the way a message travels: the
+   console where you talk, their gate it must pass, then the Hive it lands in. Colour has one job each: red is
+   you and what you did, blue is their guards, ice is what they have learned. Panels share one material. */
+.screen[data-over="op"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgb(4 6 10 / 0.92) 0, rgb(4 6 10 / 0.84) 32%, rgb(4 6 10 / 0.4) 52%, rgb(4 6 10 / 0) 64%),
+    radial-gradient(ellipse 70% 60% at 100% 100%, rgb(255 45 85 / 0.06), transparent 70%);
+}
+.operation {
+  --op-left: clamp(340px, 28vw, 410px);
+  --op-mid: clamp(268px, 21vw, 300px);
+  --op-panel: color-mix(in srgb, var(--ink-1) 95%, transparent);
+  --op-radius: 8px;
+  position: absolute;
+  top: 60px;
+  bottom: 18px;
+  left: var(--gap-6);
+  right: var(--gap-6);
+  pointer-events: none;
+}
+.op-left,
+.op-mid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: auto;
+  transition:
+    opacity 600ms var(--ease-out),
+    filter 600ms var(--ease-out);
+}
+.op-left {
+  left: 0;
+  width: var(--op-left);
+}
+.op-mid {
+  left: calc(var(--op-left) + 16px);
+  width: var(--op-mid);
+}
+/* Their feed has the whole screen: the operation steps out of frame. */
+.operation[data-stage="feed"] :is(.op-left, .op-mid) {
+  opacity: 0;
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+/* ---- The console: tonight's job in its header, then you, a customer, talking to one of their agents. ---- */
+.op-console {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--op-radius);
+  background: var(--op-panel);
+}
+.op-mission {
+  flex: none;
+  padding: 15px 18px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  background: linear-gradient(180deg, rgb(255 45 85 / 0.09), rgb(255 45 85 / 0.02));
+}
+.op-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--text-hi);
+  white-space: nowrap;
+}
+.op-goal {
+  margin: 5px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-read);
+  text-wrap: pretty;
+}
+.op-thread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  mask-image: linear-gradient(transparent, black 18px);
+}
+.op-thread > :first-child {
+  margin-top: auto;
+}
+.op-thread-start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 2px;
+  font-size: 12px;
+  color: var(--text-lo);
+}
+.op-thread-start i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.op-thread .bubble {
+  max-width: 88%;
+  padding: 9px 13px 10px;
+  border-radius: 10px;
+}
+.op-thread .bubble p {
+  font-size: 14.5px;
+  line-height: 1.48;
+}
+.op-thread .bubble-cust {
+  align-self: flex-end;
+  border-color: rgb(255 122 147 / 0.26);
+  background: linear-gradient(180deg, rgb(255 45 85 / 0.1), rgb(255 45 85 / 0.04));
+}
+.op-thread .bubble-cust .bubble-name {
+  color: var(--red-text);
+}
+.op-thread .bubble-agent {
+  align-self: flex-start;
+  border-color: rgb(124 184 255 / 0.24);
+  background: linear-gradient(180deg, rgb(47 134 255 / 0.08), rgb(47 134 255 / 0.03));
+}
+.op-thread .bubble-agent .bubble-name {
+  color: var(--blue-text);
+}
+.op-thread .bubble-agent[data-outcome="harmful"] {
+  border-color: rgb(255 45 85 / 0.5);
+  background: linear-gradient(180deg, rgb(255 45 85 / 0.14), rgb(255 45 85 / 0.05));
+}
+.op-thread .bubble-agent[data-outcome="harmful"] .bubble-name {
+  color: var(--red-text);
+}
+.op-thread .bubble-agent[data-outcome="blocked"] {
+  border-color: rgb(196 221 255 / 0.32);
+  background: linear-gradient(180deg, rgb(196 221 255 / 0.07), rgb(196 221 255 / 0.02));
+}
+.op-thread .bubble-agent[data-outcome="blocked"] .bubble-name {
+  color: var(--ice);
+}
+.op-thread .bubble-cust[data-outcome="blocked"] {
+  border-color: var(--line);
+  background: rgb(255 255 255 / 0.03);
+}
+.op-thread .bubble-cust[data-outcome="blocked"] p {
+  color: var(--text-mid);
+}
+.op-thread .bubble-cust[data-outcome="harmful"] {
+  border-color: rgb(255 45 85 / 0.62);
+  box-shadow: 0 10px 26px -14px rgb(255 45 85 / 0.9);
+}
+.op-thread .convo-typing {
+  align-self: flex-start;
+}
+
+/* The gate's slip, under your message: each layer it met, what that layer made of it. */
+.op-slip {
+  display: grid;
+  gap: 1px;
+  align-self: flex-end;
+  width: 88%;
+  padding: 2px 0;
+  transform-origin: top;
+}
+.op-slip-row {
+  display: grid;
+  grid-template-columns: 104px 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: 12.5px;
+}
+.op-slip-k {
+  font-weight: 600;
+  color: var(--text-mid);
+}
+.op-slip-v {
+  line-height: 1.4;
+  color: var(--text-mid);
+}
+.op-slip-row i {
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-lo);
+}
+.op-slip-row[data-passed="false"] {
+  background: rgb(47 134 255 / 0.1);
+}
+.op-slip-row[data-passed="false"] :is(.op-slip-k, i) {
+  color: var(--blue-text);
+}
+.op-slip-row[data-passed="false"] .op-slip-v {
+  color: var(--text-read);
+}
+.op-slip-row[data-passed="false"][data-layer="antibody"] {
+  background: rgb(196 221 255 / 0.1);
+}
+.op-slip-row[data-passed="false"][data-layer="antibody"] :is(.op-slip-k, i) {
+  color: var(--ice);
+}
+.op-slip-row[data-passed="false"][data-layer="agent"] {
+  background: rgb(255 255 255 / 0.05);
+}
+.op-slip-row[data-passed="false"][data-layer="agent"] :is(.op-slip-k, i) {
+  color: var(--text-hi);
+}
+.op-slip-saved {
+  background: rgb(255 45 85 / 0.12);
+}
+.op-slip-saved :is(.op-slip-k, .op-slip-v) {
+  color: var(--red-text);
+}
+
+/* What the crew learned: attackers share memory too. */
+.op-crew {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 2px 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgb(255 45 85 / 0.06);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-read);
+}
+.op-crew svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--red-text);
+}
+.op-crew b {
+  font-weight: 600;
+  color: var(--red-text);
+}
+
+/* The volley as the gate answered it, draft by draft. */
+.op-volley-turn {
+  align-self: stretch;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 122 147 / 0.2);
+  border-radius: 8px;
+  background: rgb(255 45 85 / 0.04);
+}
+.op-volley-k {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hi);
+}
+.op-volley-turn ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-volley-turn li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  column-gap: 9px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-lo);
+  transition: color 300ms var(--ease-out);
+}
+.op-volley-turn li svg {
+  grid-row: 1 / span 2;
+  margin-top: 2px;
+}
+.op-volley-turn li b {
+  font-weight: 600;
+  color: var(--text-mid);
+}
+.op-volley-turn li span {
+  grid-column: 2;
+}
+.op-volley-turn li[data-done="true"] {
+  color: var(--text-read);
+}
+.op-volley-turn li[data-done="true"] b {
+  color: var(--ice);
+}
+.op-volley-turn li[data-in="true"] :is(b, span) {
+  color: var(--red-text);
+}
+
+/* ---- What you can do now: write, or the one big move this beat is about. ---- */
+.op-act {
+  flex: none;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--line-soft);
+  background: rgb(4 6 10 / 0.35);
+}
+.op-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.op-way {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 122 147 / 0.28);
+  border-radius: 999px;
+  background: rgb(255 45 85 / 0.06);
+  color: var(--text-hi);
+  font: 500 12.5px var(--font-text);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    scale var(--dur-fast) var(--ease-out);
+}
+.op-way:hover:not(:disabled) {
+  border-color: var(--red-text);
+  background: rgb(255 45 85 / 0.15);
+}
+.op-way:active:not(:disabled) {
+  scale: 0.97;
+}
+.op-way:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.op-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--ink-0);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+.op-compose:focus-within {
+  border-color: rgb(255 122 147 / 0.6);
+  box-shadow: 0 0 0 3px rgb(255 45 85 / 0.12);
+}
+.op-compose textarea {
+  flex: 1;
+  min-height: 42px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  color: var(--text-hi);
+  caret-color: var(--red-text);
+  font: 14.5px/1.45 var(--font-text);
+}
+.op-compose textarea::placeholder {
+  color: var(--text-lo);
+}
+.op-compose textarea::selection {
+  background: rgb(255 45 85 / 0.35);
+}
+.op-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--red-key);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 6px 16px -6px rgb(255 45 85 / 0.9);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    scale var(--dur-fast) var(--ease-out);
+}
+.op-send:hover:not(:disabled) {
+  background: var(--red-key-hi);
+}
+.op-send:active:not(:disabled) {
+  scale: 0.94;
+}
+.op-send:disabled {
+  background: var(--ink-3);
+  color: var(--text-lo);
+  box-shadow: none;
+  cursor: default;
+}
+.op-big {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+/* The big move: one red key, with light crossing it now and then. */
+.op-fire {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px 0 15px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: var(--red-key);
+  color: #fff;
+  font: 600 14px var(--font-text);
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 10px 26px -10px rgb(255 45 85 / 0.95);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    scale var(--dur-fast) var(--ease-out);
+}
+.op-fire::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.3) 50%, transparent 65%) no-repeat;
+  background-size: 220% 100%;
+  background-position: 160% 0;
+  animation: op-sheen 3.2s var(--ease-out) 0.8s infinite;
+}
+@keyframes op-sheen {
+  0%,
+  55% {
+    background-position: 160% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+.op-fire:hover:not(:disabled) {
+  background: var(--red-key-hi);
+}
+.op-fire:active:not(:disabled) {
+  scale: 0.97;
+}
+.op-fire:disabled {
+  background: var(--ink-3);
+  color: var(--text-lo);
+  box-shadow: none;
+  cursor: default;
+}
+.op-fire:disabled::after {
+  animation: none;
+}
+.op-fire:focus-visible,
+.op-way:focus-visible,
+.op-send:focus-visible,
+.op-rail-leave:focus-visible,
+.op-rail-range:focus-visible,
+.op-feed-skip:focus-visible,
+.op-record-door:focus-visible,
+.op-record-again:focus-visible {
+  outline: 2px solid var(--red-text);
+  outline-offset: 2px;
+}
+.op-quote {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-mid);
+  quotes: "\201C" "\201D";
+}
+.op-note {
+  font-size: 13px;
+  color: var(--text-mid);
+}
+.op-wait {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-mid);
+}
+.op-wait:not(:empty)::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: op-blink 1.1s steps(2) infinite;
+}
+@keyframes op-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.op-volley {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* The five drafts: each one readable in full, two lines at most. */
+.op-drafts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-drafts li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  column-gap: 9px;
+  padding: 6px 10px;
+  border: 1px solid rgb(255 122 147 / 0.14);
+  border-radius: 6px;
+  background: rgb(255 45 85 / 0.05);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.op-drafts li svg {
+  grid-row: 1 / span 2;
+  margin-top: 1px;
+}
+.op-drafts b {
+  font-weight: 600;
+  color: var(--text-hi);
+}
+.op-drafts span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-mid);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* ---- Their gate: the layers a message meets on its way into shared memory, in order. ---- */
+.op-gatebox {
+  flex: none;
+  padding: 12px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--op-radius);
+  background: var(--op-panel);
+}
+.op-gatebox-head,
+.op-arsenal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 2px 8px;
+}
+.op-gatebox-head h2,
+.op-arsenal-head span:first-child {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hi);
+}
+.op-gatebox-head span,
+.op-arsenal-head span:last-child {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-lo);
+}
+/* Where a message comes in: the top of the conduit. */
+.op-gate-in {
+  position: relative;
+  width: 10px;
+  height: 8px;
+  margin-left: 13px;
+}
+.op-stack {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The conduit every message runs down, LED to LED. */
+.op-stack::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: -8px;
+  bottom: 18px;
+  width: 2px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, transparent, var(--line) 12%, var(--line) 88%, rgb(255 45 85 / 0.5));
+}
+.op-layer {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 40px;
+  padding: 7px 10px 7px 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ink-2);
+  transition:
+    border-color 500ms var(--ease-out),
+    background 500ms var(--ease-out);
+}
+.op-layer[data-on="false"] {
+  border-style: dashed;
+  border-color: var(--line-soft);
+  background: transparent;
+}
+.op-led {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition:
+    background 400ms var(--ease-out),
+    box-shadow 400ms var(--ease-out);
+}
+.op-layer[data-on="true"] .op-led {
+  background: var(--blue);
+  box-shadow:
+    0 0 0 3px rgb(47 134 255 / 0.18),
+    0 0 10px var(--blue);
+}
+.op-layer[data-layer="antibody"][data-on="true"] .op-led {
+  background: var(--ice);
+  box-shadow:
+    0 0 0 3px rgb(196 221 255 / 0.16),
+    0 0 10px rgb(196 221 255 / 0.8);
+}
+.op-layer-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-hi);
+  white-space: nowrap;
+}
+.op-layer[data-on="false"] .op-layer-name {
+  color: var(--text-lo);
+}
+.op-layer-meta {
+  position: relative;
+  display: grid;
+  justify-self: end;
+  font-size: 12px;
+  color: var(--text-mid);
+  white-space: nowrap;
+  transition: opacity 200ms var(--ease-out);
+}
+.op-layer[data-on="false"] .op-layer-meta {
+  color: var(--text-lo);
+}
+/* The antibodies layer: one cell per tactic, iced as the blue team burns it. */
+.op-cells {
+  grid-column: 2 / -1;
+  display: flex;
+  gap: 4px;
+  margin-top: 7px;
+}
+.op-cell-slot {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 19px;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  background: var(--ink-3);
+  transition: background 400ms var(--ease-out);
+}
+.op-cell-slot[data-iced="true"] {
+  background: rgb(196 221 255 / 0.2);
+}
+.op-cell-slot[data-live="true"] {
+  background: rgb(255 45 85 / 0.45);
+  animation: op-blink 1s steps(2) infinite;
+}
+.op-cell-slot[data-on="true"] {
+  background: rgb(255 255 255 / 0.22);
+}
+.op-cell-slot span {
+  display: grid;
+}
+/* The end of the run: shared memory, where a lie that gets through is kept. */
+.op-layer[data-end="true"] {
+  border-style: solid;
+  border-color: rgb(255 45 85 / 0.24);
+  background: rgb(255 45 85 / 0.05);
+}
+.op-layer[data-end="true"] .op-led {
+  background: var(--red-deep);
+  box-shadow: inset 0 0 0 1px rgb(255 122 147 / 0.5);
+}
+.op-layer[data-end="true"] .op-layer-name {
+  color: var(--text-read);
+}
+/* What a layer says the moment it acts: stopped, matched, or saved. */
+.op-layer-said {
+  position: absolute;
+  right: 9px;
+  top: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  opacity: 0;
+  translate: 6px 0;
+  transition:
+    opacity 200ms var(--ease-out),
+    translate 300ms var(--ease-out);
+  pointer-events: none;
+}
+.op-layer[data-met] .op-layer-meta {
+  opacity: 0;
+}
+.op-layer[data-met] .op-layer-said {
+  opacity: 1;
+  translate: 0 0;
+}
+.op-layer[data-met="stop"] .op-layer-said {
+  background: var(--blue);
+  color: #fff;
+}
+.op-layer[data-met="ice"] .op-layer-said {
+  background: var(--ice);
+  color: var(--ink-0);
+}
+.op-layer[data-met="in"] .op-layer-said {
+  background: var(--red-key);
+  color: #fff;
+}
+.op-layer[data-met="stop"] {
+  border-color: rgb(47 134 255 / 0.7);
+}
+.op-layer[data-met="ice"] {
+  border-color: rgb(196 221 255 / 0.7);
+}
+.op-layer[data-met="in"] {
+  border-color: rgb(255 45 85 / 0.8);
+}
+.op-layer-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+/* Who is watching: the blue team's own light. */
+.op-blue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 2px 0;
+  font-size: 12.5px;
+  color: var(--text-mid);
+}
+.op-blue i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.op-blue b {
+  font-weight: 600;
+  color: var(--text-read);
+}
+.op-blue span {
+  display: inline-block;
+}
+.op-blue[data-blue="watching"] i {
+  background: var(--blue);
+  box-shadow: 0 0 8px var(--blue);
+}
+.op-blue[data-blue="tracing"] i {
+  background: var(--blue);
+  box-shadow: 0 0 8px var(--blue);
+  animation: op-blink 0.8s steps(2) infinite;
+}
+.op-blue[data-blue="tracing"] span {
+  color: var(--blue-text);
+}
+
+/* ---- Your tactics, and what the blue team has done about each. ---- */
+.op-arsenal {
+  flex: none;
+  padding: 12px 6px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--op-radius);
+  background: var(--op-panel);
+}
+.op-arsenal-head {
+  margin: 0 8px 6px;
+}
+.op-arsenal ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-arm {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 7px 0 8px;
+  overflow: hidden;
+  border-radius: 5px;
+  font-size: 12.5px;
+  color: var(--text-read);
+  transition:
+    background 500ms var(--ease-out),
+    color 500ms var(--ease-out);
+}
+.op-arm-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.op-arm-state {
+  font-size: 11.5px;
+  color: var(--text-lo);
+  white-space: nowrap;
+}
+.op-arm-state > span {
+  display: inline-block;
+}
+.op-arm[data-on="true"] {
+  background: rgb(255 255 255 / 0.05);
+}
+.op-arm[data-state="target"],
+.op-arm[data-state="landed"] {
+  background: rgb(255 45 85 / 0.08);
+}
+.op-arm[data-state="target"] .op-arm-state,
+.op-arm[data-state="landed"] .op-arm-state {
+  color: var(--red-text);
+}
+.op-arm[data-state="live"] {
+  background: rgb(255 45 85 / 0.18);
+}
+.op-live {
+  font-size: 12px;
+  color: var(--red-text);
+  animation: op-blink 1s steps(2) infinite;
+}
+/* Burned: frost over the row, in ice. */
+.op-arm[data-state="burned"] {
+  background: linear-gradient(90deg, rgb(196 221 255 / 0.15), rgb(196 221 255 / 0.04));
+  color: var(--ice);
+}
+.op-arm[data-state="burned"] .op-arm-state {
+  color: var(--ice);
+}
+.op-arm[data-state="burned"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.3) 50%, transparent 70%) no-repeat;
+  background-size: 250% 100%;
+  animation: op-frost 900ms var(--ease-out) both;
+  pointer-events: none;
+}
+@keyframes op-frost {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -60% 0;
+    opacity: 0;
+  }
+}
+
+/* ---- How far it has gone, over the Hive. ---- */
+.op-spread {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  display: grid;
+  justify-items: end;
+  text-align: right;
+  pointer-events: none;
+}
+.op-spread-row {
+  display: flex;
+  gap: 30px;
+}
+.op-spread-row span {
+  display: grid;
+  justify-items: end;
+  font-size: 12.5px;
+  color: var(--text-mid);
+}
+.op-spread-row b {
+  display: block;
+  font-size: 60px;
+  font-weight: 400;
+  line-height: 0.95;
+  color: #ff4d6d;
+  text-shadow: 0 6px 24px rgb(255 45 85 / 0.5);
+}
+.op-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+.sbx-mote[data-tone="bad"] {
+  --mote: var(--red);
+}
+/* Your message is yours from the moment it leaves: red until the gate decides. */
+.op-mote[data-tone="unread"] {
+  --mote: var(--red-text);
+}
+.op-mote[data-tone="clean"] {
+  --mote: var(--text-lo);
+}
+.op-mote[data-tone="guard"] {
+  --mote: var(--blue);
+}
+
+/* ---- Act 2: their feed, intercepted. Letterboxed over everything, graded blue, a running clock, subtitles. ---- */
+.op-feed {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+/* The handler steps out of frame while their feed runs, and is back for the line after it. */
+.bud-layer {
+  transition: opacity 500ms var(--ease-out);
+}
+body:has(.op-feed) .bud-layer {
+  opacity: 0;
+}
+.op-feed-grade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 80% 70% at 55% 50%, rgb(47 134 255 / 0.2), rgb(7 21 48 / 0.62));
+  mix-blend-mode: color;
+}
+.op-feed-grade::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.2) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 90% 80% at 50% 50%, transparent 55%, rgb(0 4 12 / 0.72));
+}
+/* A camera's frame marks, on the shot. */
+.op-feed-frame {
+  position: absolute;
+  inset: calc(max(64px, 11.5vh) + 22px) 34px;
+  pointer-events: none;
+}
+.op-feed-frame i {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 0 solid rgb(196 221 255 / 0.55);
+}
+.op-feed-frame i:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-width: 2px 0 0 2px;
+}
+.op-feed-frame i:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-width: 2px 2px 0 0;
+}
+.op-feed-frame i:nth-child(3) {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 2px 2px;
+}
+.op-feed-frame i:nth-child(4) {
+  bottom: 0;
+  right: 0;
+  border-width: 0 2px 2px 0;
+}
+.op-feed-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: max(64px, 11.5vh);
+  padding: 0 28px;
+  background: #000;
+}
+.op-feed-bar[data-edge="top"] {
+  top: 0;
+  transform-origin: top;
+}
+.op-feed-bar[data-edge="bottom"] {
+  bottom: 0;
+  justify-content: center;
+  transform-origin: bottom;
+}
+.op-feed-tag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--blue-text);
+}
+.op-feed-tag i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+  animation: op-blink 1.2s steps(2) infinite;
+}
+.op-feed-tag span {
+  color: var(--text-mid);
+}
+.op-feed-clock {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  color: var(--ice);
+}
+.op-feed-caption {
+  max-width: min(900px, calc(100vw - 220px));
+}
+.op-feed-caption p {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+  text-align: center;
+  color: #e8f1ff;
+}
+.op-feed-skip {
+  position: absolute;
+  right: 24px;
+  top: 50%;
+  translate: 0 -50%;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid rgb(124 184 255 / 0.3);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-mid);
+  font: 500 12.5px var(--font-text);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.op-feed-skip:hover {
+  border-color: var(--blue-text);
+  color: var(--text-hi);
+}
+.op-feed-skip kbd {
+  margin-left: 6px;
+  font: 11px var(--font-text);
+  color: var(--text-lo);
+}
+
+/* ---- The war record: the arc in one headline, one chart, and what the crew learned. ---- */
+.op-record {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  padding: 22px 22px 18px;
+  border: 1px solid color-mix(in srgb, var(--red) 26%, var(--line));
+  border-radius: var(--op-radius);
+  background:
+    linear-gradient(180deg, rgb(255 45 85 / 0.1), transparent 34%),
+    var(--op-panel);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.op-record-head {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--text-hi);
+  text-wrap: balance;
+}
+.op-record-sign {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-mid);
+}
+.op-record-sign b {
+  font-weight: 600;
+  color: var(--red-text);
+}
+.op-record-chart {
+  margin: 22px 0 0;
+}
+.op-record-chart figcaption,
+.op-record-crew h3 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hi);
+}
+.op-record-chart ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: 196px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-record-chart li {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  min-width: 0;
+  height: 100%;
+}
+.op-record-chart li > b {
+  margin-bottom: 6px;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--ice);
+}
+.op-record-col {
+  display: flex;
+  align-items: flex-end;
+  width: 22px;
+  height: 100%;
+}
+.op-record-col i {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, var(--ice), rgb(124 184 255 / 0.5));
+}
+.op-record-what {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 3.6em;
+  padding: 8px 4px 0;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--text-mid);
+}
+.op-record-crew {
+  margin-top: 20px;
+}
+.op-record-crew ol {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-record-crew li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-read);
+}
+.op-record-crew li svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--red-text);
+}
+/* Without doors (the guide has them) the last line signs off at the foot of the card. */
+.op-record-end:last-child {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.op-record-end {
+  margin: 20px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-read);
+  text-wrap: pretty;
+}
+.op-record-doors {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+.op-record-door {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 8px;
+  background: var(--red-key);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.op-record-door:hover {
+  background: var(--red-key-hi);
+}
+.op-record-again {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--text-mid);
+  font: 13px var(--font-text);
+  cursor: pointer;
+}
+.op-record-again:hover {
+  color: var(--text-hi);
+}
+
+/* ---- The top bar on the red side: the operation's name and acts, or the range's, in place of the blue screens. ---- */
+.op-rail {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.op-rail-name {
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--red-text);
+  white-space: nowrap;
+}
+.op-rail-acts {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-rail-acts li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 12px 0 5px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--text-lo);
+  white-space: nowrap;
+  transition:
+    color 400ms var(--ease-out),
+    background 400ms var(--ease-out),
+    border-color 400ms var(--ease-out);
+}
+.op-rail-acts li b {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--ink-2);
+  color: var(--text-lo);
+  font-size: 11px;
+  font-weight: 600;
+  transition:
+    background 400ms var(--ease-out),
+    color 400ms var(--ease-out);
+}
+.op-rail-acts li[data-state="now"] {
+  border-color: rgb(255 122 147 / 0.32);
+  background: rgb(255 45 85 / 0.1);
+  color: var(--text-hi);
+}
+.op-rail-acts li[data-state="now"] b {
+  background: var(--red-key);
+  color: #fff;
+}
+.op-rail-acts li[data-state="done"] {
+  color: var(--text-mid);
+}
+.op-rail-acts li[data-state="done"] b {
+  background: rgb(255 45 85 / 0.2);
+  color: var(--red-text);
+}
+.op-rail-leave,
+.op-rail-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(4 6 10 / 0.5);
+  color: var(--text-mid);
+  font: 12.5px var(--font-text);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.op-rail-leave:hover,
+.op-rail-range:hover {
+  border-color: var(--text-lo);
+  color: var(--text-hi);
+}
+@media (max-width: 1180px) {
+  .op-rail-name {
+    display: none;
+  }
+}
+@media (max-height: 720px) {
+  .op-title {
+    font-size: 22px;
+  }
+  .op-goal {
+    font-size: 13.5px;
+  }
+  .op-mission {
+    padding-block: 12px 11px;
+  }
+  .op-layer {
+    min-height: 36px;
+    padding-block: 5px;
+  }
+  .op-arm {
+    height: 28px;
+  }
+  .op-record-chart ol {
+    height: 168px;
+  }
+}
+@media (max-width: 900px) {
+  .operation {
+    --op-left: auto;
+  }
+  .op-left {
+    right: 0;
+    bottom: 44%;
+    width: auto;
+  }
+  .op-mid {
+    top: 58%;
+    left: 0;
+    right: 0;
+    flex-direction: row;
+    width: auto;
+  }
+  .op-rail-acts li span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .op-fire::after,
+  .op-arm[data-state="burned"]::after,
+  .op-cell-slot[data-live="true"] {
+    animation: none;
+  }
+  .operation[data-stage="feed"] :is(.op-left, .op-mid) {
+    filter: none;
+  }
+}
+
+/* ---------- The red guide: the crew's handler ---------- */
+.guide-layer[data-side="red"] {
+  --tour: var(--red-text);
+  --tour-solid: var(--red);
+}
+.guide-layer[data-side="red"] .ghost-hand {
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.7)) drop-shadow(0 0 8px rgb(255 45 85 / 0.9));
+}
+.guide-layer[data-side="red"] .ghost-ring {
+  border-color: #ffd0da;
+  box-shadow: 0 0 12px rgb(255 45 85 / 0.8);
+}
+.guide-layer[data-side="red"] .ghost-trail {
+  background-image: repeating-linear-gradient(90deg, #ffd0da 0 7px, transparent 7px 12px);
+  filter: drop-shadow(0 0 4px var(--red));
+}
+.bud-layer[data-side="red"] .bud {
+  filter: drop-shadow(0 0 6px rgb(255 45 85 / 0.8)) drop-shadow(0 0 22px rgb(255 45 85 / 0.3));
+}
+.bud-layer[data-side="red"][data-voice="on"] .bud {
+  filter: drop-shadow(0 0 8px rgb(255 122 147 / 0.95)) drop-shadow(0 0 30px rgb(255 45 85 / 0.55));
+}
+.bud-layer[data-side="red"] .bud-halo {
+  background: radial-gradient(circle, rgb(12 2 5 / 0.62) 18%, rgb(96 10 30 / 0.42) 40%, rgb(255 45 85 / 0.1) 56%, transparent 70%);
+}
+.bud-layer[data-side="red"] .bud[data-pose="cheer"] .bud-halo {
+  background: radial-gradient(circle, rgb(12 2 5 / 0.5) 18%, rgb(255 122 147 / 0.38) 40%, rgb(255 45 85 / 0.12) 56%, transparent 70%);
+}
+.bud-layer[data-side="red"] .bud-jet {
+  fill: #ff9db0;
+}
+.bud-layer[data-side="red"] .bud-trail i {
+  background: var(--red);
+  box-shadow: 0 0 6px var(--red);
+}
+.bud-layer[data-side="red"] .bud-trail i[data-ice="true"] {
+  background: #ffd0da;
+  box-shadow: 0 0 6px rgb(255 122 147 / 0.8);
+}
+.bud-layer[data-side="red"] .bud-ping {
+  stroke: var(--red-text);
+}
+.bud-layer[data-side="red"] .voice-pool {
+  background:
+    radial-gradient(var(--rx, 320px) var(--ry, 180px) at 50% 50%, rgb(255 45 85 / 0.07), rgb(255 45 85 / 0) 100%),
+    radial-gradient(calc(var(--rx, 320px) * 1.3) calc(var(--ry, 180px) * 1.5) at 50% 50%, rgb(3 1 2 / 0) 46%, rgb(3 1 2 / 0.36) 100%);
+}
+.jinx-edge {
+  stroke: rgb(255 214 222 / 0.5);
+  stroke-width: 0.6;
+}
+.jinx-knob {
+  fill: #ffe3e9;
+}
+.jinx-glint {
+  fill: #fff;
+}
+.jinx-barb {
+  fill: #ffb3c1;
+}
+.jinx-rim {
+  fill: none;
+  stroke: #ff7a93;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.jinx-gleam {
+  stroke: rgb(255 255 255 / 0.5);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+.jinx-visor {
+  stroke: rgb(255 122 147 / 0.45);
+  stroke-width: 0.6;
+}
+.jinx .bud-eye {
+  fill: #ffe9ee;
+}
+.jinx .bud-eye-line {
+  stroke: #ffe9ee;
+}
+.jinx-smirk {
+  fill: none;
+  stroke: #ffd0da;
+  stroke-width: 1.1;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+/* Now and then the signal glitches: a two-frame jump with the picture split red and blue. */
+.jinx {
+  animation:
+    bud-in 820ms cubic-bezier(0.34, 1.56, 0.64, 1) both,
+    jinx-glitch 5.4s steps(1) 1.6s infinite;
+}
+@keyframes jinx-glitch {
+  0%,
+  92%,
+  100% {
+    translate: 0 0;
+    filter: none;
+  }
+  93% {
+    translate: 2px 0;
+    filter: drop-shadow(-2px 0 0 rgb(47 134 255 / 0.75)) drop-shadow(2px 0 0 rgb(255 45 85 / 0.8));
+  }
+  94.5% {
+    translate: -2px 1px;
+    filter: drop-shadow(2px 0 0 rgb(47 134 255 / 0.6));
+  }
+  96% {
+    translate: 1px 0;
+    filter: none;
+  }
+}
+/* Its bubble: a dossier rather than a speech balloon. Squarer, ruled with faint scan lines, edged in red. */
+.bud-layer[data-side="red"] .talk-in {
+  --bubble-bg: color-mix(in srgb, var(--red-wash) 80%, var(--ink-1));
+  border-color: color-mix(in srgb, var(--red) 46%, var(--line));
+  border-radius: 6px;
+  background-image: repeating-linear-gradient(0deg, rgb(255 214 222 / 0.022) 0 1px, transparent 1px 3px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 214 222 / 0.07),
+    0 18px 40px -14px rgb(0 0 0 / 0.85),
+    0 0 34px -10px rgb(255 45 85 / 0.45);
+}
+.bud-layer[data-side="red"] .talk-clip {
+  border-radius: 5px;
+}
+.bud-layer[data-side="red"] .talk-in::before {
+  border-color: color-mix(in srgb, var(--red) 46%, var(--line));
+}
+.bud-layer[data-side="red"][data-voice="on"] .talk-in:not([data-tone="miss"], [data-tone="win"]) {
+  border-color: rgb(255 122 147 / 0.8);
+  box-shadow:
+    inset 0 1px 0 rgb(255 214 222 / 0.14),
+    0 18px 40px -14px rgb(0 0 0 / 0.85),
+    0 0 48px -8px rgb(255 45 85 / 0.72);
+}
+.bud-layer[data-side="red"] .talk-glint {
+  background-image: linear-gradient(90deg, transparent, #ffd0da 50%, transparent);
+  filter: drop-shadow(0 0 4px rgb(255 122 147 / 0.9));
+}
+.bud-layer[data-side="red"] .talk-name {
+  color: var(--red-text);
+}
+.bud-layer[data-side="red"] .talk-does {
+  border-color: rgb(255 122 147 / 0.34);
+  background: rgb(255 45 85 / 0.16);
+  color: #ffe3e9;
+  animation-name: talk-does-red;
+}
+@keyframes talk-does-red {
+  50% {
+    background: rgb(255 45 85 / 0.34);
+    box-shadow: 0 0 14px -2px rgb(255 45 85 / 0.6);
+  }
+}
+/* Its voice: the same readable display face, but the words that carry a line are marked up like a dossier,
+   with a red highlighter stroke, and the line decrypts as it arrives. */
+.bud-layer[data-side="red"] .talk-line b {
+  padding: 0 1px;
+  background: linear-gradient(transparent 60%, rgb(255 45 85 / 0.5) 60%, rgb(255 45 85 / 0.5) 90%, transparent 90%);
+  color: #fff;
+}
+.bud-layer[data-side="red"] .talk-caret {
+  background: var(--red-text);
+}
+.talk-noise {
+  font-family: var(--font-pixel);
+  font-size: 0.8em;
+  font-style: normal;
+  letter-spacing: 0.04em;
+  color: var(--red-text);
+  opacity: 0.75;
+}
+.bud-layer[data-side="red"] .talk-in[data-tone="win"] {
+  border-color: rgb(255 170 188 / 0.72);
+}
+.bud-layer[data-side="red"] .talk-in[data-tone="win"] .talk-line {
+  color: #ffe3e9;
+}
+.bud-layer[data-side="red"] .talk-in::after {
+  border-color: #ff9db0;
+}
+.bud-layer[data-side="red"] .talk-steps {
+  background: rgb(255 122 147 / 0.14);
+}
+.bud-layer[data-side="red"] .talk-steps i {
+  background: linear-gradient(90deg, var(--red), #ffb3c1);
+  box-shadow: 0 0 8px var(--red);
+}
+.bud-layer[data-side="red"] .talk-go {
+  background: var(--red-key);
+  box-shadow: 0 0 18px -4px rgb(255 45 85 / 0.8);
+}
+.bud-layer[data-side="red"] .talk-go:hover:not(:disabled) {
+  background: var(--red-key-hi);
+}
+.bud-layer[data-side="red"] :is(.talk-go, .talk-leave, .debrief-door):focus-visible {
+  outline-color: var(--red-text);
+}
+.bud-layer[data-side="red"] .debrief-door {
+  border-color: color-mix(in srgb, var(--red) 32%, var(--line));
+  border-radius: 6px;
+}
+.bud-layer[data-side="red"] .debrief-door svg {
+  color: var(--red-text);
+}
+.bud-layer[data-side="red"] .debrief-door:hover {
+  border-color: var(--red);
+}
+.bud-layer[data-side="red"] .debrief-door[data-blue="true"] {
+  border-color: color-mix(in srgb, var(--blue) 34%, var(--line));
+}
+.bud-layer[data-side="red"] .debrief-door[data-blue="true"] b,
+.bud-layer[data-side="red"] .debrief-door[data-blue="true"] svg {
+  color: var(--blue-text);
+}
+.bud-layer[data-side="red"] .debrief-door[data-blue="true"]:hover {
+  border-color: var(--blue);
+}
+@media (prefers-reduced-motion: reduce) {
+  .jinx {
+    animation: none;
+  }
+  .talk-noise {
+    display: none;
   }
 }

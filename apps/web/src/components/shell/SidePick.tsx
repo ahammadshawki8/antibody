@@ -8,8 +8,9 @@ import { canDraw, diveTo, reducedMotion } from "@/lib/go";
 import { agentPosition } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
 import { SEAM_DEG, SIDES, chooseSide, rerollCallSign, splitView, useSide, type Side } from "@/lib/side";
-import { TOURS_READY, beginPlannedTour, planTour } from "@/lib/tour";
+import { TOURS_READY, beginPlannedTour, planTour, plannedSide } from "@/lib/tour";
 import { BLUE_TOUR } from "@/lib/tours/blue";
+import { RED_TOUR } from "@/lib/tours/red";
 import { play, sideDrones } from "@/lib/sound";
 import { usePlayback } from "@/lib/store";
 import { Decode } from "./Decode";
@@ -162,11 +163,14 @@ function enterBlue() {
   usePlayback.setState({ t: at <= TITLE_UNTIL ? at : SHIFT_START, lens: null, playing: true, speed: 1 });
 }
 
-/** The Red team goes out to the attackers in the dark, and through them to the place they attack from. */
+/**
+ * The Red team goes out to the attackers in the dark, and through them to the place they attack from: the
+ * operation with its tour, or the Open range for a player who skipped it or has played it already.
+ */
 function enterRed() {
   useShift.setState({ intro: "done" });
   usePlayback.setState({ t: SHIFT_START, lens: null, playing: true, speed: 1 });
-  diveTo("/sandbox", agentPosition("attacker-2"));
+  diveTo(plannedSide() === "red" ? "/operation" : "/sandbox", agentPosition("attacker-2"));
 }
 
 /**
@@ -291,7 +295,7 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
     if (chosen) return;
     setChosen(side);
     chooseSide(side);
-    planTour(side === "blue" ? BLUE_TOUR : null, side, how);
+    planTour(side === "blue" ? BLUE_TOUR : RED_TOUR, side, how);
     play("pick", { amount: side === "red" ? 1 : 0, pan: side === "red" ? 0.4 : -0.4 });
     sideDrones(side === "blue" ? { blue: 1, red: 0 } : { blue: 0, red: 1 });
     if (reducedMotion()) enterSide(side);

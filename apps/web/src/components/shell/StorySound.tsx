@@ -73,7 +73,7 @@ const moodOf = (): Mood => {
 };
 
 /** The screens climb a scale in the order the story visits them. */
-const NOTE: Record<ScreenId, number> = { hive: 0, desk: 2, trace: 4, immunity: 7, arms: 9, lab: 12, sandbox: 14 };
+const NOTE: Record<ScreenId, number> = { hive: 0, desk: 2, trace: 4, immunity: 7, arms: 9, lab: 12, sandbox: 14, operation: 14 };
 
 /** Plays the story's sounds as its events go by. Jumps and rewinds stay silent. */
 export function StorySound() {

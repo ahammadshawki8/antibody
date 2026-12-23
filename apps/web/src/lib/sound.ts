@@ -80,10 +80,20 @@ export type Cue =
   | "wrong"
   | "undo"
   | "whole"
+  // The operation: the blue team's feed cut in, and a trick burned by an antibody.
+  | "intercept"
+  | "burn"
   // The tours: a guide's line coming over the radio, a goal met, a try that was not it.
   | "comms"
   | "goal"
-  | "miss";
+  | "miss"
+  // The buddy: a line, flying somewhere, arriving, and its first appearance.
+  | "chirp"
+  | "zoom"
+  | "perch"
+  | "hello"
+  // The whole platform: an outbreak has begun.
+  | "alarm";
 
 /**
  * pan: -1 (left) to 1 (right), where it happens. A flight also has `to`, where it lands, and `dur`, how
@@ -776,13 +786,97 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
     hiss({ kind: "bandpass", f: 2600, q: 2.2, a: 0.004, d: 0.05, level: 0.006, pan });
     blip({ f: 1760, at: 0.03, d: 0.07, level: 0.006, pan, send: 0.3 });
   },
-  /** A goal met: two clean notes a fifth apart in the blue team's bell, with air after them. */
-  goal: (pan) => {
+  /**
+   * A goal met: two clean notes a fifth apart in the blue team's bell, with air after them. amount 1, the red
+   * guide: a quick minor arpeggio in grittier FM over a low hit, a heist going right.
+   */
+  goal: (pan, o) => {
+    if ((o.amount ?? 0) > 0.5) {
+      tone({ f: 98, to: 49, glide: 0.2, d: 0.3, level: 0.035, pan });
+      [523.25, 622.25, 783.99, 1046.5].forEach((f, i) => blip({ f, index: 1.4, at: i * 0.055, d: 0.32 + i * 0.08, level: 0.012, pan: pan + (i - 1.5) * 0.08, send: 0.45 }));
+      glitch({ at: 0.2, n: 3, f: 660, d: 0.08, level: 0.004, cutoff: 3200, pan });
+      return;
+    }
     bell({ f: 783.99, ratio: 2, index: 0.9, d: 0.5, level: 0.012, pan, send: 0.5 });
     bell({ f: 1174.66, ratio: 2, index: 0.7, at: 0.08, d: 0.8, level: 0.011, pan, send: 0.55 });
   },
-  /** Not that one: a soft low double tap, never a buzzer. */
-  miss: (pan) => {
+  /**
+   * The buddy says something: two quick rising pips in clean FM, friendly and machine-made. amount 1, the red
+   * guide: a sly falling pair, brighter FM, with a crackle of static on the line.
+   */
+  chirp: (pan, o) => {
+    if ((o.amount ?? 0) > 0.5) {
+      hiss({ kind: "bandpass", f: 3200, q: 2.4, a: 0.003, d: 0.035, level: 0.005, pan });
+      blip({ f: 1174.66, index: 1.3, at: 0.02, d: 0.05, level: 0.013, pan, send: 0.25 });
+      blip({ f: 880, index: 1.1, at: 0.075, d: 0.1, level: 0.012, pan, send: 0.35 });
+      return;
+    }
+    blip({ f: 1318.5, d: 0.05, level: 0.014, pan, send: 0.25 });
+    blip({ f: 1975.5, index: 0.5, at: 0.055, d: 0.09, level: 0.012, pan, send: 0.35 });
+  },
+  /** The buddy takes off: a short whoosh with a gliding carrier, carried from where it was to where it goes. */
+  zoom: (pan, o) => {
+    const d = o.dur ?? 0.45;
+    whoosh({ dur: d, peak: 0.45, from: pan, to: o.to ?? pan, f: 3600, q: 1.8, level: 0.03, send: 0.2, tone: 1100 });
+  },
+  /** It arrives: a soft settle, a low tap and a bright pip. */
+  perch: (pan) => {
+    tone({ f: 180, to: 120, d: 0.09, level: 0.03, pan });
+    blip({ f: 2349.3, at: 0.03, d: 0.06, level: 0.008, pan, send: 0.3 });
+  },
+  /** It appears: pixels drawn together from both sides, landing on a rising pair (amount 1: a glitch, then a sly pair). */
+  hello: (pan, o) => {
+    if ((o.amount ?? 0) > 0.5) {
+      whoosh({ dur: 0.5, peak: 0.9, from: 0.5, to: pan, f: 2600, q: 1.6, level: 0.022, send: 0.3, tone: 800 });
+      glitch({ at: 0.36, n: 6, f: 440, d: 0.18, level: 0.008, cutoff: 2800, pan });
+      blip({ f: 1174.66, index: 1.3, at: 0.55, d: 0.07, level: 0.015, pan, send: 0.35 });
+      blip({ f: 880, index: 1.1, at: 0.62, d: 0.2, level: 0.014, pan, send: 0.45 });
+      return;
+    }
+    whoosh({ dur: 0.55, peak: 0.92, from: -0.4, to: pan, f: 4200, q: 1.8, level: 0.022, send: 0.3, tone: 1300 });
+    whoosh({ dur: 0.52, peak: 0.92, from: 0.4, to: pan, f: 3000, q: 1.4, level: 0.016, send: 0.3, tone: 900 });
+    blip({ f: 1318.5, at: 0.55, d: 0.07, level: 0.016, pan, send: 0.35 });
+    blip({ f: 1975.5, at: 0.62, d: 0.18, level: 0.014, pan, send: 0.45 });
+  },
+  /**
+   * An outbreak has begun: a weight under the floor, two falling alert tones left then right (an alert, not
+   * a siren), a corrupted burst between them, and air pulled down through a closing band.
+   */
+  alarm: () => {
+    tone({ f: 68, to: 34, glide: 0.6, a: 0.006, d: 0.8, level: 0.1 });
+    hiss({ kind: "lowpass", f: 380, d: 0.16, level: 0.05 });
+    for (const [i, at] of [0, 0.44].entries()) {
+      const pan = i ? 0.3 : -0.3;
+      tone({ f: 932.3, to: 554.4, glide: 0.34, type: "triangle", at, d: 0.36, level: 0.026, pan, send: 0.35 });
+      bell({ f: 466.2, ratio: 1.5, index: 0.9, at, d: 0.5, level: 0.012, pan, send: 0.45 });
+    }
+    glitch({ at: 0.2, n: 9, f: 440, d: 0.26, level: 0.012, cutoff: 2600, send: 0.25 });
+    hiss({ kind: "bandpass", f: 2600, to: 420, q: 1.3, a: 0.02, d: 1.1, level: 0.02, send: 0.35 });
+    growl({ f: 55, cutoff: 420, at: 0.1, d: 1.2, level: 0.022, send: 0.3 });
+  },
+  /**
+   * The blue team's feed cut in: a radio being tuned down onto a clean carrier, two pips in the blue team's
+   * bell, and a soft weight under it. Heard as "we are listening to them now".
+   */
+  intercept: (pan) => {
+    hiss({ kind: "bandpass", f: 5200, to: 900, q: 2.2, a: 0.01, d: 0.42, level: 0.022, pan, send: 0.2 });
+    glitch({ at: 0.08, n: 7, f: 520, d: 0.3, level: 0.008, cutoff: 3000, pan });
+    tone({ f: 110, to: 55, glide: 0.3, at: 0.36, d: 0.5, level: 0.05, pan });
+    blip({ f: 1318.5, index: 0.5, at: 0.42, d: 0.12, level: 0.016, pan, send: 0.4 });
+    blip({ f: 1975.5, index: 0.4, at: 0.5, d: 0.4, level: 0.013, pan, send: 0.5 });
+  },
+  /** A trick burned: ice cracking shut over a cell, a high crackle, a cold bell a little out of tune, a muted thud. */
+  burn: (pan) => {
+    hiss({ kind: "bandpass", f: 7400, q: 6, d: 0.03, level: 0.05, pan });
+    hiss({ kind: "bandpass", f: 5600, q: 7, at: 0.05, d: 0.025, level: 0.04, pan: pan + 0.1 });
+    hiss({ kind: "bandpass", f: 6600, q: 7, at: 0.09, d: 0.02, level: 0.03, pan: pan - 0.1 });
+    bell({ f: 1661.2, ratio: 2.01, index: 1.1, at: 0.04, d: 0.9, level: 0.016, pan, send: 0.55 });
+    bell({ f: 2489, ratio: 2, index: 0.6, at: 0.1, d: 1.1, level: 0.009, pan: pan + 0.15, send: 0.6 });
+    tone({ f: 130, to: 60, d: 0.28, level: 0.06, pan });
+  },
+  /** Not that one: a soft low double tap, never a buzzer (amount 1: with a breath of static, for the red guide). */
+  miss: (pan, o) => {
+    if ((o.amount ?? 0) > 0.5) hiss({ kind: "bandpass", f: 1800, q: 1.6, d: 0.05, level: 0.006, pan });
     tone({ f: 233, type: "triangle", d: 0.07, level: 0.02, pan });
     tone({ f: 196, type: "triangle", at: 0.09, d: 0.12, level: 0.018, pan });
   },
@@ -853,7 +947,7 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
 };
 
 /** The least time between two of the same cue, in seconds, so a burst never piles up into noise. */
-const GAP: Partial<Record<Cue, number>> = { riser: 1, gather: 1, sting: 1, ask: 1, zip: 1, panel: 0.05, comms: 0.15, goal: 0.3, miss: 0.2, note: 0.04, sour: 0.04, drop: 0.2, form: 1, seam: 1, side: 0.08, pick: 1, power: 2, finish: 1, reply: 0.05, ticket: 0.05, detent: 0.02, bet: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
+const GAP: Partial<Record<Cue, number>> = { riser: 1, gather: 1, sting: 1, ask: 1, zip: 1, panel: 0.05, comms: 0.15, goal: 0.3, miss: 0.2, chirp: 0.12, zoom: 0.18, perch: 0.2, hello: 2, alarm: 3, note: 0.04, sour: 0.04, drop: 0.2, form: 1, seam: 1, side: 0.08, pick: 1, power: 2, finish: 1, reply: 0.05, ticket: 0.05, detent: 0.02, bet: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
 const last = new Map<Cue, number>();
 
 /**
@@ -867,7 +961,7 @@ const TRIM: Partial<Record<Cue, number>> = {
   launch: 15, deflect: 11, pass: 6,
   flip: -3, open: 3, nav: -1, carry: -2, fly: -1, swarm: -2, rewind: 2, version: -2, share: -3, undo: 1, blocked: 1,
   riser: 1, gather: 0, sting: -6, ask: -4, zip: -2, panel: 4,
-  impact: -3, infect: -4, flag: -4, immune: -4, found: -5, turn: -3, wrong: -5, whole: -4, finish: -3,
+  impact: -3, infect: -4, flag: -4, alarm: -5, immune: -4, found: -5, turn: -3, wrong: -5, whole: -4, finish: -3,
 };
 /** Cues that arrive in volleys. Each hit in a burst is a little quieter, so a volley thickens instead of getting loud. */
 const VOLLEY = new Set<Cue>(["launch", "deflect", "pass", "write", "recall", "infect", "ticket", "reply"]);

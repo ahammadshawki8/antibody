@@ -10,8 +10,9 @@ import { palette } from "./palette";
  *   Arms Race the front line     split   dot field, red against blue
  *   Lab       clean room         white   fine dot grid
  *   Sandbox   test bench         red     dot grid (the red team's open range)
+ *   Operation the red campaign     red     none: the Hive seen from outside it is the whole stage
  */
-export type ScreenId = "hive" | "desk" | "trace" | "immunity" | "arms" | "lab" | "sandbox";
+export type ScreenId = "hive" | "desk" | "trace" | "immunity" | "arms" | "lab" | "sandbox" | "operation";
 export type Texture = "lines" | "graph" | "hex" | "split" | "dots";
 
 export const SCREEN_OF: Record<string, ScreenId> = {
@@ -22,6 +23,7 @@ export const SCREEN_OF: Record<string, ScreenId> = {
   "/arms-race": "arms",
   "/lab": "lab",
   "/sandbox": "sandbox",
+  "/operation": "operation",
 };
 
 export const IDENTITY: Record<ScreenId, { sig: string; texture: Texture | null }> = {
@@ -32,6 +34,7 @@ export const IDENTITY: Record<ScreenId, { sig: string; texture: Texture | null }
   arms: { sig: palette.infected, texture: "split" },
   lab: { sig: palette.textHi, texture: "dots" },
   sandbox: { sig: palette.infected, texture: "dots" },
+  operation: { sig: palette.infected, texture: null },
 };
 
 export const screenOf = (path: string): ScreenId => SCREEN_OF[path] ?? "hive";

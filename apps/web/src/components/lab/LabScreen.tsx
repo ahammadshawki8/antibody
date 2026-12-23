@@ -13,6 +13,7 @@ import { useLab } from "@/lib/data";
 import { reducedMotion } from "@/lib/go";
 import { play } from "@/lib/sound";
 import { usePropSlot } from "@/lib/stage";
+import { emit } from "@/lib/tourBus";
 import { Deck, f3, ms, usdPer1k } from "./Deck";
 
 /**
@@ -27,6 +28,8 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 /** The versions follow one another the first time, so the learning is seen before it is read. */
 let played = false;
+/** A guided tour shows the versions following one another again, even to someone who has seen it. */
+export const replayVersions = () => void (played = false);
 const STEP_MS = [3300, 1900];
 
 export function LabScreen() {
@@ -56,6 +59,10 @@ export function LabScreen() {
     }, STEP_MS[at] ?? 1900);
     return () => clearTimeout(id);
   }, [auto, open, models, best]);
+
+  useEffect(() => {
+    emit({ type: "lab.open", name: open, last: open === best });
+  }, [open, best]);
 
   const before = useRef<Counts | null>(null);
   useEffect(() => {
@@ -169,6 +176,7 @@ function Layer({ fate, onPoint }: { fate: Fate; onPoint: (f: Fate[] | null) => v
         return () => void bench.boxes.delete(fate);
       }}
       className="bench-layer"
+      data-fate={fate}
       aria-hidden
       onPointerEnter={() => onPoint([fate])}
       onPointerLeave={() => onPoint(null)}

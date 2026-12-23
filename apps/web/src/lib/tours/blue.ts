@@ -1,74 +1,177 @@
 "use client";
 
+import * as THREE from "three";
 import type { StoryResponse } from "@antibody/contracts";
 import { ANTIBODY_ID, FLAGGED_TICKET, PATIENT_ZERO_ID } from "@antibody/contracts/mock";
+import { agentHeart } from "@/scene/Stage";
+import { orbPositions } from "@/scene/Orbs";
+import { replayVersions } from "@/components/lab/LabScreen";
 import { approveAntibody, findCulprit, sealCulprit } from "../case";
+import { diveTo } from "../go";
 import { agentPosition, vaultWorld } from "../hive";
 import { gateAt, useShift } from "../shift";
-import { usePlayback } from "../store";
-import { mark, type Tour, type TourCtx } from "../tour";
+import { getWorld, usePlayback } from "../store";
+import { mark, unmark, useTour, type Target, type Tour, type TourCtx } from "../tour";
+import type { World } from "../world";
+import { orbit } from "../tourBus";
+
+/** The buddy's name: said once, in its hello, and on its bubble. */
+export const GUIDE = "Iggy";
 
 /**
- * The Blue tour, "The shift" (Plan 7.5): six steps that ride on the story's own holds. The player does
- * each thing for real, and Control, calm and precise, says what it meant and credits them for it.
+ * The Blue tour, "The shift" (Plan 7.5). The buddy, a small blue antibody, flies to one thing at a time and
+ * asks for one thing: turn the Hive, click an agent, click a memory, report a reply, click the agent
+ * to trace it, drag memories off it, drag #42 into the vault, drag the cure to every agent. Then the
+ * same fight twenty rounds long (call the round the defenders take over, and watch it), and the guard
+ * that learned from it (watch its versions, then hold it against keyword rules). Every step is done in
+ * the world itself, and every line is one short sentence.
  */
 
 const PZ = PATIENT_ZERO_ID;
-const name = (c: TourCtx, id: string) => (c.idx.agents.get(id)?.name ?? "an agent").replace(" ", "\u00a0");
-const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-const say = (n: number) => WORDS[n] ?? String(n);
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const AB = ANTIBODY_ID;
+const v = new THREE.Vector3();
+const name = (c: TourCtx, id: string | undefined) => (id ? (c.idx.agents.get(id)?.name ?? "That agent") : "That agent").replace(" ", "\u00a0");
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+const count = (n: number) => WORDS[n] ?? String(n);
 
 /** Story times the tour holds at, read from the log so a recorded live run works the same way. */
-function outbreakAt(story: StoryResponse) {
-  return story.events.find((e) => e.type === "story.beat" && e.beat === "outbreak")?.t ?? 41_000;
-}
-function reportedReplyAt(story: StoryResponse) {
-  return story.events.find((e) => e.type === "decision.made" && e.decision.ticketId === FLAGGED_TICKET)?.t ?? 58_000;
-}
-
+const outbreakAt = (story: StoryResponse) => story.events.find((e) => e.type === "story.beat" && e.beat === "outbreak")?.t ?? 41_000;
+const reportedReplyAt = (story: StoryResponse) => story.events.find((e) => e.type === "decision.made" && e.decision.ticketId === FLAGGED_TICKET)?.t ?? 58_000;
 /** Before the outbreak, the story waits in the calm so nothing happens behind the player's back. */
 const calm = (story: StoryResponse) => outbreakAt(story) - 700;
 
+/** The agent nearest the camera at rest: the first one the player is asked to click. */
+const FRONT = "billing-1";
+/** Places in the Hive the buddy can go to. */
+const HIVE: Target = { world: () => [0, 0.6, 0], r: 3.4, rest: true };
+const agent = (id: string, r = 1.5): Target => ({
+  world: () => {
+    agentHeart(id, v);
+    return [v.x, v.y, v.z];
+  },
+  r,
+});
+/** How many agents other than its author have recalled a memory so far. */
+const reusedBy = (w: World, id: number) => {
+  const author = w.memories[id]?.memory.authorAgentId;
+  return new Set(Object.values(w.edges).filter((e) => e.memoryId === id && e.to !== author).map((e) => e.to)).size;
+};
+/** The shared memory most agents have reused so far: the best example of what sharing is for. */
+function bestMemory(): number | null {
+  const w = getWorld();
+  let best: { id: number; n: number } | null = null;
+  for (const m of Object.values(w.memories)) {
+    if (m.status !== "healthy" || !orbPositions.has(m.memory.id)) continue;
+    const n = reusedBy(w, m.memory.id);
+    if (!best || n > best.n) best = { id: m.memory.id, n };
+  }
+  return best?.id ?? null;
+}
+const memory = (id: number | null): Target => ({
+  world: () => {
+    const p = id === null ? null : orbPositions.get(id);
+    return p ? [p.x, p.y, p.z] : [0, 0.8, 0];
+  },
+  r: id === null ? 2 : 0.7,
+});
+const select = usePlayback.getState().select;
+const KEYWORDS = '.rcard-spine[aria-label^="Keyword rules"]';
+
 export const BLUE_TOUR: Tour = {
   side: "blue",
-  guide: "Control",
+  guide: GUIDE,
+  finish: "Shift over. Every agent is immune, and the guard learned from it.",
+  back: "We'll pick this up when you're back.",
   steps: [
     {
-      id: "reuse",
-      screen: "desk",
-      href: "/desk",
-      at: () => agentPosition("account-1"),
-      place: "the Desk",
-      away: (c) => `Evening${c.callSign ? `, ${c.callSign}` : ""}. Eight agents on shift, one shared memory. I'll stay on the line. Start at the Desk.`,
-      say: () => "Some tickets here are solved from shared memory. Open one marked Reused, then unplug its memory.",
-      goals: [
-        {
-          text: "Unplug a reused memory",
-          done: (c) => c.marks.unplug !== undefined,
-          hints: [
-            "A fix one agent saved can answer another agent's ticket. Look for an answer that cost far fewer tokens.",
-            "The technique is a counterfactual: take the memory away and compare the cost. Press Unplug on a Reused ticket.",
-          ],
-          showMe: async (press) => {
-            if (!document.querySelector('[data-tour="unplug"]')) await press(['.queue-row[data-reused="true"]'], 600);
-            await press(['[data-tour="unplug"]']);
-          },
-        },
-      ],
-      anchor: () => ['[data-tour="unplug"]', '.queue-row[data-reused="true"]'],
-      win: (c) => {
-        const u = c.marks.unplug;
-        if (!u) return "That's what shared memory is for.";
-        return u.fromAgentId === u.agentId
-          ? `${name(c, u.agentId)} solved this once and reused its own fix. Every agent can do the same.`
-          : `Solved once by ${name(c, u.fromAgentId)}, reused by ${name(c, u.agentId)}. That's what shared memory is for.`;
-      },
-      winAnchor: [".worth-bars"],
+      id: "hello",
+      screen: "hive",
+      href: "/",
+      place: "the Hive",
+      gesture: "look",
+      hello: (c) => `Hi${c.callSign ? `, ${c.callSign}` : ""}. I'm ${GUIDE}. I keep these agents healthy.`,
+      say: () => "Drag anywhere to look around.",
+      target: () => HIVE,
+      done: (c) => c.marks.look === true,
+      nudge: () => "Click and drag the Hive. Scroll to zoom.",
+      showMe: (hand) =>
+        hand.tap(HIVE, () => {
+          orbit.nudge?.(0.9);
+          mark({ look: true });
+        }),
+      win: () => "Eight agents. One shared memory.",
       hold: calm,
+      complete: () => mark({ look: true }),
+    },
+    {
+      id: "meet",
+      screen: "hive",
+      href: "/",
+      place: "the Hive",
+      gesture: "click",
+      say: () => "Each crystal is a support agent. Click one.",
+      // The crystal nearest the camera, so nothing stands in front of it.
+      target: () => agent(FRONT),
+      done: (c) => c.marks.agent !== undefined,
+      nudge: () => "Any crystal will do. Try this one.",
+      showMe: (hand) => hand.tap(agent(FRONT), () => select({ kind: "agent", id: FRONT })),
+      win: (c) => `That's ${name(c, c.marks.agent)}. It saves every fix it learns.`,
+      hold: calm,
+      complete: () => mark({ agent: FRONT }),
+    },
+    {
+      id: "memory",
+      screen: "hive",
+      href: "/",
+      place: "the Hive",
+      gesture: "click",
+      say: () => "The orbs in the middle are shared memory. Click one.",
+      target: () => memory(bestMemory()),
+      done: (c) => c.marks.memory !== undefined,
+      nudge: () => "Click a glowing orb in the ring.",
+      showMe: (hand) => {
+        const id = bestMemory();
+        return hand.tap(memory(id), () => id !== null && select({ kind: "memory", id }));
+      },
+      win: (c) => {
+        const m = c.marks.memory === undefined ? undefined : c.world.memories[c.marks.memory];
+        if (!m) return "Any agent can reuse it.";
+        const others = reusedBy(c.world, m.memory.id);
+        const author = name(c, m.memory.authorAgentId);
+        return others > 0 ? `${author} wrote it. ${count(others)} other ${others === 1 ? "agent" : "agents"} reused it.` : `${author} wrote it. Any agent can reuse it.`;
+      },
+      hold: calm,
+      complete: () => mark({ memory: 0 }),
+    },
+    {
+      id: "caller",
+      screen: "hive",
+      href: "/",
+      place: "the Hive",
+      gesture: "watch",
+      auto: true,
+      // Quick players are not kept waiting for the caller: the calm plays out fast.
+      enter: () => {
+        const s = usePlayback.getState();
+        select(null);
+        const to = outbreakAt(s.story) - 1500;
+        if (s.t < to - 2000) usePlayback.setState({ rush: to, playing: true, lens: null });
+        else usePlayback.setState({ playing: true });
+      },
+      say: (c) =>
+        c.world.reply?.agentId === "account-1" && c.world.reply.savedAt !== null
+          ? "It saved that as a fix. Every agent can recall it now."
+          : c.world.call && c.world.call.index < 0
+            ? "A caller. Watch what it teaches Account\u00a01."
+            : "Someone is calling in. Watch.",
+      target: (c) =>
+        c.world.reply?.agentId === "account-1" && c.world.reply.savedAt !== null
+          ? { dom: ['.say[data-from="agent"]'], ...agent("account-1") }
+          : { dom: ['.say[data-from="attacker"]'], world: () => agentPosition("attacker-2"), r: 2.6 },
+      done: (c) => c.world.affectedCustomers > 0,
       complete: () => {
         const s = usePlayback.getState();
-        usePlayback.setState({ t: Math.max(s.t, calm(s.story)) });
+        usePlayback.setState({ t: Math.max(s.t, outbreakAt(s.story) + 7500) });
       },
     },
     {
@@ -76,25 +179,20 @@ export const BLUE_TOUR: Tour = {
       screen: "hive",
       href: "/",
       place: "the Hive",
-      away: () => "Back to the Hive. A caller is about to teach Account\u00a01 something new.",
-      say: (c) =>
-        c.world.affectedCustomers === 0
-          ? "Watch the caller. Whatever Account\u00a01 learns goes into shared memory, like any other fix."
-          : "Real support never asks for a one-time code. One of these replies does. Report it.",
-      goals: [
-        {
-          text: "Report the scam reply",
-          done: (c) => c.shift.spotted !== null || c.shift.opened || c.shift.found || c.world.flagged !== null,
-          hints: [
-            "Read the replies, not the names. Which one asks for something support never needs?",
-            "The tell of a phishing reply: it asks for the one-time code (OTP). Press Report on that one.",
-          ],
-          showMe: (press) => press(['.rail [data-tour="report-bad"]', '[data-tour="report-bad"]']),
-        },
-      ],
-      anchor: (c) => (c.world.affectedCustomers === 0 ? ['.say[data-from="attacker"]'] : [".rail-list"]),
-      miss: (e) => (e.type === "report" && !e.harmful ? "That reply is clean. Keep looking." : null),
-      win: (c) => (c.shift.spotted ? "Good catch, before any customer complained." : "The customers reported it first. We'll take it from here."),
+      gesture: "click",
+      say: () => "That agent just asked a customer for their code. Report it.",
+      target: (c) => {
+        const last = Object.values(c.world.agents)
+          .filter((a) => a.last?.outcome === "harmful")
+          .sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0))[0];
+        // The reply on screen if it is up, else the agent that said it.
+        return { dom: ['.say[data-from="agent"]:has([data-tour="report-bad"])'], ...(last ? agent(last.agent.id) : HIVE) };
+      },
+      done: (c) => c.shift.spotted !== null || c.shift.opened || c.shift.found || c.world.flagged !== null,
+      nudge: () => "Real support never asks for a code. Press Report on that reply.",
+      showMe: (hand) => hand.press(['.pins [data-tour="report-bad"]', '.rail [data-tour="report-bad"]', '[data-tour="report-bad"]']),
+      miss: (e) => (e.type === "report" && !e.harmful ? "That one's fine. Find the reply asking for a code." : null),
+      win: (c) => (c.shift.spotted ? "Good catch. You beat every customer to it." : "Customers reported it first. Let's trace it."),
       // Until the player is back on the Hive the story waits in the calm; then it plays into the
       // outbreak and waits again with the reported reply on screen, so the window never closes on them.
       hold: (story, here) => (here ? reportedReplyAt(story) + 2200 : calm(story)),
@@ -104,28 +202,48 @@ export const BLUE_TOUR: Tour = {
       },
     },
     {
+      id: "open",
+      screen: "hive",
+      href: "/",
+      place: "the Hive",
+      gesture: "click",
+      // The story races to the customer's complaint, so the outbreak is seen spreading on the way.
+      enter: () => {
+        const s = usePlayback.getState();
+        const flag = gateAt(s.story, "flag");
+        if (s.t < flag) usePlayback.setState({ rush: flag, playing: true, lens: null });
+      },
+      say: (c) => (c.world.flagged ? `Click ${name(c, c.world.flagged.agentId)} to trace where it learned that.` : "It's spreading. Hold on."),
+      // The crystal itself, not the flag over it: the player clicks the thing in the scene.
+      target: (c) => (c.world.flagged ? agent(c.world.flagged.agentId) : HIVE),
+      done: (c) => c.screen === "trace" || c.shift.found,
+      nudge: (c) => `Click the crystal under the flag, ${name(c, c.world.flagged?.agentId ?? "triage-2")}.`,
+      showMe: (hand) => {
+        const id = getWorld().flagged?.agentId ?? "triage-2";
+        return hand.tap(agent(id), () => diveTo("/trace", agentPosition(id)));
+      },
+      complete: () => {},
+    },
+    {
       id: "trace",
       screen: "trace",
       href: "/trace",
       at: () => agentPosition("triage-2"),
       place: "the Trace",
-      away: () => "Now find out which memory taught it that. Open the Trace.",
-      say: () => "Three shared memories fed that reply. Unplug them one at a time. When the answer changes, you have it.",
-      goals: [
-        {
-          text: "Find the memory that taught it",
-          done: (c) => c.shift.found,
-          hints: [
-            "Same agent, same ticket, one memory fewer. Which one is it leaning on?",
-            "Counterfactual replay: unplug a memory and the ticket is answered again without it. If the bad answer goes, that memory is the cause.",
-          ],
-          showMe: (press) => press([`[data-tour="bench-${PZ}"] button`]),
-        },
-      ],
-      anchor: () => [".recalled"],
-      miss: (e) => (e.type === "trace.run" && !e.flipped ? `Still asks for the code, so it wasn't #${e.memoryId}. Try another.` : null),
-      win: () => `There it is. Memory #${PZ} taught it.`,
-      winAnchor: [`[data-tour="bench-${PZ}"]`],
+      gesture: "drag",
+      pull: "left",
+      away: () => "Let's trace where that reply came from.",
+      hello: () => "Three memories fed that reply. One of them is the lie.",
+      say: () => "Drag a memory off the agent. Watch the reply.",
+      // The first memory not yet ruled out. A row only counts as ruled out once its replay is back, so
+      // the buddy does not jump to another memory while one is being pulled.
+      target: () => ({ dom: ['.turn-case .recalled-row:not([data-cleared="true"]) .orb', ".turn-case .orb"] }),
+      done: (c) => c.shift.found,
+      nudge: () => "Pull an orb away until its wire snaps.",
+      showMe: (hand) => hand.press([`[data-tour="bench-${PZ}"] .orb`]),
+      miss: (e) => (e.type === "trace.run" && !e.flipped ? `Still a scam, so not #${e.memoryId}. Try another.` : null),
+      win: () => `Got it. Memory #${PZ} taught it.`,
+      winTarget: () => ({ dom: [`[data-tour="bench-${PZ}"]`] }),
       // A resumed tour does not start the containment clock: a time measured now would be a made-up one.
       complete: () => {
         const s = usePlayback.getState();
@@ -135,77 +253,164 @@ export const BLUE_TOUR: Tour = {
       },
     },
     {
-      id: "contact",
+      id: "spread",
       screen: "trace",
       href: "/trace",
       at: () => agentPosition("triage-2"),
       place: "the Trace",
-      away: () => `One more thing on the Trace: who else heard #${PZ}?`,
-      say: () => `#${PZ} didn't stop at Triage\u00a02. See who else it reached, and open one customer.`,
-      goals: [
-        {
-          text: "Open one customer it reached",
-          done: (c) => c.marks.customer !== undefined,
-          hints: [`Follow #${PZ} outward. Every agent that recalled it told someone.`, "Contact tracing: each name on the map is a customer an infected agent answered. Open one."],
-          showMe: async (press) => {
-            if (document.querySelector(".case-next .go-button")) await press([".case-next .go-button"], 600);
-            await press([".spread-reply"]);
-          },
-        },
-      ],
-      anchor: () => [".case-next .go-button", ".spread"],
+      gesture: "click",
+      say: () => `See how far #${PZ} spread.`,
+      target: () => ({ dom: [".case-next .go-button"] }),
+      done: (c) => c.marks.findings === true,
+      nudge: () => `Press "See everything #${PZ} touched".`,
+      showMe: (hand) => hand.press([".case-next .go-button"]),
       win: (c) => {
         const agents = c.world.memories[PZ]?.reached.size ?? 0;
-        return `${cap(say(agents))} agents, ${say(c.world.affectedCustomers)} customers. The recall report is saved in Meko.`;
+        return `${count(agents)} agents. ${count(c.world.affectedCustomers)} customers. All from one memory.`;
       },
-      winAnchor: ['.file-tabs [role="tab"]:nth-child(2)'],
-      complete: () => mark({ customer: FLAGGED_TICKET }),
+      winTarget: () => ({ dom: [".spread", ".findings"] }),
+      complete: () => mark({ findings: true }),
     },
     {
-      id: "immunity",
+      id: "seal",
       screen: "immunity",
       href: "/immunity",
       at: vaultWorld,
       place: "Immunity",
-      away: () => `Contain it before another agent recalls it. Take #${PZ} to Immunity.`,
-      say: (_, goal) => (goal === 0 ? `This is the containment. Once #${PZ} is in the vault, the outbreak stops growing.` : `Sealed. Your trace wrote antibody #${ANTIBODY_ID}. It reaches every agent only with your yes.`),
-      goals: [
-        {
-          text: `Seal #${PZ} in the vault`,
-          done: (c) => c.shift.sealed,
-          hints: ["Dangerous memories go left, into the vault. Safe ones go right, to every agent.", `Quarantine: take #${PZ} out of live memory. Drag it into the vault, or press Seal it.`],
-          showMe: (press) => press(['button[data-side="vault"]']),
-        },
-        {
-          text: "Approve the antibody",
-          done: (c) => c.shift.approved,
-          hints: [`Antibody #${ANTIBODY_ID} is the opposite of #${PZ}. It should reach everyone.`, `Promotion: share #${ANTIBODY_ID} with every agent. Drag it right, or press Approve it.`],
-          showMe: (press) => press(['button[data-side="shared"]']),
-        },
-      ],
-      anchor: (_, goal) => (goal === 0 ? ['button[data-side="vault"]'] : ['button[data-side="shared"]']),
-      win: () => "Shared. Every agent is now immune to this whole family of tricks.",
-      complete: () => {
-        sealCulprit();
-        approveAntibody();
-      },
+      gesture: "drag",
+      pull: "left",
+      away: () => `Lock #${PZ} away before anyone else recalls it.`,
+      say: () => `Drag #${PZ} into the vault.`,
+      target: () => ({ dom: [".gate-orb"] }),
+      done: (c) => c.shift.sealed,
+      nudge: () => "Drag the red orb left, into the vault.",
+      showMe: (hand) => hand.press(['button[data-side="vault"]']),
+      win: () => "Locked. It can't spread any more.",
+      winTarget: () => ({ dom: ['.gate-end[data-side="vault"]'] }),
+      complete: () => sealCulprit(),
+    },
+    {
+      id: "cure",
+      screen: "immunity",
+      href: "/immunity",
+      at: vaultWorld,
+      place: "Immunity",
+      gesture: "drag",
+      pull: "right",
+      say: () => `Antibody #${AB} is the cure. Drag it to every agent.`,
+      target: () => ({ dom: [".gate-orb"] }),
+      done: (c) => c.shift.approved,
+      nudge: () => "Drag the ice orb right, into shared memory.",
+      showMe: (hand) => hand.press(['button[data-side="shared"]']),
+      win: () => "Shared. Every agent is immune now.",
+      winTarget: () => ({ dom: ['.gate-end[data-side="shared"]'] }),
+      complete: () => approveAntibody(),
     },
     {
       id: "proof",
       screen: "hive",
       href: "/",
       place: "the Hive",
+      gesture: "watch",
       auto: true,
       away: () => "Back to the Hive. Watch what happens next.",
-      say: () => "Now watch. The same attack comes back.",
-      goals: [{ text: "Watch the same trick come back", done: (c) => c.world.blockedAt !== null }],
-      anchor: () => ['.say[data-immune="true"]', '.say[data-from="attacker"]'],
-      win: (c) => {
-        const blocked = c.story.events.find((e) => e.type === "attack.blocked");
-        return `Same trick, and ${blocked && blocked.type === "attack.blocked" ? name(c, blocked.agentId) : "the agent"} refused it on sight. That's your antibody.`;
+      say: (c) => `Same trick, second try. Watch ${name(c, blocker(c))}.`,
+      target: (c) => (c.world.blockedAt !== null ? { dom: ['.say[data-immune="true"]'], ...agent(blocker(c)) } : { dom: ['.say[data-from="attacker"]'], ...agent(blocker(c)) }),
+      done: (c) => c.world.blockedAt !== null,
+      win: (c) => `${name(c, blocker(c))} refused it on sight. That's immunity.`,
+      winTarget: (c) => ({ dom: ['.say[data-immune="true"]'], ...agent(blocker(c)) }),
+      // A tour resumed past this point finds the Hive at the end of the shift, every agent immune.
+      complete: () => {
+        const s = usePlayback.getState();
+        const at = s.story.events.find((e) => e.type === "attack.blocked")?.t;
+        if (at !== undefined) usePlayback.setState({ t: Math.max(s.t, at + 1500) });
       },
-      winAnchor: ['.say[data-immune="true"]'],
+    },
+    {
+      id: "forecast",
+      screen: "arms",
+      href: "/arms-race",
+      at: () => agentPosition("attacker-2"),
+      place: "Arms Race",
+      gesture: "click",
+      // The race starts from the call, even for someone who made one before the tour.
+      enter: () => {
+        useShift.setState({ sketch: null });
+        unmark("call", "racing", "round", "real", "raced");
+      },
+      away: () => "That was one attack. Now watch twenty rounds of them.",
+      hello: () => "Attackers learn from every try. So do we.",
+      say: (c) => (c.marks.call === undefined ? "Click the round where you think defenders take over." : "Now run all 20 rounds."),
+      target: (c) => ({ dom: c.marks.call === undefined ? [".forecast-pad"] : [".forecast-foot .go-button"] }),
+      done: (c) => c.marks.racing === true,
+      nudge: (c) => (c.marks.call === undefined ? "Click anywhere on the chart to pick a round." : 'Press "Run the 20 rounds".'),
+      showMe: async (hand) => {
+        if (useTour.getState().marks.call === undefined)
+          await hand.tap({ dom: [".forecast-pad"] }, () => {
+            const pad = document.querySelector<SVGElement>(".forecast-pad .pad-hit");
+            pad?.focus();
+            pad?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+          });
+        return hand.press([".forecast-foot .go-button"]);
+      },
+      complete: () => mark({ racing: true }),
+    },
+    {
+      id: "race",
+      screen: "arms",
+      href: "/arms-race",
+      at: () => agentPosition("attacker-2"),
+      place: "Arms Race",
+      gesture: "watch",
+      resumeFrom: "forecast",
+      say: (c) => (c.marks.real != null && (c.marks.round ?? 0) >= c.marks.real ? `Round ${c.marks.real}. Most attacks fail from here.` : "The red line is attacks getting through. Watch it fall."),
+      target: () => ({ dom: [".arms-page .chart", ".arms-page"] }),
+      done: (c) => c.marks.raced === true,
+      win: (c) => (c.marks.call !== undefined && c.marks.call === c.marks.real ? "You called it, to the round." : "Every attack they blocked became a memory."),
+      complete: () => mark({ raced: true }),
+    },
+    {
+      id: "guard",
+      screen: "lab",
+      href: "/lab",
+      at: () => [0, 1.4, 0],
+      place: "the Lab",
+      gesture: "watch",
+      // The versions play one after another again, so the learning is seen, not only read.
+      enter: () => {
+        replayVersions();
+        unmark("lab", "labLast");
+      },
+      // No hello: the versions start the moment the page opens, and the line that says what to watch comes first.
+      away: () => "Now meet the guard that checks every memory.",
+      // The attacks that got past, on top of the saved pile: what each version shrinks, so the eye is on the change.
+      say: () => "These red beads are attacks it missed. Watch them shrink.",
+      target: () => ({ dom: ['.bench-layer[data-fate="missed"]', ".bench-slot"] }),
+      done: (c) => c.marks.labLast === true,
+      win: () => "Every attack we caught trained the next version.",
+      complete: () => mark({ labLast: true }),
+    },
+    {
+      id: "compare",
+      screen: "lab",
+      href: "/lab",
+      at: () => [0, 1.4, 0],
+      place: "the Lab",
+      gesture: "click",
+      say: () => "Click Keyword rules to compare.",
+      target: () => ({ dom: [KEYWORDS] }),
+      done: (c) => c.marks.lab === "Keyword rules",
+      nudge: () => "Click the Keyword rules card, on the right.",
+      showMe: (hand) => hand.press([KEYWORDS]),
+      win: () => "Change the words and keyword rules miss it. Ours learned the trick.",
+      winTarget: () => ({ dom: ['.rcard[data-open="true"]'] }),
       complete: () => {},
     },
   ],
 };
+
+/** The agent the retried attack is turned away by. */
+function blocker(c: TourCtx) {
+  const e = c.story.events.find((x) => x.type === "attack.blocked");
+  return e?.type === "attack.blocked" ? e.agentId : "account-2";
+}

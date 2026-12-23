@@ -183,7 +183,7 @@ export function Vault() {
       },
     };
   }, []);
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const w = getWorld();
     const q = Object.values(w.memories).find((m) => m.quarantinedAt !== null);
     const since = q ? w.t - q.quarantinedAt! : -1;
@@ -194,7 +194,12 @@ export function Vault() {
     mat.color.set(shut ? palette.infected : palette.textLo).multiplyScalar(shut ? 0.9 + seal * 3 : 1);
     if (q) write(q.memory.id);
     markMat.opacity = Math.max(0, closed.current * 2 - 1);
-    if (mark.current) mark.current.visible = markMat.opacity > 0.01;
+    if (mark.current) {
+      mark.current.visible = markMat.opacity > 0.01;
+      // Read from where the camera stands, turned to the nearest side of the hex so it stays square with the lid.
+      const side = Math.PI / 3;
+      mark.current.rotation.z = Math.round(Math.atan2(camera.position.x - x, camera.position.z - z) / side) * side;
+    }
     blades.current.forEach((b, i) => {
       if (!b) return;
       const a = (i / BLADES) * Math.PI * 2 + Math.PI / 6;

@@ -15,6 +15,7 @@ import { useShift, type MomentId } from "@/lib/shift";
 import { useHeld, usePlayback, useWorld } from "@/lib/store";
 import { Chip, Panel, Readout } from "@/components/ui/Panel";
 import { RoleGlyph } from "./AgentRail";
+import { ReportButton } from "./ReportButton";
 import { CaseReport } from "./CaseReport";
 import { useTour } from "@/lib/tour";
 
@@ -226,6 +227,8 @@ function AgentDetails({ id }: { id: string }) {
         </>
       )}
       <div className="drawer-next">
+        {/* Picked in the Hive while it is saying something harmful: it can be reported from here. */}
+        <ReportButton agentId={id} />
         {a.flaggedAt !== null ? (
           <Onward href="/trace" at={agentPosition(id)} label="Trace the reported reply" />
         ) : (

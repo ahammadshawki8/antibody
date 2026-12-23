@@ -16,6 +16,7 @@ import { PulseField } from "./PulseField";
 import { Intro } from "./Intro";
 import { StorySound } from "./StorySound";
 import { Guide } from "@/components/tour/Guide";
+import { Alarm } from "./Alarm";
 
 // The Hive lives in the root layout so it persists behind every screen and never reloads.
 const HiveCanvas = dynamic(() => import("@/scene/HiveCanvas"), { ssr: false });
@@ -29,7 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const id = screenOf(pathname);
   const home = pathname === "/";
   const { sig, texture } = IDENTITY[id];
-  const over = home ? "false" : pathname === "/sandbox" ? "side" : ON_STAGE.has(id) ? "stage" : "true";
+  const over = home ? "false" : id === "operation" || id === "sandbox" ? "op" : ON_STAGE.has(id) ? "stage" : "true";
   const intro = useShift((s) => (home ? s.intro : "done"));
   const dive = useShift((s) => s.dive);
   const ready = useShift((s) => s.ready);
@@ -106,8 +107,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <Intro home={home} />
       </main>
-      <Timeline />
+      {/* The operation and its Open range are one stage, not a story to scrub: the red team has no timeline. */}
+      {id !== "operation" && id !== "sandbox" && <Timeline />}
       <Guide />
+      <Alarm />
       <StorySound />
       {/* Moving film grain over the reading screens; the Hive has its own grain in post. */}
       <div className="grain" data-on={!home} aria-hidden />

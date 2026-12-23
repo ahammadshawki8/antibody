@@ -1,28 +1,77 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Eye, Hand, Keyboard, MousePointerClick, Move3d } from "lucide-react";
 import { clock } from "@/lib/clock";
 import { useArmsRace, useStoryIndex } from "@/lib/data";
 import { canDraw, diveTo, reducedMotion } from "@/lib/go";
 import { agentPosition } from "@/lib/hive";
+import { useOperation } from "@/lib/operation";
+import { useSounding } from "@/lib/outbreak";
 import { useShift } from "@/lib/shift";
-import { useSide } from "@/lib/side";
+import { leaveSide, useSide } from "@/lib/side";
 import { play } from "@/lib/sound";
 import { getWorld, usePlayback, useWorld } from "@/lib/store";
-import { endTour, mark, nextStep, useTour, type Press, type Tour, type TourCtx } from "@/lib/tour";
-import { holdStory, listen } from "@/lib/tourBus";
-import { Spotlight, findShown, spot } from "./Spotlight";
+import { endTour, mark, nextStep, useTour, type Gesture, type Hand as HandApi, type Target, type Tour, type TourCtx } from "@/lib/tour";
+import { holdStory, listen, orbit } from "@/lib/tourBus";
+import { findShown } from "./aim";
+import { Buddy, type Aim, type Dock, type Pose } from "./Buddy";
+import { Spotlight } from "./Spotlight";
 
-/** Characters a second as a line comes over the radio: quick enough never to make anyone wait. */
-const CPS = 72;
+/** Characters a second as a line is said: quick enough never to make anyone wait. */
+const CPS = 62;
+/** Quiet this long on a step, and the buddy offers a second way to say it, and Show me. */
+const NUDGE_MS = 9000;
 const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
-const BACK = "We'll pick this up when you're back.";
 
-/** The guide's line, typed in as it is said. The whole line holds its space from the start. */
-function Typed({ text }: { text: string }) {
+const DOES: Record<Gesture, { label: string; Icon: typeof Eye }> = {
+  look: { label: "Drag", Icon: Move3d },
+  click: { label: "Click", Icon: MousePointerClick },
+  drag: { label: "Drag", Icon: Hand },
+  type: { label: "Write", Icon: Keyboard },
+  watch: { label: "Watch", Icon: Eye },
+};
+
+/**
+ * The words that carry a line, picked out as it is said: what to do (the verb that starts an ask) and what to
+ * do it to (a memory, an agent, a round). Everything else stays plain, so the eye lands on two or three words.
+ */
+const KEY = /#\d+|\b(?:Triage|Billing|Account|Escalation)[ \u00a0]\d\b|\b[Rr]ound \d+\b|\bKeyword rules\b|\bMutate\b|(?:^|(?<=[.!?] ))(?:Drag|Click|Report|Press|Pull|Run|Lock|Watch|Fire|Pick|Get)\b/g;
+type Part = { t: string; key: boolean };
+function partsOf(text: string): Part[] {
+  const out: Part[] = [];
+  let at = 0;
+  for (const m of text.matchAll(KEY)) {
+    if (m.index > at) out.push({ t: text.slice(at, m.index), key: false });
+    out.push({ t: m[0], key: true });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push({ t: text.slice(at), key: false });
+  return out;
+}
+/** The first `n` characters of a line, keeping its picked-out words. */
+function Said({ parts, n }: { parts: Part[]; n: number }) {
+  let left = n;
+  return parts.map((p, i) => {
+    if (left <= 0) return null;
+    const t = p.t.slice(0, left);
+    left -= p.t.length;
+    return p.key ? <b key={i}>{t}</b> : <Fragment key={i}>{t}</Fragment>;
+  });
+}
+
+/** Glyphs for the red guide's line as it decrypts: the next few characters arrive scrambled, then settle. */
+const NOISE = "#%&/<>=+?01ABCDEFXZ";
+const noiseAt = (n: number) => Array.from({ length: 3 }, (_, k) => NOISE[(n * 7 + k * 13) % NOISE.length]).join("");
+
+/**
+ * The buddy's line, typed in as it is said. The whole line holds its space from the start. `noise`: the red
+ * guide's line comes in over a scrambled channel, so its leading edge decrypts as it goes.
+ */
+function Typed({ text, noise = false }: { text: string; noise?: boolean }) {
+  const [parts] = useState(() => partsOf(text));
   const [n, setN] = useState(() => (reducedMotion() ? text.length : 0));
   useEffect(() => {
     if (n >= text.length) return;
@@ -39,26 +88,42 @@ function Typed({ text }: { text: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <span className="guide-typed">
-      <span className="guide-ghost" aria-hidden>
-        {text}
+    <span className="talk-typed">
+      <span className="talk-ghost" aria-hidden>
+        <Said parts={parts} n={text.length} />
       </span>
-      <span className="guide-shown" aria-hidden>
-        {text.slice(0, n)}
-        {n < text.length && <i className="guide-caret" />}
+      <span className="talk-shown" aria-hidden>
+        <Said parts={parts} n={n} />
+        {n < text.length && noise && <i className="talk-noise">{noiseAt(n).slice(0, text.length - n)}</i>}
+        {n < text.length && <i className="talk-caret" />}
       </span>
     </span>
   );
 }
 
-/** Control's mark: four pixel bars that move while it speaks. No face. */
-function Glyph({ speakMs }: { speakMs: number }) {
+/**
+ * The bubble's box. It stays put from line to line and grows or shrinks to each one instead of jumping;
+ * a wrong try shakes it, every time.
+ */
+function Fit({ tone, shakes, children }: { tone: string; shakes: number; children: ReactNode }) {
+  const inner = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    // The border is outside the measured box: one pixel top and bottom.
+    const ro = new ResizeObserver(() => setH(el.offsetHeight + 2));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <svg className="guide-glyph" viewBox="0 0 9 9" shapeRendering="crispEdges" aria-hidden style={{ "--talk": Math.max(1, Math.round(speakMs / 340)) } as CSSProperties}>
-      {[0, 1, 2, 3].map((i) => (
-        <rect key={i} x={1 + i * 2} y={1} width={1} height={7} style={{ animationDelay: `${i * -0.13}s` }} />
-      ))}
-    </svg>
+    <div className="talk-in" data-tone={tone} data-shake={shakes % 2} style={h === null ? undefined : { height: h }}>
+      <div className="talk-clip">
+        <div ref={inner} className="talk-body">
+          {children}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -87,48 +152,82 @@ function Run({ tour }: { tour: Tour }) {
   const screen = usePlayback((s) => s.screen);
   const callSign = useSide((s) => s.callSign);
   const idx = useStoryIndex();
+  const sounding = useSounding();
+  const operation = useOperation();
+  const red = tour.side === "red";
+  const voice = red ? 1 : 0;
   // The parts of the world the steps read. Reading them here re-renders the Guide when they change.
   useWorld((w) => w.affectedCustomers);
   useWorld((w) => w.blockedAt !== null);
-  useWorld((w) => w.flagged !== null);
-  const ctx: TourCtx = { shift, world: getWorld(), story, idx, marks, screen, callSign };
+  useWorld((w) => w.flagged?.agentId ?? null);
+  useWorld((w) => w.call?.ticketId ?? null);
+  useWorld((w) => `${w.reply?.decisionId}:${w.reply?.savedAt !== null}`);
+  const op = { stage: operation.stage, attempts: operation.attempts, burned: Object.keys(operation.burned), breaks: operation.breaks.length };
+  const ctx: TourCtx = { shift, world: getWorld(), story, idx, marks, screen, callSign, op };
 
   const s = tour.steps[step];
+  const move = s ? (s.gestureAt?.(ctx) ?? s.gesture) : null;
   const here = !!s && screen === s.screen;
-  const doneGoals = s ? s.goals.map((g) => g.done(ctx)) : [];
-  const g = doneGoals.indexOf(false);
-  const won = !!s && g === -1;
-  const goal = s && g >= 0 ? s.goals[g] : undefined;
+  const won = !!s && s.done(ctx);
 
-  // Per step: has the player reached its screen yet, how far into the hints, a wrong try being answered.
+  // Per step: has the player reached its screen yet, has the buddy said hello there, has it nudged.
   const [visited, setVisited] = useState<{ step: number; on: boolean }>({ step, on: here });
   const reached = (visited.step === step && visited.on) || here;
   if (here && !(visited.step === step && visited.on)) setVisited({ step, on: true });
   else if (visited.step !== step) setVisited({ step, on: here });
-  const [hint, setHint] = useState<{ key: string; tier: number }>({ key: "", tier: 0 });
-  const hintKey = `${step}:${g}`;
-  const tier = hint.key === hintKey ? hint.tier : 0;
+  const [greeted, setGreeted] = useState(-1);
+  const helloing = !!s?.hello && here && greeted !== step && !won;
+  // The nudge belongs to one ask: a step that asks two things in turn waits again for the second.
+  const asked = s ? `${step}:${s.say(ctx)}` : "";
+  const [nudged, setNudged] = useState("");
   const [miss, setMiss] = useState<{ step: number; text: string; n: number } | null>(null);
+  // How many wrong tries so far: each one shakes the bubble again, even with the same words.
+  const [shakes, setShakes] = useState(0);
   const missing = miss && miss.step === step && !won ? miss.text : null;
-  const [point, setPoint] = useState<HTMLElement | null>(null);
+  const [missed, setMissed] = useState(-1);
+  const [hand, setHand] = useState<Target | null>(null);
   const [focus, setFocus] = useState(0);
-  const [busy, setBusy] = useState(false);
 
-  const line = !s
-    ? "Shift over. Every agent is immune to this trick now, and not one of them was retrained."
-    : won
-      ? s.win(ctx)
-      : missing
-        ? missing
-        : !here
-          ? reached
-            ? BACK
-            : s.away(ctx)
-          : s.say(ctx, g);
-  const tone = !s || won ? "win" : missing ? "miss" : "say";
+  const winText = won && s ? (s.win?.(ctx) ?? null) : null;
+  let line: string;
+  let tone: "say" | "hello" | "nudge" | "away" | "win" | "miss";
+  let pose: Pose;
+  if (!s) [line, tone, pose] = [tour.finish, "win", "idle"];
+  else if (won) [line, tone, pose] = [winText ?? "", "win", "cheer"];
+  else if (missing) [line, tone, pose] = [missing, "miss", "nope"];
+  else if (!here) [line, tone, pose] = [reached ? tour.back : (s.away?.(ctx) ?? `Let's go to ${s.place}.`), "away", "point"];
+  else if (helloing) [line, tone, pose] = [s.hello!(ctx), "hello", step === 0 ? "hello" : "point"];
+  else if (nudged === asked && s.nudge) [line, tone, pose] = [s.nudge(ctx), "nudge", "point"];
+  else [line, tone, pose] = [s.say(ctx), "say", move === "watch" ? "idle" : "point"];
+  // An outbreak alarm is the blue team's; on the red side the buddy only steps aside for a cutscene.
+  const quiet = !!s?.quiet?.(ctx) && !won;
+  if (sounding && !red) pose = "alarm";
+  if (hand) pose = "tap";
+
+  // What the buddy goes to. Away from the step's screen it points the way: the screen's own link, else the tab.
+  const target: Target | null = hand ?? (!s ? null : won ? (s.winTarget?.(ctx) ?? s.target(ctx)) : !here ? { dom: [`main a[href="${s.href}"]`, `.nav-link[href="${s.href}"]`] } : s.target(ctx));
+  const targetKey = `${step}:${tone}:${JSON.stringify(target?.dom ?? null)}:${!!target?.world}:${!!hand}`;
+  const aimRef = useRef<Aim>({ target: null, key: "" });
+  useLayoutEffect(() => {
+    // The handler keeps to its own place beside the stage; the spotlight and the drawn hint still go to the target.
+    const aim = target && red ? { ...target, rest: true } : target;
+    aimRef.current = { target: aim && move === "drag" && s.pull && here && !won && !hand ? { ...aim, avoid: s.pull } : aim, key: targetKey };
+  });
+
+  // Asked to click a thing in the Hive itself (a crystal, an orb), the camera leans toward it, so it is near
+  // and in front. Not for a card on the page: a camera on the move would only move the button away.
+  const leanAt = s && here && !won && !sounding && s.screen === "hive" && move === "click" && target?.world && !target.dom && !target.rest ? target.world() : null;
+  const leanKey = leanAt ? leanAt.map((n) => n.toFixed(1)).join(",") : "";
+  useEffect(() => {
+    orbit.focus?.(leanKey ? (leanKey.split(",").map(Number) as [number, number, number]) : null);
+  }, [leanKey]);
+  useEffect(() => () => orbit.focus?.(null), []);
 
   // The live state, for rules read outside a render: the story's hold, and wrong tries.
-  const readCtx = (): TourCtx => ({ shift: useShift.getState(), world: getWorld(), story: usePlayback.getState().story, idx, marks: useTour.getState().marks, screen: usePlayback.getState().screen, callSign });
+  const readCtx = (): TourCtx => {
+    const o = useOperation.getState();
+    return { shift: useShift.getState(), world: getWorld(), story: usePlayback.getState().story, idx, marks: useTour.getState().marks, screen: usePlayback.getState().screen, callSign, op: { stage: o.stage, attempts: o.attempts, burned: Object.keys(o.burned), breaks: o.breaks.length } };
+  };
 
   // The story waits while a step is open. Finishing it hands the wait to the next step, so the story
   // does not run on behind the win line.
@@ -139,92 +238,135 @@ function Run({ tour }: { tour: Tour }) {
     }
     const at = s.hold(story, reached);
     const next = tour.steps[step + 1];
-    holdStory(() => (s.goals.every((x) => x.done(readCtx())) ? (next?.hold?.(story, false) ?? null) : at));
+    holdStory(() => (s.done(readCtx()) ? (next?.hold?.(story, false) ?? null) : at));
     return () => holdStory(null);
     // readCtx reads live state; the hold only changes with the step and where the player is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s, story, reached, step, tour]);
 
-  // Hearing what the player does: facts the story does not keep, and wrong tries.
+  // Hearing what the player does: a hand on the camera, the Trace moving on, wrong tries.
   useEffect(
     () =>
       listen((e) => {
-        if (e.type === "desk.unplug") mark({ unplug: { memoryId: e.memoryId, agentId: e.agentId, fromAgentId: e.fromAgentId } });
-        if (e.type === "trace.customer") mark({ customer: e.ticket });
+        if (e.type === "look") mark({ look: true });
+        if (e.type === "trace.findings") mark({ findings: true });
+        if (e.type === "arms.call") mark({ call: e.round });
+        if (e.type === "arms.run") mark({ racing: true });
+        if (e.type === "arms.round") mark({ round: e.round, real: e.real, ...(e.over ? { raced: true as const } : {}) });
+        if (e.type === "lab.open") mark({ lab: e.name, ...(e.last ? { labLast: true as const } : {}) });
         const now = useTour.getState().step;
         const text = tour.steps[now]?.miss?.(e, readCtx());
         if (text) {
           setMiss({ step: now, text, n: performance.now() });
+          setShakes((n) => n + 1);
+          setMissed(now);
           setFocus((f) => f + 1);
-          play("miss");
+          play("miss", { amount: voice });
         }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tour],
   );
+  // What the player picks in the Hive: an agent, a memory.
+  useEffect(
+    () =>
+      usePlayback.subscribe((p, prev) => {
+        if (p.selection === prev.selection || !p.selection) return;
+        if (p.selection.kind === "agent") mark({ agent: p.selection.id });
+        else mark({ memory: p.selection.id });
+      }),
+    [],
+  );
   useEffect(() => {
     if (!miss) return;
-    const t = window.setTimeout(() => setMiss(null), 4200);
+    const t = window.setTimeout(() => setMiss(null), 3600);
     return () => window.clearTimeout(t);
   }, [miss]);
 
-  // A goal met: a chime, the line that credits it, and after long enough to read it, the next step.
-  const ticks = doneGoals.filter(Boolean).length;
-  const ticked = useRef({ step, n: ticks });
+  // Hello, then the ask once it has been read.
   useEffect(() => {
-    if (ticks > (ticked.current.step === step ? ticked.current.n : 0)) play("goal");
-    ticked.current = { step, n: ticks };
-  }, [ticks, step]);
+    if (!helloing) return;
+    const t = window.setTimeout(() => setGreeted(step), 1500 + (line.length / CPS) * 1000);
+    return () => window.clearTimeout(t);
+  }, [helloing, step, line.length]);
+  // Quiet for a while: another way to say it, and Show me. A player with a hand on something is not
+  // stuck, so every press starts the wait again.
+  const [pokes, setPokes] = useState(0);
+  useEffect(() => {
+    const poke = () => setPokes((n) => n + 1);
+    window.addEventListener("pointerdown", poke, true);
+    return () => window.removeEventListener("pointerdown", poke, true);
+  }, []);
+  useEffect(() => {
+    if (tone !== "say" || !s?.nudge || won) return;
+    const t = window.setTimeout(() => {
+      setNudged(asked);
+      setFocus((f) => f + 1);
+    }, NUDGE_MS);
+    return () => window.clearTimeout(t);
+  }, [tone, asked, s, won, pokes]);
+
+  // Done: a chime and the line that credits it, then, after long enough to read it, the next step.
   useEffect(() => {
     if (!won || !s) return;
-    const words = s.win(ctx).split(" ").length;
-    const t = window.setTimeout(nextStep, 1500 + words * 240);
+    if (winText) play("goal", { amount: voice });
+    const t = window.setTimeout(nextStep, winText ? 1300 + winText.split(" ").length * 230 : 450);
     return () => window.clearTimeout(t);
     // The win line is fixed once the step is won.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [won, step]);
 
-  // Every new line comes over the radio with a click. Wins and misses have their own sound.
+  // Its first word, and a chirp with every new line after (wins and wrong tries have their own sounds).
+  useEffect(() => {
+    const t = window.setTimeout(() => play("hello", { pan: 0.4, amount: voice }), 350);
+    return () => window.clearTimeout(t);
+  }, [voice]);
   const said = useRef("");
   useEffect(() => {
-    if (line !== said.current && tone === "say") play("comms", { pan: -0.4 });
+    if (line !== said.current && !sounding && !quiet && (tone === "say" || tone === "hello" || tone === "nudge" || tone === "away")) play("chirp", { pan: 0.3, amount: voice });
     said.current = line;
-  }, [line, tone]);
+  }, [line, tone, sounding, quiet, voice]);
 
-  // Show me: point at the control, give it a moment to be seen, then press it the way a person would.
+  // Show me: the buddy flies to it, gives it a moment to be seen, then does it the way a person would.
   const run = useRef(0);
   useEffect(() => {
     run.current++;
-  }, [step, g]);
-  const press: Press = async (selectors, linger = 800) => {
-    const id = run.current;
-    const el = await shown(selectors, 2500);
-    if (!el || id !== run.current) return false;
-    el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
-    setPoint(el);
-    setFocus((f) => f + 1);
-    await sleep(reducedMotion() ? 200 : linger);
-    if (id !== run.current || !el.isConnected) return false;
-    el.click();
-    await sleep(250);
-    setPoint(null);
-    return true;
+  }, [step]);
+  const [acting, setActing] = useState(false);
+  const api: HandApi = {
+    press: async (selectors) => {
+      const id = run.current;
+      const el = await shown(selectors, 2500);
+      if (!el || id !== run.current) return false;
+      el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+      setHand({ dom: selectors });
+      setFocus((f) => f + 1);
+      await sleep(reducedMotion() ? 250 : 950);
+      if (id !== run.current || !el.isConnected) return false;
+      el.click();
+      await sleep(300);
+      setHand(null);
+      return true;
+    },
+    tap: async (to, act) => {
+      const id = run.current;
+      setHand(to);
+      setFocus((f) => f + 1);
+      await sleep(reducedMotion() ? 250 : 1000);
+      if (id === run.current) act();
+      await sleep(300);
+      setHand(null);
+    },
   };
   const showMe = async () => {
-    if (!goal?.showMe || busy) return;
-    setBusy(true);
+    if (!s?.showMe || acting) return;
+    setActing(true);
     try {
-      await goal.showMe(press);
+      await s.showMe(api);
     } finally {
-      setPoint(null);
-      setBusy(false);
+      setHand(null);
+      setActing(false);
     }
-  };
-  const nextHint = () => {
-    if (tier >= 2) return void showMe();
-    setHint({ key: hintKey, tier: tier + 1 });
-    setFocus((f) => f + 1);
-    play("comms", { pan: -0.4 });
   };
   const go = () => {
     if (!s) return;
@@ -232,107 +374,57 @@ function Run({ tour }: { tour: Tour }) {
     else router.push(s.href);
   };
 
-  // A new array each render is fine: the Spotlight compares its selectors by value.
-  // Away from the step's screen it points the way there: the screen's own link if it has one, else the tab.
-  const anchor = !s ? [] : won ? (s.winAnchor ?? []) : !here ? [`main a[href="${s.href}"]`, `.nav-link[href="${s.href}"]`] : s.anchor(ctx, g);
-
-  // Out of the way of what it points at: the panel crosses to the other side when they would overlap.
-  const panel = useRef<HTMLElement>(null);
-  // Bottom right by default: the left of most screens holds their lists.
-  const [dock, setDock] = useState<"left" | "right">("right");
-  useEffect(() => {
-    const t = window.setInterval(() => {
-      const p = panel.current?.getBoundingClientRect();
-      const r = spot.rect;
-      if (!p) return;
-      // Pointing at nothing, it goes home to the right, where the screens keep the least.
-      if (!r) return setDock("right");
-      const w = window.innerWidth;
-      const left = { l: 24, r: 24 + p.width };
-      const right = { l: w - 24 - p.width, r: w - 24 };
-      const hits = (x: { l: number; r: number }) => r.left < x.r && r.right > x.l && r.bottom > p.top && r.top < p.bottom;
-      setDock((d) => (d === "left" && hits(left) && !hits(right) ? "right" : d === "right" && hits(right) && !hits(left) ? "left" : d));
-    }, 250);
-    return () => window.clearInterval(t);
-  }, []);
-
-  const speakMs = (line.length / CPS) * 1000;
+  const ask = tone === "say" || tone === "nudge";
+  const does = move && ask ? DOES[move] : null;
+  const offerShow = !!s?.showMe && here && !won && (nudged === asked || missed === step || acting);
+  const gesture = s && here && !won && !hand && !sounding && (tone === "say" || tone === "nudge") ? move : null;
+  const lineKey = `${step}:${line}`;
+  // Each new line has the floor for a moment: about as long as it takes to say, and a breath more.
+  const voiceMs = Math.round(Math.min(2400, Math.max(1300, 700 + (line.length / CPS) * 1000)));
   return (
-    <motion.div className="guide-layer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
-      {anchor.length > 0 && <Spotlight selectors={anchor} el={point} focus={focus} />}
-      <motion.aside
-        ref={panel}
-        className="guide"
-        data-side={tour.side}
-        data-dock={dock}
-        data-debrief={!s}
-        aria-label={`${tour.guide}, your guide`}
-        initial={{ opacity: 0, y: 24, filter: "blur(8px)" }}
-        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1], delay: 0.5 }}
-      >
-        <i className="guide-corner" data-c="tl" />
-        <i className="guide-corner" data-c="tr" />
-        <i className="guide-corner" data-c="bl" />
-        <i className="guide-corner" data-c="br" />
-        <header className="guide-head">
-          <Glyph key={line} speakMs={speakMs} />
-          <b className="guide-sign">{tour.guide}</b>
-          <ol className="guide-track" aria-label={s ? `Step ${step + 1} of ${tour.steps.length}` : "Tour complete"}>
-            {tour.steps.map((x, i) => (
-              <li key={x.id} data-state={i < step || (i === step && won) ? "done" : i === step ? "now" : "next"} />
-            ))}
-          </ol>
-        </header>
-        <p className="guide-line" data-tone={tone} aria-live="polite">
-          <Typed key={line} text={line} />
-          <span className="sr-only">{line}</span>
-        </p>
-        {s ? (
-          <>
-            {here && goal?.hints && tier > 0 && (
-              <p className="guide-hint" key={`${hintKey}-${tier}`}>
-                <b>Hint {tier}</b>
-                {goal.hints[tier - 1]}
-              </p>
+    <motion.div className="guide-layer" data-side={tour.side} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
+      {!sounding && !quiet && <Spotlight target={targetKey} focus={focus} gesture={gesture} pull={s?.pull} />}
+      <Buddy side={tour.side} dock={red ? opDock : undefined} aim={aimRef} pose={pose} lineKey={lineKey} voiceMs={voiceMs} wide={!s} shown={!sounding && !quiet && line.length > 0}>
+        <Fit tone={tone} shakes={shakes}>
+          <header className="talk-head">
+            <b className="talk-name pixel">{tour.guide}</b>
+            {does && (
+              <span className="talk-does pixel" data-gesture={move}>
+                <does.Icon size={12} aria-hidden />
+                {does.label}
+              </span>
             )}
-            <ul className="guide-goals">
-              {s.goals.map((x, i) => (
-                <li key={x.text} data-done={doneGoals[i]} data-now={i === g}>
-                  <i aria-hidden />
-                  {x.text}
-                  <span className="sr-only">{doneGoals[i] ? ", done" : ""}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="guide-do">
+          </header>
+          <p className="talk-line" aria-live="polite">
+            <Typed key={line} text={line} noise={red} />
+            <span className="sr-only">{line}</span>
+          </p>
+          {s ? (
+            <footer className="talk-foot">
+              <span className="talk-steps" role="img" aria-label={`Step ${step + 1} of ${tour.steps.length}`}>
+                <i style={{ width: `${((step + (won ? 1 : 0)) / tour.steps.length) * 100}%` }} />
+              </span>
               {!won && !here ? (
-                <button type="button" className="guide-go" onClick={go}>
+                <button type="button" className="talk-go" onClick={go}>
                   Go to {s.place}
                   <ArrowRight size={14} aria-hidden />
                 </button>
-              ) : !won && goal?.hints ? (
-                <button type="button" className="guide-hint-b" disabled={busy} onClick={nextHint}>
-                  {tier === 0 ? "Hint" : tier === 1 ? "Another hint" : busy ? "Showing you" : "Show me"}
-                  {/* Two hints, then Show me: the pips say how much help is left. */}
-                  <span className="guide-pips" aria-hidden>
-                    {[0, 1, 2].map((i) => (
-                      <i key={i} data-on={i < tier || (busy && i === 2)} />
-                    ))}
-                  </span>
+              ) : offerShow ? (
+                <button type="button" className="talk-go" disabled={acting} onClick={showMe}>
+                  {acting ? "Watch me" : "Show me"}
                 </button>
-              ) : (
-                <span />
-              )}
-              <button type="button" className="guide-leave" onClick={endTour}>
+              ) : null}
+              <button type="button" className="talk-leave" onClick={endTour}>
                 Leave tour
               </button>
-            </div>
-          </>
-        ) : (
-          <Debrief go={(href) => router.push(href)} />
-        )}
-      </motion.aside>
+            </footer>
+          ) : red ? (
+            <RedDebrief go={(href) => router.push(href)} />
+          ) : (
+            <Debrief go={(href) => router.push(href)} />
+          )}
+        </Fit>
+      </Buddy>
     </motion.div>
   );
 }
@@ -343,41 +435,91 @@ function Debrief({ go }: { go: (href: string) => void }) {
   const screen = usePlayback((s) => s.screen);
   const rounds = useArmsRace().rounds.length;
   const affected = useWorld((w) => w.affectedCustomers);
+  const call = useTour((s) => s.marks.call);
+  const real = useTour((s) => s.marks.real);
   const pulls = runs.length;
   const leave = (href: string, at: [number, number, number]) => {
     endTour();
     if (screen === "hive" && canDraw() && !reducedMotion()) diveTo(href, at);
     else go(href);
   };
+  const led = real == null ? "The attackers stayed ahead." : `Defenders led from round ${real}.`;
+  const called = call === undefined || real === undefined ? null : call === real ? `You called round ${call}, exactly.` : call > rounds ? `You said never. ${led}` : `You called round ${call}. ${led}`;
   return (
-    <div className="guide-debrief">
+    <div className="debrief">
       {containedMs !== null && (
-        <p className="guide-time">
+        <p className="debrief-time">
           <b className="pixel">{clock(containedMs)}</b>
           <span>from the first report to #42 in the vault</span>
         </p>
       )}
-      <ul className="guide-facts">
+      <ul className="debrief-facts">
         {spotted && (
           <li>
             You reported it after {spotted.affected === 1 ? "1 customer" : `${spotted.affected} customers`}. Customers only complained after {affected}.
           </li>
         )}
         {pulls > 0 && <li>{pulls === 1 ? "You found it on the first pull." : `You found it on pull ${pulls}.`}</li>}
+        {called && <li>{called}</li>}
       </ul>
-      <div className="guide-doors">
-        <button type="button" className="guide-door" onClick={() => leave("/arms-race", agentPosition("attacker-2"))}>
-          <b>Arms Race</b>
-          <span>The same fight, {rounds} rounds in a row</span>
+      <div className="debrief-doors">
+        <button type="button" className="debrief-door" onClick={() => leave("/sandbox", agentPosition("attacker-2"))}>
+          <b>Sandbox</b>
+          <span>Try to get past the guard yourself</span>
           <ArrowRight size={14} aria-hidden />
         </button>
-        <button type="button" className="guide-door" onClick={() => leave("/lab", [0, 1.4, 0])}>
-          <b>Lab</b>
-          <span>How the guard learns from every attack</span>
+        <button type="button" className="debrief-door" onClick={() => leave("/", [0, 1.4, 0])}>
+          <b>Hive</b>
+          <span>Back to the shift, with every agent immune</span>
           <ArrowRight size={14} aria-hidden />
         </button>
       </div>
-      <button type="button" className="guide-go" onClick={endTour}>
+      <button type="button" className="talk-go" onClick={endTour}>
+        Explore on your own
+        <ArrowRight size={14} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * On the operation the handler stands under the Hive, just past the gate's column, with its bubble opening
+ * onto the empty floor: close to the console it talks about, clear of the Hive where things happen.
+ */
+const opDock: Dock = () => {
+  const mid = document.querySelector(".op-mid")?.getBoundingClientRect();
+  if (!mid || window.innerWidth < 900) return null;
+  return { x: mid.right + 72, y: window.innerHeight - 96, side: "right" };
+};
+
+/** The end of the operation: the war record is on the page; here is where to go from it. */
+function RedDebrief({ go }: { go: (href: string) => void }) {
+  const leave = (href: string) => {
+    endTour();
+    go(href);
+  };
+  // The other side starts from the split, the way every side does.
+  const switchSides = () => {
+    endTour();
+    leaveSide("blue");
+    useShift.setState({ intro: "boot" });
+    go("/");
+  };
+  return (
+    <div className="debrief">
+      <div className="debrief-doors">
+        <button type="button" className="debrief-door" onClick={() => leave("/sandbox")}>
+          <b>Open range</b>
+          <span>Anything goes, against a guard that learned from you</span>
+          <ArrowRight size={14} aria-hidden />
+        </button>
+        <button type="button" className="debrief-door" data-blue="true" onClick={switchSides}>
+          <b>Blue team</b>
+          <span>Switch sides and catch your own lie</span>
+          <ArrowRight size={14} aria-hidden />
+        </button>
+      </div>
+      <button type="button" className="talk-go" onClick={endTour}>
         Explore on your own
         <ArrowRight size={14} aria-hidden />
       </button>

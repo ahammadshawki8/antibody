@@ -9,6 +9,7 @@ import { toggleSound, useSound } from "@/lib/sound";
 import { usePlayback } from "@/lib/store";
 import { SIDES, useSide } from "@/lib/side";
 import { Chip } from "@/components/ui/Panel";
+import { OpRail, RangeRail } from "@/components/operation/OpRail";
 import { BrandMark } from "./Brand";
 
 /** The seven screens from Plan 7.1, in story order. */
@@ -19,7 +20,7 @@ export const SCREENS = [
   { href: "/immunity", label: "Immunity" },
   { href: "/arms-race", label: "Arms Race" },
   { href: "/lab", label: "Lab" },
-  { href: "/sandbox", label: "Sandbox" },
+  { href: "/sandbox", label: "Open range" },
 ] as const;
 
 export function TopBar() {
@@ -35,6 +36,11 @@ export function TopBar() {
         <BrandMark />
         <span>Antibody</span>
       </Link>
+      {path === "/operation" ? (
+        <OpRail />
+      ) : path === "/sandbox" && side === "red" ? (
+        <RangeRail />
+      ) : (
       <nav className="nav" aria-label="Screens">
         {SCREENS.map((s) => {
           // A tab only speaks up when something is waiting behind it, and never about itself.
@@ -60,6 +66,7 @@ export function TopBar() {
           );
         })}
       </nav>
+      )}
       <div className="topbar-end">
         {side && (
           <span className="side-badge" data-side={side} title={`You are on the ${SIDES[side].team.toLowerCase()}`}>

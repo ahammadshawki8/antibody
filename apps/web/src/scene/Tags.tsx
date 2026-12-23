@@ -57,11 +57,23 @@ function clearance(el: HTMLElement, pin: Pin) {
 /** Lives inside the canvas: places every pinned element, after the camera has moved. */
 const q = new THREE.Vector3();
 
+const c = new THREE.Vector3();
+
 export function TagProjector() {
   useFrame(({ camera, size }) => {
     seen.x = (at) => {
       q.set(at[0], at[1], at[2]).project(camera);
       return q.z < 1 ? ((q.x + 1) / 2) * size.width : null;
+    };
+    seen.box = (at, r) => {
+      q.set(at[0], at[1], at[2]).project(camera);
+      if (q.z >= 1) return null;
+      const x = ((q.x + 1) / 2) * size.width;
+      const y = ((1 - q.y) / 2) * size.height;
+      const fov = (camera as THREE.PerspectiveCamera).fov ?? 34;
+      const d = c.set(at[0], at[1], at[2]).distanceTo(camera.position);
+      const px = (r * size.height) / (2 * Math.tan((fov * Math.PI) / 360) * Math.max(0.1, d));
+      return new DOMRect(x - px, y - px, px * 2, px * 2);
     };
     for (const [el, pin] of pinned) {
       pin.at(p);
