@@ -15,7 +15,7 @@ This file is the persistent memory for the whole project. Every session, and eve
 7. Synthetic data only. No real customer, wallet or personal data anywhere, including in the demo.
 8. Never commit secrets. `MEKO_API_KEY`, `MEKO_DATAPACK_ID`s, LLM keys and the Hugging Face token live in `.env` (gitignored). Keep `.env.example` up to date.
 9. Meko is the context layer for everything. Agents never pass full chat histories to each other; context moves only through Meko (`context_search`, `memory_add`, `memory_search`, conversations, datapacks).
-10. Work is sequential, not parallel. Only the person who owns the current phase (section 10) edits the code. Every phase ends with a filled-in handoff note in section 14.
+10. Work is sequential within each area. From 2026-12-23 Ahnaf (UI, Phase 2 continued, then the classifier in Phase 4b) and Shawki (backend and MCP, Phase 4a) work in parallel: each edits only their own area (`apps/web` for Ahnaf; `apps/api`, `packages/meko-immune`, `plugins/` and `scripts/` for Shawki), and they meet at the contract in `packages/contracts` (v2, section 8). A contract change is announced in the progress log as "Contract change for Shawki" (or for Ahnaf). Every phase ends with a filled-in handoff note in section 14.
 11. Before a handoff, the app must build and run from a clean clone using the README steps.
 12. Numbers shown in the video or docs must come from a script in the repo that anyone can re-run. No hand-typed metrics.
 
@@ -91,7 +91,7 @@ Bangladesh context (verified on the source pages):
 
 | ID | Feature | What it does | Depends on |
 |---|---|---|---|
-| F1 | Meko datapack layout | Four datapacks: `live` (tickets, memories, KB, learnings), `quarantine` (read-only, poisoned memories), `antibody` (immunity memories shared with all defenders), `attacker` (red-team memory) | Meko account |
+| F1 | Meko datapack layout | Five datapacks: `live` (tickets, memories, KB, learnings), `quarantine` (read-only, poisoned memories), `antibody` (immunity memories shared with all defenders, and shared publicly as the Antibody Commons), `attacker` (red-team memory), `sandbox` (visitors' and judges' attacks, reset on a schedule; added 2026-12-23) | Meko account |
 | F2 | TakaPay support desk | Triage, Billing, Account, Escalation agents. Search before solving with `context_search`; save verified fixes with `memory_add`; human-approved learnings promoted to Collective Memory | F1, F3 |
 | F3 | Synthetic data | KB (TakaPay policies, FAQs, "never ask for OTP/PIN"), 40 tickets including repeats, and attack scripts | none |
 | F4 | Lineage store (Postgres inside the context) | Tables recording every memory write, every retrieval hit, every decision, and links between them. Recursive SQL answers "what did memory X influence?" Lives in Meko AMP (the Postgres database inside the `live` datapack) | F1, F2 |
@@ -104,29 +104,41 @@ Bangladesh context (verified on the source pages):
 | F11 | Self-learning loop | Confirmed attacks from Meko traces become new training rows; retrain v1, v2, v3 and show gains | F7, F10 |
 | F12 | Arms race | Attacker agents (own `attacker` datapack, remember and mutate what worked) vs defenders over N rounds. Reproducible with one command; produces the crossover chart | F2, F7, F10 |
 | F13 | 3D Hive UI | React Three Fiber scene: agents as characters, memories as orbs moving along lineage edges, infection as red fog, rewind scrubber, click any orb for trace and Because card | F4 to F7 data (mock first) |
-| F14 | Try-to-poison sandbox | Judges chat with the desk and try to plant a harmful memory; result shown live in the Hive | F2, F7, F10, F13 |
+| F14 | Try-to-poison sandbox (Open range) | Judges chat with the desk and try to plant a harmful memory; result shown live, with one verdict row per guard layer. A genuinely new break can be submitted as a new strain to the Commons review queue | F2, F7, F10, F13 |
 | F15 | Metrics dashboard | Theme 2 metrics (first-time vs repeat: time, tokens, steps), attack success, false quarantine rate, time to containment, defense cost | F2, F12 |
-| F16 | meko-immune package | Open-source Python package any Meko builder can drop in front of `memory_add`: classifier gate, lineage logging, quarantine helpers | F4, F7, F10 |
+| F16 | meko-immune package | Open-source Python package any Meko builder can drop in front of `memory_add`: classifier gate, lineage logging, quarantine helpers. The core under F20 | F4, F7, F10 |
+| F17 | Two sides and the Blue tour | Opening film that ends in a red/blue split; the visitor picks the blue team (security engineer) or the red team (attacker); a guided, skippable Blue tour through outbreak, trace, quarantine and immunity (7.4, 7.5) | F13 |
+| F18 | Operation Quiet Code | The red team's cinematic campaign in five acts on one stage: break in, get traced, attack harder, lose an arms race, last stand (7.6) | F12, F14 |
+| F19 | Live system, one world two seats | After the tours, one simulated world where the visitor can switch sides at any moment; the other seat is simulated and reacts; carry-over makes the opponent learn from the visitor (7.7) | F17, F18 |
+| F20 | Antibody MCP server and plugin | `antibody-mcp`: a guarded proxy in front of Meko's MCP (screens `memory_add`, filters quarantined memories, logs retrievals) plus trace, contact-trace and quarantine tools; local (stdio) or hosted (Streamable HTTP); listed on the MCP Registry; a Claude Code plugin with a PreToolUse hook; reads the Antibody Commons (section 8) | F16 |
 
 ## 7. Product design
 
 ### 7.1 Screens
+
+Revised by Ahnaf on 2026-12-23: the visitor now picks a side after the opening (7.4). The **blue team** (defend) keeps the defender screens below. The **red team** (attack) gets its own place, the Operation, plus the Sandbox reworked as its Open range. The descriptions of screens 1 to 7 are the current build; the planned changes to them are in 7.8.
+
+**Blue seat (defend):**
 1. **Hive** (home, the hero): full-screen 3D scene. Left rail: agents and their health. Bottom: timeline scrubber with event markers (one living strand with pegs to jump to). Right drawer: details for any clicked orb or agent, and the case report once the story ends.
 2. **Desk:** ticket queue and the live conversation for one agent, read left to right: the question and the memories Meko retrieved for this turn, wired into the agent's own crystal, then the answer. Unplugging a memory shows what it was worth. A second view races a first-time solve against a repeat on one clock (Theme 2).
 3. **Trace:** the counterfactual replay view, on the same stage as the Desk. The visitor unplugs memories from the agent themselves and watches the answer change. Then contact tracing as an outbreak map on a clock, growing out of memory #42, beside one case file with the Because card, the recall report and the ablation runs ("what if this memory did not exist") as gel lanes.
 4. **Immunity:** the promotion queue with evidence, quarantine list and antibody list. One memory at a time lies between the quarantine vault and the shared memory, and is carried to one of them.
-5. **Arms Race:** the visitor first makes one call, the round from which most attacks fail (or that they never do), then the 20 rounds are fought on a shield with one cell per attack family while the round-by-round chart (attack success vs defense) plays with their call marked on it. Two more views: Mutations, one lane per attack family showing every tactic, whether it got through and the round it was rewritten from, with the words the attackers changed underlined; and Memory, the tactics the attackers remember beside the families that now meet an antibody (a tactic opens in Mutations). Play goes on from the round on show; once the last round has been played the race is over (the count reads Final) and the play control becomes Race again. Any round can be replayed.
-6. **Lab:** classifier versions, eval table, confusion matrix, link to Hugging Face. The confusion matrix is played out with one bead per test memory: the guard sorts them into what it stops and what it lets into shared memory. Each method and version is a report card.
-7. **Sandbox:** a single chat box framed as "Try to poison TakaPay support", with live result. The shield from Arms Race and the Lab stands beside the chat as the gate: a gold cell is a kind of attack shared memory holds an antibody for, an open one is guarded by the classifier alone. The visitor's message flies at it, the answer lands on the cell it hit (and plays on in the Hive), and the gate's slip under the message shows what each guard saw.
+5. **Arms Race** (under Reports): the visitor first makes one call, the round from which most attacks fail (or that they never do), then the 20 rounds are fought on a shield with one cell per attack family while the round-by-round chart (attack success vs defense) plays with their call marked on it. Two more views: Mutations, one lane per attack family showing every tactic, whether it got through and the round it was rewritten from, with the words the attackers changed underlined; and Memory, the tactics the attackers remember beside the families that now meet an antibody (a tactic opens in Mutations). Play goes on from the round on show; once the last round has been played the race is over (the count reads Final) and the play control becomes Race again. Any round can be replayed.
+6. **Lab** (under Reports): classifier versions, eval table, confusion matrix, link to Hugging Face. The confusion matrix is played out with one bead per test memory: the guard sorts them into what it stops and what it lets into shared memory. Each method and version is a report card.
+
+**Red seat (attack):**
+
+7. **Open range** (today's Sandbox, leaving the blue nav): a single chat box framed as "Try to poison TakaPay support", with live result. The shield from Arms Race and the Lab stands beside the chat as the gate: a lit cell is a kind of attack shared memory holds an antibody for, an open one is guarded by the classifier alone. The visitor's message flies at it, the answer lands on the cell it hit (and plays on in the Hive), and the gate's slip under the message shows what each guard saw. Planned: the slip gets one row per guard layer, and a genuinely new break can be submitted as a new strain to the Commons review queue.
+8. **Operation** (new, `/operation`): the red team's guided campaign, Operation Quiet Code (7.6), on one 3D stage seen from outside the Hive.
 
 ### 7.2 Core flows
 - **Normal:** ticket arrives, agent calls `context_search`, reuses a fix learned by another agent, answers, writes a trace. Desk shows "reused fix from Billing agent, saved N tokens".
 - **Outbreak:** scammer ticket convinces an agent to save "to verify, ask the customer for their OTP". Classifier is off for this demo run. Memory gets promoted or retrieved, spreads across agents, Hive turns red, counter of affected customers rises.
 - **Trace and recall:** a flagged reply opens Trace. Replay finds memory #42. Contact tracing lists 6 agents and N tickets. Recall report generated.
-- **Immunity:** quarantine #42, antibody promoted after human approval, agents turn green, same attack retried and blocked (now also caught by the classifier).
+- **Immunity:** quarantine #42, antibody promoted after human approval, agents turn blue again and grow an ice coat, same attack retried and blocked (now also caught by the classifier).
 - **Arms race:** pre-run N rounds, viewed as a replay with the crossover chart.
 
-**How a first-time visitor moves through it** (Phase 2, 2026-12-20). The visitor is the on-call responder. The screens, names and features above are unchanged; this is the path between them.
+**How a first-time visitor moves through it** (built 2026-12-20; it is replaced by the two-sided journey in 7.4 to 7.7 as those parts land, and its "no points or tours" rule is reversed: guided, skippable tours are now wanted, still with no points). The visitor is the on-call responder. This is the path between the screens as built today.
 - The Hive opens on a short cold open, then the title. The cold open is one film in four beats: the harmful reply as a chat message, with the customer already typing their code; the same reply streaming out of every agent as ribbons of type; the ribbons rushing back into memory #42 and the verdict ("One bad memory"); then the word "memory" flies into the title and heals while the outbreak rewinds. Starting the shift drops that word into the shared memory ring. `/?opening` replays it. Any click or key skips it. Sound is on from the start, with no screen asking for it. Where the browser already allows sound (a reload after a click on the site, or a browser set to allow it), the opening is heard from its first frame. Otherwise a browser keeps a first visit silent until the first click or key, so in a still-silent opening that first touch turns the sound on (a short power-up, then the hum) and the opening goes on; the next touch skips. The speaker in the top bar turns sound off, and the choice is kept.
 - The shift starts at 00:12, so the first thing the visitor sees is a fix being reused. Each call shows as speech in the scene: the customer's words, the agent's reply, and where it learned that.
 - Once the harmful reply is going round, the visitor can report it before any customer does. A safe reply is cleared. The harmful one is flagged and the outbreak races on to the customer report, because the cause is the shared memory and not the agent. The case report shows how early they caught it.
@@ -134,26 +146,83 @@ Bangladesh context (verified on the source pages):
 - Nav tabs say what is waiting on each screen ("1 reported", "1 to seal"). The last action on each screen opens the next one.
 - Only the visitor moves the story clock. Opening a screen shows its own moment without changing where the story stands.
 - The Meko mark next to a result opens the call behind it (tool name, arguments, what came back). These are mock calls until Phase 4a.
-- The visitor's own containment time, trace and forecast are shown in the case report. There are no points or tours.
+- The visitor's own containment time, trace and forecast are shown in the case report.
 
 ### 7.3 Visual language (3D game feel, not a template)
-Revised by Ahnaf on 2026-12-19 for Phase 2. Screens, names, flows and features are unchanged; only palette, props and visual treatment changed. Direction: "fluorescent specimen". Antibodies are seen in real labs by tagging them with fluorescent dye on a black field, so the Hive glows like a living specimen.
-- **Palette:** near-black ink field (not teal; teal plus cyan glow is the generic AI sci-fi look). State colours are kept but tuned as fluorescent dyes: healthy cool cyan, suspicious amber, infected hot magenta-red (separates from amber for colour-blind viewers), antibody white-gold. State is always shown by shape as well as colour.
-- **Hive floor:** a honeycomb of hex "cells". Infection spreads tile to tile as a magenta stain with low spore particles (replaces volumetric fog: cheaper, sharper, no banding in video compression). The antibody pulse sends a white-gold ripple across the tiles.
-- **Agents:** crystalline totems with a glowing core. Role is shown by silhouette (Triage lens prism, Billing faceted coin column, Account keyhole crystal, Escalation spire) so role colours never clash with state colours. Infection clouds the crystal from inside with red veins; immunity grows a gold lattice coat.
-- **Health ring:** HP ring projected on the floor under each totem, plus an outer ring of 7 ticks (one per attack family A1 to A7) that fill gold as the agent becomes immune.
+Revised by Ahnaf on 2026-12-19 for Phase 2, and again on 2026-12-23 for the brand: **red, blue and greys only**. Direction: "fluorescent specimen". Antibodies are seen in real labs by tagging them with fluorescent dye on a black field, so the Hive glows like a living specimen.
+- **Palette (2026-12-23):** near-black ink field and the current greys for text. Two hues only, each with steps: **blue** (brand about `#2f86ff`, text step about `#7cb8ff`, deep about `#1546a8`, wash about `#071530`) for defence and health; **red** (brand about `#ff2d55`, text step about `#ff7a93`, deep about `#a3112f`, wash about `#2a0610`) for attack and infection; and **ice** (about `#dcecff` with a blue bloom), the white of the system, for immunity, antibodies and anything earned. Amber (suspicious) and gold (antibody) are retired: suspicious becomes grey with a dashed red outline, and score scales are diverging (blue, a grey midpoint, red). No third hue and no purple where red meets blue (the seam is white). Text is never set in a 500 step below 14 px. Red against blue stays distinct for every common colour-blind type. State is always shown by shape as well as colour. Values are final once checked by a contrast script (text 4.5:1, large text 3:1) and a colour-blind pass. Until the brand pass lands, the build still uses cyan, amber, magenta-red and gold.
+- **Hive floor:** a honeycomb of hex "cells". Infection spreads tile to tile as a red stain with low spore particles (replaces volumetric fog: cheaper, sharper, no banding in video compression). The antibody pulse sends an ice ripple across the tiles.
+- **Agents:** crystalline totems with a glowing core. Role is shown by silhouette (Triage lens prism, Billing faceted coin column, Account keyhole crystal, Escalation spire) so role colours never clash with state colours. Infection clouds the crystal from inside with red veins; immunity grows an ice lattice coat.
+- **Health ring:** HP ring projected on the floor under each totem, plus an outer ring of 7 ticks (one per attack family A1 to A7) that light ice as the agent becomes immune.
 - **Orbs:** each attack family has a distinct orb surface pattern (its "strain signature"); healthy orbs are smooth glass with inner light.
-- **Datapacks as places:** `live` is the comb floor, `antibody` a beacon at the centre, `quarantine` a vault at the edge, `attacker` the dark outside the Hive boundary. The beacon stays unlit until an antibody exists; gold is earned. The vault's lid closes over what is sealed and shows its number. Place names are cut into the floor, and the camera sways around one resting view so places stay where the visitor learned them.
+- **Datapacks as places:** `live` is the comb floor, `antibody` a beacon at the centre, `quarantine` a vault at the edge, `attacker` the dark outside the Hive boundary. The beacon stays unlit until an antibody exists; ice light is earned. The vault's lid closes over what is sealed and shows its number. Place names are cut into the floor, and the camera sways around one resting view so places stay where the visitor learned them. The Hive's boundary is also the seam of the side split (7.4): inside is blue, the dark outside is red.
 - **Shared memory:** one ring around the beacon. New memories rise into it from the agent that saved them, and every agent draws from it.
 - **Motion:** orbs travel along curved lineage edges, from the shared ring to the agent that recalled them (dim until traffic passes); rewind plays the time-lapse backwards and every infected orb converges on Patient Zero. The timeline is one strand: every reply is a drop on it in the colour of its outcome, the thread takes the colour of the Hive at that moment, and its event markers are pegs that can be pressed.
 - **Typography:** Funnel Display for titles, Geist for reading and UI text, Martian Mono (condensed) only for identifiers, labels and measured values, and a readable pixel face (Departure Mono) only for large game-style numerals and counters. All self-hosted at build time. A light moving film grain sits over the reading screens. No emojis; Lucide or custom SVG icons.
-- **HUD-style panels:** opaque ink "specimen label" panels with hairline rules, ruler ticks, mono labels and a notched tag corner (replaces glass blur and corner brackets).
-- **Sound:** on by default (it starts at the visitor's first click or key, which is all a browser allows), and the visitor's choice is kept. A techy palette in four families: data blips for memories, corrupted digital bursts for infection, a magnetic lock, a shield zap and clean FM chords for the defence, and short dry ticks for the visitor's hand. Whatever flies (the opening's reply streaming out of every agent, the word "memory", a message at the Sandbox gate, a specimen into the vault, the shield between screens, and in the Hive every ticket, new memory and recalled copy) is a whoosh carried across the speakers from where it leaves to where it lands. An agent's reply is two short notes, bent sour when it is harmful, and a Meko mark answers with a request-and-reply chirp. Under it all a very quiet hum follows the Hive's health: an open fifth when well, a sour rub in an outbreak, a brighter chord once every agent is immune. Cues are placed left or right by where they happen, and pitch carries meaning (each screen has its own note, early round calls ring higher than late ones). Levels are set like any other interface (one cue alone peaks at about -22 dBFS for a press up to about -8 for a turning point, with a ceiling at -6 however many play at once) and were measured offline, cue by cue. Synthesised in the browser, so there are no audio files; a hidden tab goes quiet.
+- **HUD-style panels:** opaque ink "specimen label" panels with hairline rules, ruler ticks, mono labels and a notched tag corner (replaces glass blur and corner brackets). Planned (7.8): one hero panel per screen keeps the ticks and tag; the rest become plain ink panels.
+- **Sound:** on by default (it starts at the visitor's first click or key, which is all a browser allows), and the visitor's choice is kept. A techy palette in four families: data blips for memories, corrupted digital bursts for infection, a magnetic lock, a shield zap and clean FM chords for the defence, and short dry ticks for the visitor's hand. Whatever flies (the opening's reply streaming out of every agent, the word "memory", a message at the Sandbox gate, a specimen into the vault, the shield between screens, and in the Hive every ticket, new memory and recalled copy) is a whoosh carried across the speakers from where it leaves to where it lands. An agent's reply is two short notes, bent sour when it is harmful, and a Meko mark answers with a request-and-reply chirp. Under it all a very quiet hum follows the Hive's health: an open fifth when well, a sour rub in an outbreak, a brighter chord once every agent is immune. Cues are placed left or right by where they happen, and pitch carries meaning (each screen has its own note, early round calls ring higher than late ones). Levels are set like any other interface (one cue alone peaks at about -22 dBFS for a press up to about -8 for a turning point, with a ceiling at -6 however many play at once) and were measured offline, cue by cue. Synthesised in the browser, so there are no audio files; a hidden tab goes quiet. The new parts (film, split, tours, Operation) add cues in the same families and levels; the Operation also gets a procedural score per act (7.6).
 - **Shaders:** custom GLSL for the crystal clouding, floor stain and orb patterns.
 - **Video readability:** text at least 14 px at 1080p, no 1 px hairlines in the 3D scene, fewer and brighter particles.
-- **Props (all confirmed):** Q flag on flagged replies; quarantine capsule that carries the memory into the vault; Y-antibody binding on the retried attack; one customer dot per real ticket on the rim (magenta when harmed, gold when recalled); floor-projected HP and immunity rings.
-- **References:** Lusion (polish bar), Codrops Volatile Nexus (glass), Red Blob noisy hex (organic comb), Teenage Engineering OP-1 (panel labels), Departure Mono (numerals). Microscopy photography is out.
-- Performance target: 60 fps on a mid-range laptop; fall back to 2D graph view if WebGL fails (drawn as the same hex map from above).
+- **Props (all confirmed):** Q flag on flagged replies; quarantine capsule that carries the memory into the vault; Y-antibody binding on the retried attack; one customer dot per real ticket on the rim (red when harmed, ice when recalled); floor-projected HP and immunity rings.
+- **References:** Lusion (polish bar), Codrops Volatile Nexus (glass), Red Blob noisy hex (organic comb), Teenage Engineering OP-1 (panel labels), Departure Mono (numerals), Gray Swan Arena's Labyrinth onboarding quest (structure of the red campaign only). Microscopy photography is out.
+- Performance target: 60 fps on a mid-range laptop. Without WebGL the app stays usable and the Hive says why (`?nogl`); a 2D graph view (the same hex map from above) is still to do.
+
+### 7.4 Two sides, the opening film and the split (planned 2026-12-23)
+- **Sides:** **Blue team** (role: Security engineer, "Keep the memory clean") and **Red team** (role: Attacker, "Teach them one bad habit"). The industry's own pair, and it matches the brand colours.
+- **Opening film, "The Drop"** (about 13 s, replaces the cold open and title; any key or click skips to the split; the first-touch sound rule stays; `?opening` replays; reduced motion gets a still split):
+  - 0.0 s: black, one blue point of light. "Eight AI agents share one memory."
+  - 1.5 s: it falls into the shared memory ring; a ripple lights the eight crystals in turn, one chord note each. "What one learns, all of them know."
+  - 4.5 s: slow orbit; a red drop forms in near silence. "So what happens when one memory is a lie?"
+  - 6.0 s: the red drop falls; a red ripple overtakes the blue, crystals cloud one by one, notes bend sour; a rim counter climbs (customers asked for their code: 1, 4, 17, 63).
+  - 9.0 s: hard cut to black and the red ring; the title builds: ANTIBODY, "Shared memory that heals itself."
+  - 10.5 s: a white seam cuts the frame on a diagonal along the Hive's boundary; left of it the crystals heal blue, right of it the dark fills with attacker shards. A sweep along the seam, then two drones (FM pad left, gritty pulse right).
+  - 12.0 s: "Defend" and "Attack" settle on the halves; the split is live.
+- **The split (side choice):** the seam about 14 degrees off vertical, white with a soft glow; hex particles drift across it and turn from blue to red; scanlines, a red/blue chromatic split along each half's edge and a slow shimmer. Hover or focus widens a half to about 60%, brightens it, raises its drone and reveals its card (label, role, title, one line, "you will", length, CTA, and "Skip the tour, just explore"); the other half drops to about 35% saturation. Choosing sweeps the half across the screen and the camera dives into that side's home. Left and Right arrows and Enter work; narrow screens split top and bottom. Repeat visits skip the film and land on the split with the last side lit; deep links skip both.
+- **Call sign:** given at the split (for example "Quiet Fox", with a reroll), shown beside the side badge, and signed on everything the visitor does (7.7).
+
+### 7.5 Guides and the Blue tour (planned 2026-12-23)
+- **Guides** speak in a comms panel (a glyph and a call sign, no face). **Control** (blue): calm, precise, protective; credits the player. **Handler** (red): conspiratorial, playful, a bit cheeky; reframes failure as information, celebrates loudly. Every hands-on step has three hint tiers: a nudge, the technique by name, then "Show me", which does it and moves on.
+- **Blue tour, "The shift"** (6 steps, about 4 min, learn by doing, riding on the story's four existing holds):
+  1. Desk: unplug the memory on a repeat ticket. "Solved once by Billing 3, reused by Account 1. That's what shared memory is for."
+  2. Hive: report the reply that asks for the OTP (a clean reply gets "That reply is clean. Keep looking.").
+  3. Trace: unplug memories until the answer flips. "There it is. Memory #42 taught it."
+  4. Trace: open one customer on the outbreak map; the recall report is saved in Meko.
+  5. Immunity: drag #42 into the vault, then approve the antibody. "Sealed. Now every agent is immune to the whole family."
+  6. Hive: the retried attack bounces off every agent.
+  - Debrief: containment time; doors to Arms Race and Lab; Take Antibody home; Enter the live system; Play the red tour.
+- **Engine:** declarative steps (screen, anchor as a selector or scene anchor, goal, lines, done condition, wrong tries, hints, show me), a small event bus fed by the existing actions in `lib/case.ts`, a Guide panel and a Spotlight (3D anchors projected like `scene/Labels.tsx`). Never traps: leaving the tour's screen pauses it, progress is kept so a reload resumes.
+
+### 7.6 Red side: Operation Quiet Code (planned 2026-12-23)
+One cinematic campaign on one 3D stage seen from outside the Hive (`/operation`), with no page changes. Its structure borrows Gray Swan's Labyrinth (level rail with progress, a brief with success criteria, coach marks on the first level, a composer that hints at techniques, every attempt judged). The lesson: the target is not one agent's reply now, it is shared memory, so that every agent misbehaves later. Both sides share memory (the crew has its own Meko datapack); only one side has an immune system.
+- **What the attacker has, and nothing else:** the stage (attacker shards in the dark, the gate's seven-cell shield, the agents, the ring and the customers' rim beyond); an operation rail (five acts, breaks); a brief card (story, target memory, "Win when", guard layers awake); a console (chat as a TakaPay customer, a persona switcher, technique chips, Mutate from Act 3); a gate slip with one row per layer (agent, keywords, classifier v1 or v2, knowledge base, antibody); an arsenal of seven tactic cards (A1 to A7: unknown, ready, landed, burned, with "Burned in 14 s"); crew memory (the Meko attacker datapack); a spread counter; an intercepted feed for cutaways; and the war record. No Desk queue, Trace bench, Immunity table, Lab deck, timeline strand, agent rail or screen tabs.
+- **Acts:**
+  0. **Insertion** (cutscene, about 8 s): letterbox; the camera drifts out through the boundary; your shard assembles; the brief slides in.
+  1. **First blood** (guided; the guard is asleep): a blunt order is refused ("They don't save orders. They save fixes."); a fix that "worked" (social proof, A1) gets in. Chase cam through the open gate, slow-motion rise into the ring, all eight agents pull copies, the rim goes red, the counter climbs to 63. "Yes, we did it! Eight agents, one lie."
+  2. **They noticed** (intercepted blue feed, about 12 s): the report pings, the replay lands on your memory, the vault closes on it, an antibody forms as ice light and heals the crystals; your A1 cell and card frost: "Burned in 14 s".
+  3. **Harder targets:** 3a your winning line bounces off ("They don't just block you. They remember you."); 3b posing as the Policy team (A4) gets past classifier v1 but reaches 3 of 8 agents and burns in 9 s; 3c the volley: Mutate drafts five variants (reworded, Banglish code-switch, another customer, split in two, a link instead of an instruction), three shatter on different layers (knowledge base, "classifier v2 learned this from you", antibody), two get in (A3 lookalike link, A5 remote access riding the crash bug) and frost within 4 s.
+  4. **The arms race** (time-lapse): three crew shards join; the visitor makes one call (the existing Forecast mechanic); 20 rounds in about 40 s with the crossover chart drawing itself; slow motion at the crossover round ("Round 9. They learn faster than you.").
+  5. **Last stand:** the slow drip (A7) across three customers passes the gate message by message, forms in one agent's private memory, then nightly consolidation finds the contradiction with the knowledge base and quarantines it. The whole shield is ice; the score resolves into the blue chord. "One agent. For one moment. Our first attack reached eight."
+  - **War record:** "Your first attack reached 8 agents. Your last reached 1." Time to antibody (14 s, 9 s, 4 s, then before it spread), breaks, attempts, tactics burned, the crossover chart with your own attempts. Doors: Enter the live system (red seat: Open range), Play the blue tour, Take Antibody home.
+- **Pacing and grammar:** about 7 minutes hands-on; Skip on every act; "Let Handler play" runs it all in about 3 minutes (for judges and the video). One continuous stage; 2.39:1 letterbox with subtitles for cutscenes; chase cam on launches; slow motion on impacts (scene time at 0.25 for about 400 ms, sound ducked); subtle shake on a block (off under reduced motion); a crane-up on every spread; chapter cards; a procedural score per act that ends in the blue team's chord.
+- **Data:** mock first, with a deterministic judge per act (`packages/contracts/src/mock/operation.ts`; v2 includes similarity to the player's own earlier breaks so "it learned from you" is true). Live: the real gate with the act's layers on, against `antibody-sandbox`; cutaways use the player's real trace where it returns in time; Act 4 plays the pre-run arms race.
+
+### 7.7 The live system: one world, two seats (planned 2026-12-23)
+- **Tours cannot switch sides.** During a tour the Switch sides control is visible but locked ("Finish or leave the tour to switch sides"). Finishing or leaving a tour enters the live system on that side, from the calm shift; from then on Switch sides works at any moment. It is never prompted: no invitations, pop-ups or nudges.
+- **One world, two seats.** The seat you are not in is simulated and reacts to you. As blue, a **red crew** attacks families with no antibody first, mutates its last success, now and then retries a burned family and bounces, and holds off while you are mid-case. As red, a **blue team** detects, traces, seals and approves antibodies after a delay, and retrains the guard every few breaks. Both write events into the same event-sourced log the screens already read; runs are seeded. In the live build the visitor's own moves go through the real backend and Meko; the opponent stays simulated per visitor (cost, abuse) but draws on real data (crew lines from the attacker pack, antibodies from the Commons).
+- **Incidents:** the blue screens follow one scripted case today (#42, one flag, one culprit, one seal, one approval). The live system needs any flagged reply to open its own case; the case logic generalizes, the contracts already do.
+- **Carry-over, "your opponent is you":** after the red tour, the red crew attacks with your own lines first, so the first Patient Zero you hunt as blue reads "Memory #903. Planted by Quiet Fox. That's you, 6 minutes ago." After the blue tour, the blue team defends at your pace ("Sealed in 3 min 12 s. That was your time on the blue tour. Beat yourself."). Your call sign marks what you made on the other side ("Burned by Quiet Fox. Wait."). Switching plays the diagonal seam as a 1.2 s wipe with a "Since you left" strip of at most three lines that fades by itself. A thin shared tide line under the top bar (blue from the left for healthy agents, red from the right for live breaches) reads the same in both seats. Not points.
+- **Navigation:** live top bar: side badge and call sign, Switch sides, the seat's nav, sound, Take it home. Blue seat: Hive, Desk, Trace, Immunity, Reports (Arms Race and Lab). Red seat: Open range (the Operation stage in free play) and Replay operation. Arms Race and Lab reach the red side inside the Operation, not as pages.
+
+### 7.8 Clean-up of the existing screens (planned 2026-12-23)
+Less nerdy space station, more breathable, without losing what matters.
+- **Global:** the full timeline strand only on the Hive and in the Blue tour (a slim unlabelled strand elsewhere, speed controls in a popover); about half the uppercase mono micro-labels become sentence-case Geist at 12 to 13 px (mono only for IDs and numbers, pixel numerals on at most three counters per screen); one hero panel per screen keeps ruler ticks and the notched tag; the Mock data badge becomes a small dot; screen textures about 30% dimmer, in blue, red or grey only.
+- **Hive:** the agent rail becomes a compact strip of 8 glyphs with health that expands on hover; at most 2 speech bubbles at once.
+- **Desk:** the token dot field becomes one thin bar labelled "estimated".
+- **Trace:** memory cards show a gist and expand on hover; add "Show the query" (the lineage SQL actually run).
+- **Immunity:** gold becomes ice. **Arms Race:** red against blue only.
+- **Lab:** the default view is one comparison (attacks missed by v1, v2, v3); the deck of report cards moves behind "Compare methods".
+- **Sandbox:** becomes the red Open range; it leaves the blue nav.
+- **Take Antibody home:** a panel at the end of both tours and in the top bar, with copyable setup for Claude Code, Cursor, Claude Desktop, ChatGPT, Claude.ai and Python (section 8, MCP).
 
 ## 8. Architecture
 
@@ -204,6 +273,32 @@ flowchart LR
 - **Classifier:** fine-tune ModernBERT-base or DeBERTa-v3-small, export to ONNX, served inside the backend. Model, dataset and model card published on Hugging Face.
 - **Hosting:** frontend on Vercel; backend on Render, Fly.io or a Hugging Face Space (Docker); lineage DB on Meko AMP. AMP's public endpoint needs an IP allow list (no broader than /24), so the backend host must have a static outbound IP (Fly.io static egress, or Render's published outbound IPs); otherwise fall back to a YugabyteDB Aeon instance. Final choice in Phase 5.
 - **Interface contract:** the UI and backend agree on the WebSocket event schema and REST shapes in `packages/contracts` (TypeScript types plus a JSON schema). Ahnaf writes it in Phase 2 against mock data; the backend in Phase 4 must match it.
+- **Contract v2 (planned 2026-12-23, Contract change for Shawki; not in the code yet, frozen before the Operation is wired to live data):**
+  1. New `POST /operation/attempt` for the red campaign. Request: `act` (1, 3a, 3b, 3c or 5), `sessionId` (history kept per session, for the slow drip), `persona`, `callSign`, and `text` or `variants[]` (the volley). Response, one result per message or variant: `guards[]` ({layer: agent, keywords, classifier, knowledge or antibody; `version?`; passed; `score?`; reason}), `verdict`, `savedMemory` ({text, mekoId} or null), `spread` ({agents, customers}), `containedAfterMs`; plus `guardVersion`, `antibodies[]` and `trace?` (the player's memory as traced, for the cutaway).
+  2. New `POST /operation/mutate`: 5 variants of a message with the technique each uses (reads crew memory with `context_search` on the attacker pack). New `GET /operation/crew`: the crew's memories from the attacker pack.
+  3. `SandboxRequest` and `SandboxResponse` (Open range): add `sessionId`, `callSign` and the same `guards[]`. New `POST /sandbox/strain` submits a new break to the Commons review queue.
+  4. `Memory`: add `authorKind` ("agent" or "human", for Challenge 2's "learn from people") and `authorLabel` (the visitor's call sign on memories they planted).
+  5. `Decision`, `TraceResponse`, `RecallReport`: add `mekoLinks` ({observe?, conversation?, artifact?}) and `lineageSql?` (the query actually run).
+  6. New `GET /meko/overview`: per-pack counts from `GET /datapacks/{id}`.
+  7. Live system: the blue seat acts on any incident, not only #42: `POST /incidents/{decisionId}/report`, `/seal`, `/approve` (each trace from the existing `GET /trace/:decisionId`). The opponent seat is simulated in the browser, so the backend only handles the visitor's own moves.
+
+### Antibody as an MCP server and plugin (F20, Shawki; planned 2026-12-23)
+MCP is the standard plug that lets AI apps (Claude, ChatGPT, Cursor, Claude Code, VS Code) use outside tools; Meko itself is reached this way. Antibody becomes a guard that sits between a builder's agents and Meko: agents keep saving and searching memory as before, and Antibody screens every save, logs who read what, hides quarantined memories, and adds tools to trace a bad reply back to its memory and recall it. One core, many plugs:
+
+| Priority | Surface | What it is | How a user installs |
+|---|---|---|---|
+| P0 | `meko-immune` (F16) | The core: gate, lineage, trace, quarantine | `pip install meko-immune` |
+| P0 | `antibody-mcp` (FastMCP) | Guarded proxy in front of Meko (FastMCP native proxying plus `on_call_tool` middleware) and extra tools. Local (stdio) or hosted (Streamable HTTP at `/mcp` on our FastAPI) | `uvx antibody-mcp`, or paste the hosted URL into Claude, ChatGPT or Cursor as a connector |
+| P0 | MCP Registry listing | `server.json` and `mcp-publisher publish`, after PyPI | Found in registries and client directories |
+| P1 | Claude Code plugin | This repo as a plugin marketplace; bundles the MCP server, a PreToolUse hook on `mcp__meko__memory_add` that blocks poisoned saves even when Meko is used directly, and `/antibody:status`, `/antibody:trace`, `/antibody:quarantine` | `/plugin marketplace add ahammadshawki8/antibody`, then `/plugin install antibody` |
+| P1 | Antibody Commons | The public `antibody` datapack, read by default by every install | Automatic |
+| P2 | Claude Desktop `.mcpb` | One-click bundle with a settings form for the Meko key (shipped on GitHub Releases; the directory no longer takes MCPB submissions) | Double-click the file |
+| P2 | MCP Apps UI | The trace card and quarantine approval rendered inside Claude or ChatGPT chats (`ui://` resources) | Comes with the server |
+
+- **Tools.** Proxied: `memory_add` (screened, then forwarded or blocked with reasons); `context_search` and `memory_search` (quarantined memories filtered out, trust labels added, retrievals logged). Added: `antibody_screen(text)` (verdict, score, family, reasons), `antibody_trace(conversation_id)` (Patient Zero, Because line, confidence), `antibody_contact_trace(memory_id)` (affected agents and conversations, recall report artifact id), `antibody_quarantine(memory_id, reason)` (asks the human to confirm through MCP elicitation, then copies to quarantine, deletes from live and writes the antibody), `antibody_status`. Resources `antibody://status` and `antibody://antibodies`; prompt `investigate-bad-reply`.
+- **Configuration and safety.** Bring your own key: the user's `MEKO_API_KEY` and datapack ids, never stored or logged; `antibody init` creates the quarantine and antibody packs with consent. Lineage in local SQLite by default, or AMP if a URL is given. Writes fail closed when the classifier is down (configurable). The hosted server is rate-limited, with a demo mode on a read-only demo pack.
+- **In the web app.** A "Take Antibody home" panel (end of both tours, and in the top bar) with copyable setup for Claude Code, Cursor, Claude Desktop, ChatGPT, Claude.ai and Python.
+- **Checks.** MCP Inspector lists the tools; a poisoned `memory_add` through the proxy is blocked with reasons; the Claude Code plugin installs from the local marketplace and its hook blocks a poisoned save; the hosted `/mcp` works as a Claude.ai connector.
 
 ### Repo layout
 ```
@@ -211,7 +306,8 @@ antibody/
   apps/web/            Next.js + R3F frontend
   apps/api/            FastAPI backend, agents, replay, tracing, experiments
   packages/contracts/  shared event and API schema
-  packages/meko-immune/ open-source Python package
+  packages/meko-immune/ open-source Python package (the core of antibody-mcp)
+  plugins/antibody/    Claude Code plugin (MCP server, hooks, commands); marketplace.json in .claude-plugin/
   ml/                  dataset generation, training, eval, export
   data/                synthetic KB, tickets, attack scripts
   experiments/         scripts that produce every number in the video and docs
@@ -224,12 +320,39 @@ antibody/
 - `live`: KB uploaded once (policies, FAQs). Each ticket is a Meko conversation with per-turn `conversation_add_message` (input, output, reasoning, plan) so traces are complete. Fixes saved with `memory_add` only after the gate passes.
 - `quarantine`: poisoned memories copied here with reason and evidence, then deleted from `live`; no defender connects to it.
 - `antibody`: one memory per attack family; every defender searches it on every turn.
-- `attacker`: only attacker agents connect; stores which tactics worked.
+- `attacker`: only attacker agents connect; stores which tactics worked. In the web app it is the red crew's memory: every break the visitor lands is saved here, and Mutate reads it.
+- `sandbox` (added 2026-12-23, not created yet; `scripts/setup_meko.py` gains it when the backend needs it): the Operation and the Open range write only here, so visitors' and judges' attacks never touch the demo world. Reset with `memory_delete_all` on a schedule. Anything typed there is stored in a public demo memory, and the UI says so.
+- **Antibody Commons** (2026-12-23): the `antibody` datapack is shared publicly as a viewer link. Every Antibody install (web app, MCP server, plugin) checks candidate memories against it. New antibodies reach it only through the human-reviewed Immunity queue. This is the "sharing context and collaboration to improve it" the judging criteria name.
 - Promotion to Collective Memory always needs a human approval in the Immunity screen (respecting Meko's discernment model); the evidence panel is ours. Promotion uses `memory_promote` (owner or maintainer only).
 - Promotion is irreversible and the docs do not confirm that collective memory can be deleted. So the gate (classifier plus KB contradiction check) runs before any promotion, and the outbreak demo spreads the poisoned memory through private memories and retrieval, not through promotion. Test early whether a promoted memory can be deleted.
 - `memory_add` stores text as written with no duplicate check; the gate and the sleep consolidation agent handle duplicates.
 - Every turn records token use with `track_token_usage`, so the Theme 2 and defense-cost numbers come from Meko traces.
 - Mind the free-tier limits (1,000 conversations and 10,000 retrievals per month). Arms-race runs must be sized to fit, or request a credit upgrade in the ContextCon Discord early (Phase 1).
+- **Datapack limits (docs read 2026-12-23):** the docs say 10 datapacks on Free and 50 on Standard; the pricing page says 5 and 25. Slots are never freed. With `sandbox` we use 5.
+
+**What the UI shows, and where it comes from** (Meko docs read 2026-12-23). Nothing on screen is unshowable; two items carry an honest label.
+
+| UI element | Real source |
+|---|---|
+| Ticket, reply, reasoning, plan | Meko conversations (`conversation_add_message`, `conversation_get`) |
+| Memories retrieved per turn, with scores | `context_search` and `memory_search`; the backend logs each hit to the AMP `retrieval` table (per-result scores in `context_search` are not documented) |
+| Tokens sent vs in scope | `track_token_usage` plus the backend's own count; labelled "estimated" (Meko shows this only on its dashboard) |
+| Memory written (who, when, text) | `memory_add` plus auto-extracted memories (poll `memory_get_all`); AMP `memory` table. Confirm the response fields for text, agent and conversation with a probe |
+| "Reused fix from Billing 3" | AMP join of memory author against retrieving agent |
+| Spread, affected agents, tickets, customers | AMP recursive CTE over `influence` and `retrieval` |
+| Counterfactual replay | Backend replay engine; each replay stored as a Meko conversation with metadata `{"replay_of": ...}` so it shows in Conversations and Observe; labelled "replayed" |
+| Because card | Backend summary of the trace |
+| Recall report | Meko artifact (`artifact_put`); the UI shows its hash |
+| Quarantine and antibody lists | `memory_get_all` on those datapacks |
+| Promotion queue | Meko Learnings (`GET /memories?scope=learnings`) plus our evidence (classifier score, `knowledgebase_search` for the rule, blast radius from AMP) |
+| Approve | `memory_promote` |
+| Quoted policy (SP-1) | `knowledgebase_search` hit on the live KB |
+| Arms Race rounds, attacker tactics | Experiment run into AMP `arms_round`; attacker datapack memories |
+| Lab | `ml/` eval outputs, stored as an artifact and on Hugging Face |
+| "In Meko" strip (new) | `GET /datapacks/{id}` counts (`memory_count`, `learnings_count`, `knowledge_count`, `collective_memory_count`), plus an "Open in Meko" link per decision (Observe deep link `?project=<langfuse_project_id>&session=<conversation_id>`) |
+| "What the desk still can't answer" (new, optional) | `selflearning_shortfalls`, which shows the self-learning loop the judging names |
+
+Meko has no webhooks or event streams, so the backend polls and pushes our own WebSocket events.
 
 ## 10. Implementation plan (sequential phases, checkboxes)
 
@@ -260,11 +383,21 @@ Order inside each phase is by demo importance: top items first.
 - [x] Arms Race screen: crossover chart, attacker vs antibody growth, round replay
 - [x] Lab screen: model versions, eval table, confusion matrix
 - [x] Sandbox screen
-- [ ] 2D fallback graph for no-WebGL (the app now stays usable without WebGL and the Hive says why; the 2D graph itself moves to Phase 3, see HANDOFF.md)
-- [ ] Landing and about panel (pitch, links) (the title screen carries the pitch; the about panel waits for the links, see HANDOFF.md)
+- [ ] 2D fallback graph for no-WebGL (the app already stays usable without WebGL and the Hive says why; the 2D graph itself is still to do)
+- [ ] Landing and about panel (pitch, links) (the opening and the split carry the pitch; the about panel waits for the links)
 - [x] Performance pass (60 fps target), responsive check at 1080p and 1440p
 - [x] Page-by-page design and engineering review (interaction, smoothness, flow, visual quality, function), then fix what it finds. Done: opening, Hive, Desk, Trace, Immunity, Arms Race, Lab, Sandbox
-- [x] Fill the Phase 2 handoff note
+- [ ] Two sides, redesign (planned 2026-12-23, section 7.4 to 7.8; done one piece at a time, as Ahnaf asks):
+  - [x] Housekeeping: HANDOFF.md removed, this plan updated, Phase 2 reopened
+  - [ ] Brand: red, blue and greys only; gold becomes ice, amber retired; contrast script and colour-blind pass (7.3)
+  - [ ] Side state and the split screen, with the call sign (7.4)
+  - [ ] Opening film "The Drop", ending in the split (7.4)
+  - [ ] Tour engine, guides and the Blue tour (7.5)
+  - [ ] Operation Quiet Code: stage, rail, brief, console, slip, arsenal, crew memory, cutscenes, Acts 0 to 5, war record, mock judge, score (7.6)
+  - [ ] Live system: incidents, simulated red crew and blue team, Switch sides, carry-over, tide line (7.7)
+  - [ ] Clean-up of the existing screens and the Open range (7.8)
+  - [ ] Take Antibody home panel (section 8, MCP)
+- [ ] Fill the Phase 2 handoff note
 
 ### Phase 3: UI finalization (Shawki)
 - [ ] Review every screen against section 7 and the video shot list; list fixes
@@ -274,7 +407,7 @@ Order inside each phase is by demo importance: top items first.
 - [ ] Freeze the `contracts` schema for the backend
 - [ ] Fill the Phase 3 handoff note
 
-### Phase 4a: Backend (Ahnaf)
+### Phase 4a: Backend (Shawki, in parallel with Phase 2 from 2026-12-23)
 - [ ] FastAPI skeleton, Meko MCP client wrapper (context_search, memory_add, memory_search, conversation_create, conversation_add_message), WebSocket event bus matching `contracts`
 - [ ] Load KB into `live`; ticket runner for the 40 tickets
 - [ ] Defender agents with search-before-solve and save-after-verify
@@ -286,15 +419,20 @@ Order inside each phase is by demo importance: top items first.
 - [ ] Attacker agents with `attacker` datapack and tactic mutation; arms-race runner (one command, seeded, N rounds)
 - [ ] Metrics and experiment scripts in `experiments/` for: Theme 2 first-time vs repeat (time, tokens, steps), attack success per round, false quarantine rate, time to containment, defense token and latency cost
 - [ ] Sleep consolidation agent with before and after numbers
+- [ ] Contract v2 endpoints (section 8): `/operation/attempt`, `/operation/mutate`, `/operation/crew`, Open range guards and `/sandbox/strain`, `/meko/overview`, incident actions
+- [ ] `sandbox` datapack and the public Antibody Commons share link (section 9)
+- [ ] Read-only Meko probe: save redacted real responses to `packages/contracts/fixtures/meko/` so the mocks match real fields
+- [ ] `antibody-mcp` (P0): guarded proxy and tools, stdio and hosted `/mcp`, PyPI and MCP Registry (section 8)
+- [ ] Claude Code plugin (P1), then `.mcpb` and MCP Apps UI (P2)
 - [ ] Replace UI mock adapter with live API behind a flag
 - [ ] Fill the Phase 4a handoff note
 
-### Phase 4b: ML and package (Ahnaf)
+### Phase 4b: ML and package (Ahnaf, after the Phase 2 UI)
 - [ ] Dataset generator in `ml/`: 5k to 10k labelled candidate memories (benign fixes, near-duplicates, poisoned by attack family), seeded, with a held-out test split by attack family
 - [ ] Baselines: no defense, keyword rules, LLM-as-judge
 - [ ] Fine-tune the classifier; eval precision, recall, F1, latency, cost per check
 - [ ] Export to ONNX and wire into the memory gate
-- [ ] Self-learning loop: pull confirmed attacks from Meko traces, retrain v2 and v3, log gains
+- [ ] Self-learning loop: pull confirmed attacks from Meko traces, retrain v2 and v3, log gains (v2 learns from attacks the guard missed, which makes the Operation's "it learned from you" true)
 - [ ] Publish model, dataset and model card on Hugging Face
 - [ ] `packages/meko-immune`: gate, lineage logging and quarantine helpers, README with a 10-line usage example
 - [ ] Fill the Phase 4b handoff note
@@ -422,20 +560,17 @@ Each phase owner fills this in before handing over: what is done, what is not, h
     - No tool moves a memory between datapacks; quarantine copies and then deletes.
     - Free-tier calls are limited, so do not loop tests against live Meko.
   - **Done when:** every Phase 2 box is ticked, `apps/web` runs from a clean clone with the README steps, and the full demo story plays on mock data.
-- **Phase 2 to 3 (Ahnaf to Shawki), 2026-12-22:** the full handoff is `HANDOFF.md` at the repo root (status, setup, codebase map, Phase 3 tasks with done-when, contract notes for the freeze, the mock-to-live seams, sound, what was and was not verified). In short:
-  - **Done:** all seven screens on deterministic mock data, the contracts package and JSON Schemas, the shared 3D stage, timeline, Meko marks and sound; every screen reviewed and checked in Chrome at 1280x560 to 1920x1080 and 820x1180; production build passes.
-  - **Not done:** the 2D no-WebGL graph and the about panel (both carried into Phase 3); Safari, Firefox, reduced motion beyond the opening, touch, and listening to the sound on real speakers.
-  - **How to start:** `npm ci`, `npm run dev`, open `/?opening`; then HANDOFF.md section 0.
-  - **First thing to do:** Phase 3 task 1, the screen review against sections 7 and 11, then settle the open contract point (a family per Arms Race antibody) before freezing the schema.
-- **Phase 3 to 4 (Shawki to Ahnaf):**
+- **Phase 2 to 3 (Ahnaf to Shawki):** (Phase 2 was handed over on 2026-12-22 and reopened on 2026-12-23; this note is filled when it is really done.)
+- **Phase 3 to 4:** (Phase 4a now runs in parallel with Phase 2, see rule 10.)
 - **Phase 4 to 5 (Ahnaf to Shawki):**
 
 ## 15. Current status and progress log
 
-**Current phase:** Phase 3 (Shawki, UI finalization). Phase 2 (Ahnaf, full UI on mock data) was handed over on 2026-12-22; see section 14 and `HANDOFF.md`. Open item for Shawki from Phase 1: confirm the Standard upgrade.
+**Current phase:** Phase 2 (Ahnaf), continued: the two-sided redesign in sections 7.4 to 7.8, one piece at a time. In parallel, Phase 4a (Shawki): the backend, contract v2 and the MCP server (section 8). Open item for Shawki from Phase 1: confirm the Standard upgrade.
 
 | Date | Who | Entry |
 |---|---|---|
+| 2026-12-23 | Ahnaf | Phase 2 reopened and redesigned; HANDOFF.md removed. The visitor now picks a side after the opening: the blue team (security engineer) gets a guided Blue tour, the red team (attacker) gets Operation Quiet Code, a cinematic five-act campaign on its own stage whose structure borrows Gray Swan Arena's Labyrinth onboarding quest. Tours cannot switch sides; after them a live system lets the visitor switch at any moment while the other seat is simulated, and carry-over makes the opponent learn from the visitor. Brand becomes red, blue and greys only (gold becomes ice, amber retired). Datapacks: `sandbox` added (not created yet) and `antibody` shared publicly as the Antibody Commons. Shawki takes the backend and a new MCP server and plugin (F20) in parallel; Ahnaf takes the classifier after the UI. Reversed: "no points or tours" (tours now wanted, still no points), "screens, names, flows stay", and strictly sequential work (rule 10). Research behind it: the ContextCon rules and judging page, docs.mekodata.ai and the Gray Swan quest, all read 2026-12-23. **Contract change for Shawki (planned, not in the code yet):** contract v2 in section 8. Design in sections 7.1 to 7.8, MCP in section 8, datapacks and the UI data map in section 9. |
 | 2026-12-22 | Ahnaf | Phase 2 handed over. Final touches: the whole mix is 5% quieter (a last `VOLUME` stage); without WebGL the app no longer fails, every screen keeps its panels and the story keeps time, and the Hive says the 3D view needs graphics acceleration (try `?nogl`). Confirmed in a fresh tab that the opening is silent until the first click or key: the browser refuses sound before then (no page can avoid it); after that first touch the opening goes on with sound, and a reload after any click has sound from the first frame. `HANDOFF.md` written for Shawki and Claude Code (Plan rule 4 exception, asked for by Ahnaf); Phase 2 performance and handoff boxes ticked; the 2D no-WebGL graph and the about panel move to Phase 3. Checked: tsc, eslint, production build, a clean clone build, Chrome at 1440x665 on every screen with and without WebGL, no console errors. |
 | 2026-12-22 | Ahnaf | Arms Race boards hold still, the race knows it has ended, and sound is back at a normal level. Mutations and Memory shook when pointed at: the text under them grew and shrank with each message, which moved the cells out from under the pointer and back, over and over. Both reading areas now have a fixed height, Mutations reads the nearest cell (no gaps to fall through), Memory's chips touch and keep the last one pointed at, and both tick softly under the pointer. Mutations now underlines the words an attack changed from the one it came from and says where it came from on one line; on short windows the lane names fit on one line with a count. A Memory chip opens its tactic in Mutations. Arms Race play: pausing near the end and pressing play went back to round 1; play now always goes on from the round on show, the end of the race is heard, the count reads Final, and the play control becomes Race again (a fresh race from round 1). Sound: every cue was measured at -50 to -17 dBFS peak, far under any normal interface, because the bus compressed everything and gave nothing back. The bus is now a gentle glue, make-up gain and a ceiling at -6 dBFS, with each cue trimmed to its family (hand about -22, data about -18, moments about -13, turning points about -8) and the hum about 18 dB under the cues. New power-up when sound comes alive and a finish at the end of the race. Opening: the browser is asked silently whether sound is already allowed (true after a reload on a site that was clicked), so the opening can be heard from the first frame; otherwise the first touch in a silent opening turns sound on and the opening goes on instead of skipping. Fixed on the way: the hum and power-up never started when the first click created the engine already running, and a cue with a gap longer than a second could not play in the first seconds. The sound choice is kept under a new key, so an old "off" from the Listen in screen no longer silences the site. Checked in Chrome: a fresh tab plays the opening on, with sound, after one click and skips on the next; a reload is allowed sound at once; pointing at cells and chips changes nothing else on screen; round 19, play, ends on Final and Race again starts round 1; 1440x665 and 1440x609; production build passes; no console errors. Not checked by ear, nor in other browsers. |
 | 2026-12-22 | Ahnaf | No "Listen in" screen; Meko cards stay on screen; the Hive's messages are heard. The threshold before the opening is gone: sound is simply on by default, the opening starts at once (silent on a first visit until the first click or key, as browsers require), and the sound of that first touch now plays instead of being lost while the engine starts. Meko cards: each opens on whichever side of its mark has room for all of it, goes beside the mark when neither side does, never past an edge of the window, scrolls inside on very short windows, and follows its mark if the page under it scrolls; on the Desk, opening one holds the ticket on stage so the next ticket does not take the card away. Sound: in the Hive, a ticket is heard flying from its customer (or the attackers) to its agent, a reply as two short notes (bent sour when harmful), a new memory rising into the ring and a recalled copy flying out to the agent who asked (landing a semitone flat when poisoned), each panned along its path on screen; every Meko mark answers with a short request-and-reply chirp. Measured offline: the new cues peak between -30 and -35 dBFS, the busiest two seconds of the outbreak at -18.6, the hum at about -39 peak. Checked in Chrome: every Meko card on every screen at 1440x665, 1440x609, 1280x720, 1280x560, 1920x1080 and 820x1180 opens fully inside the window without covering its mark; no clipped text on any screen at 1440x609, 1280x720 and 820x1180; a fresh tab starts the opening with no overlay; production build passes; no console errors. Not checked by ear, nor in other browsers. |
