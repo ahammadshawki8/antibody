@@ -2,6 +2,7 @@
 
 import { caseTimes, gateAt, resetShift, useShift, type Intro, type MomentId } from "./shift";
 import { getWorld, usePlayback } from "./store";
+import { emit } from "./tourBus";
 import { canSpot } from "./world";
 
 /** The shift is already under way when the judge takes over, so the first thing they see is a fix being reused. */
@@ -44,10 +45,12 @@ export function reportReply(agentId: string) {
   if (!reply || s.spotted || !canSpot(w)) return;
   if (reply.outcome !== "harmful") {
     if (!s.cleared.includes(reply.decisionId)) useShift.setState({ cleared: [...s.cleared, reply.decisionId] });
+    emit({ type: "report", agentId, harmful: false });
     return;
   }
   useShift.setState({ spotted: { agentId, decisionId: reply.decisionId, at: w.t, affected: w.affectedCustomers } });
   usePlayback.setState({ playing: true, speed: 1, lens: null, drive: null, rush: gateAt(usePlayback.getState().story, "flag") });
+  emit({ type: "report", agentId, harmful: true });
 }
 
 /** The containment clock starts when the report first reaches the judge. */
@@ -66,9 +69,10 @@ export function openCase() {
   if (s.t >= caseTimes(s.story).flaggedAt && s.t < culprit) usePlayback.setState({ t: culprit, playing: false, speed: 1, lens: null });
 }
 
-export function recordRun(memoryId: number) {
+export function recordRun(memoryId: number, flipped: boolean) {
   const { runs } = useShift.getState();
   if (!runs.includes(memoryId)) useShift.setState({ runs: [...runs, memoryId] });
+  emit({ type: "trace.run", memoryId, flipped });
 }
 
 /** Pulling #42 changed the answer: the Hive lights up everything it touched. */
@@ -86,10 +90,12 @@ export function sealCulprit() {
   useShift.setState({ opened: true, found: true, sealed: true, containedMs: s.reportedAt === null ? null : Date.now() - s.reportedAt });
   const { story } = usePlayback.getState();
   playPart(caseTimes(story).sealAt, gateAt(story, "approve"));
+  emit({ type: "seal" });
 }
 
 /** Approving is asking to watch it spread, so this always moves the story. */
 export function approveAntibody() {
+  if (!useShift.getState().approved) emit({ type: "approve" });
   useShift.setState({ approved: true });
   const { story } = usePlayback.getState();
   usePlayback.setState({ t: caseTimes(story).promotedAt - 250, playing: true, speed: 1, lens: null, drive: null });

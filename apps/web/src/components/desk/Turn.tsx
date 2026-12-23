@@ -14,6 +14,7 @@ import { MekoCall } from "@/components/ui/MekoCall";
 import { agentName, storyClock, useStoryIndex } from "@/lib/data";
 import type { DeskStep, DeskTicket, Reuse } from "@/lib/desk";
 import { play } from "@/lib/sound";
+import { emit } from "@/lib/tourBus";
 import { useWire, type Mood } from "@/lib/stage";
 import { useShift } from "@/lib/shift";
 import { useWorld } from "@/lib/store";
@@ -53,6 +54,7 @@ export function Turn({ d, now, onPin, onRace }: { d: DeskTicket; now: number; on
     onPin();
     setUnplugged(without ? null : id);
     play(without ? "reuse" : "same");
+    if (!without && reuse) emit({ type: "desk.unplug", memoryId: reuse.memoryId, agentId: d.agentId, fromAgentId: reuse.fromAgentId });
   };
 
   const mood: Mood = recall || outcome === "blocked" ? "immune" : outcome === "harmful" ? "infected" : "healthy";
@@ -254,7 +256,7 @@ function Worth({ reuse, cost, without, onToggle, onRace }: { reuse: Reuse; cost:
         </div>
       </dl>
       <p className="worth-do">
-        <button type="button" className="hud-button" onClick={onToggle}>
+        <button type="button" className="hud-button" data-tour={without ? undefined : "unplug"} onClick={onToggle}>
           {without ? `Plug #${reuse.memoryId} back in` : `Unplug #${reuse.memoryId}`}
         </button>
         {onRace && (

@@ -15,6 +15,7 @@ import { Timeline } from "./Timeline";
 import { PulseField } from "./PulseField";
 import { Intro } from "./Intro";
 import { StorySound } from "./StorySound";
+import { Guide } from "@/components/tour/Guide";
 
 // The Hive lives in the root layout so it persists behind every screen and never reloads.
 const HiveCanvas = dynamic(() => import("@/scene/HiveCanvas"), { ssr: false });
@@ -106,6 +107,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Intro home={home} />
       </main>
       <Timeline />
+      <Guide />
       <StorySound />
       {/* Moving film grain over the reading screens; the Hive has its own grain in post. */}
       <div className="grain" data-on={!home} aria-hidden />

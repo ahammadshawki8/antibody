@@ -5,6 +5,7 @@ import type { AntibodyEvent, StoryResponse } from "@antibody/contracts";
 import { buildStory } from "@antibody/contracts/mock";
 import type { ScreenId } from "./screens";
 import { caseTimes, settled, useShift, type MomentId } from "./shift";
+import { storyHold } from "./tourBus";
 import { deriveWorld, type World } from "./world";
 
 export type Selection = { kind: "agent"; id: string } | { kind: "memory"; id: number } | null;
@@ -87,6 +88,9 @@ export const usePlayback = create<PlaybackState>((set, get) => ({
       const shift = useShift.getState();
       const gate = caseTimes(s.story).gates.find((g) => g.t > s.t && g.t <= next && !settled(g.id, shift));
       if (gate) return set({ t: gate.t, playing: false, drive: null, rush: null });
+      // A tour step waits here, still playing, and goes on by itself once the step is done.
+      const hold = storyHold();
+      if (hold !== null && s.t <= hold && next > hold) return set({ t: hold, drive: null, rush: null });
       if (s.drive !== null && next >= s.drive) return set({ t: s.drive, drive: null });
     }
     if (next >= s.endMs) set({ t: s.endMs, playing: false, drive: null });

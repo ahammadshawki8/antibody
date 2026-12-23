@@ -51,7 +51,7 @@ export function Bench({ run, setRun, cleared, onClear, onContinue }: { run: Run 
     setRun({ id: a.memoryId, state: "running" });
     timer.current = window.setTimeout(() => {
       setRun({ id: a.memoryId, state: "done" });
-      recordRun(a.memoryId);
+      recordRun(a.memoryId, a.flipped);
       play(a.flipped ? "found" : "same");
       sendWave(a.flipped ? "healthy" : "infected", a.flipped);
       if (a.flipped) findCulprit();
@@ -86,7 +86,7 @@ export function Bench({ run, setRun, cleared, onClear, onContinue }: { run: Run 
             const innocent = cleared.includes(id);
             const suspect = !innocent && !isOut && !flipped && cleared.length > 0;
             return (
-              <li key={id} className="recalled-row" data-out={isOut && running} data-culprit={culprit} data-cleared={innocent || (flipped && !isOut)}>
+              <li key={id} className="recalled-row" data-tour={`bench-${id}`} data-out={isOut && running} data-culprit={culprit} data-cleared={innocent || (flipped && !isOut)}>
                 <span className="recalled-text">
                   <span className="recalled-top">
                     <b className="pixel" data-tone={culprit ? "infected" : "healthy"}>

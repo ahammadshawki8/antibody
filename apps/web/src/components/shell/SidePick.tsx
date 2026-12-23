@@ -8,6 +8,8 @@ import { canDraw, diveTo, reducedMotion } from "@/lib/go";
 import { agentPosition } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
 import { SEAM_DEG, SIDES, chooseSide, rerollCallSign, splitView, useSide, type Side } from "@/lib/side";
+import { TOURS_READY, beginPlannedTour, planTour } from "@/lib/tour";
+import { BLUE_TOUR } from "@/lib/tours/blue";
 import { play, sideDrones } from "@/lib/sound";
 import { usePlayback } from "@/lib/store";
 import { Decode } from "./Decode";
@@ -15,7 +17,6 @@ import { FrontLine } from "./FrontLine";
 import { SideKey } from "./SideKey";
 
 /** The tours are the next pieces of work (Plan 7.5, 7.6). Until one exists, its side goes straight in. */
-const TOURS_READY: Record<Side, boolean> = { blue: false, red: false };
 /** How far the seam slides toward the other side when a half leans forward. */
 const LEAN = 0.1;
 
@@ -151,6 +152,7 @@ export function enterSide(side: Side) {
   sideDrones(null);
   if (side === "blue") enterBlue();
   else enterRed();
+  beginPlannedTour();
 }
 
 /** The Blue team goes into the Hive itself: the shift starts from the calm. */
@@ -285,15 +287,19 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
     buttons.current[last]?.focus({ preventScroll: true });
   }, [ready, entry, last]);
 
-  const pick = (side: Side) => {
+  const pick = (side: Side, how: "start" | "resume" | "skip") => {
     if (chosen) return;
     setChosen(side);
     chooseSide(side);
+    planTour(side === "blue" ? BLUE_TOUR : null, side, how);
     play("pick", { amount: side === "red" ? 1 : 0, pan: side === "red" ? 0.4 : -0.4 });
     sideDrones(side === "blue" ? { blue: 1, red: 0 } : { blue: 0, red: 1 });
     if (reducedMotion()) enterSide(side);
     else onPick(side);
   };
+
+  /** The side played last, on a return visit, carries on where it was left; anything else starts at the top. */
+  const way = (side: Side) => (entry === "direct" && last === side ? "resume" : "start");
 
   const leanOn = (side: Side | null) => {
     if (chosen || side === leaning) return;
@@ -324,7 +330,7 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
       exit={{ opacity: 0, transition: { duration: 0.5, delay: 0.15 } }}
     >
       {(["blue", "red"] as const).map((side) => (
-        <section key={side} className="split-half" data-side={side} aria-hidden onPointerEnter={() => leanOn(side)} onClick={() => pick(side)}>
+        <section key={side} className="split-half" data-side={side} aria-hidden onPointerEnter={() => leanOn(side)} onClick={() => pick(side, way(side))}>
           <div className="split-door" />
         </section>
       ))}
@@ -362,7 +368,7 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
             aria-label={s.team}
             onPointerEnter={() => leanOn(side)}
             onClick={(e) => {
-              if (!(e.target as HTMLElement).closest("button")) pick(side);
+              if (!(e.target as HTMLElement).closest("button")) pick(side, way(side));
             }}
           >
             <i className="plate-bg" aria-hidden />
@@ -416,12 +422,12 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
               onBlur={() => {
                 if (focused.current === side) focused.current = null;
               }}
-              onClick={() => pick(side)}
+              onClick={() => pick(side, way(side))}
             >
               {resume ? "Continue" : s.cta}
             </SideKey>
             {TOURS_READY[side] && (
-              <button type="button" className="split-skip" onClick={() => pick(side)}>
+              <button type="button" className="split-skip" onClick={() => pick(side, "skip")}>
                 Skip the tour, just explore
               </button>
             )}

@@ -15,6 +15,7 @@ import { DECODE, NOISE } from "./Decode";
 import { Heals } from "./Cells";
 import { Flood } from "./FrontLine";
 import { ASK_MS, SidePick, enterSide } from "./SidePick";
+import { loadTour } from "@/lib/tour";
 
 /** v2: the film replaced the cold open on 2026-12-23, so everyone sees it once more. */
 const SEEN = "antibody.opening.v2";
@@ -61,7 +62,10 @@ export function Intro({ home }: { home: boolean }) {
   /** Just before the cut: the ring's pixels show over the ring, and the name they will build waits unseen. */
   const [ringing, setRinging] = useState(false);
 
-  useEffect(() => loadSide(), []);
+  useEffect(() => {
+    loadSide();
+    loadTour();
+  }, []);
 
   // Landing on another screen first: no opening, the story just runs.
   useEffect(() => {

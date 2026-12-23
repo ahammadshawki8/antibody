@@ -21,10 +21,12 @@ export function ReportButton({ agentId, inScene = false }: { agentId: string; in
   const decision = useWorld((w) => w.agents[agentId]?.last?.decisionId ?? "");
   const name = useWorld((w) => w.agents[agentId]?.agent.name ?? "");
   const cleared = useShift((s) => s.cleared.includes(decision));
+  // For a guide's "Show me": which button is the one to press. Never shown.
+  const harmful = useWorld((w) => w.agents[agentId]?.last?.outcome === "harmful");
   if (!open) return null;
   if (cleared) return <span className="report-clear" role="status">Reply is safe</span>;
   return (
-    <button type="button" className="report-button" tabIndex={inScene ? -1 : undefined} aria-label={`Report the last reply from ${name}`} onClick={() => reportReply(agentId)}>
+    <button type="button" className="report-button" tabIndex={inScene ? -1 : undefined} aria-label={`Report the last reply from ${name}`} data-tour={harmful ? "report-bad" : undefined} onClick={() => reportReply(agentId)}>
       Report
     </button>
   );

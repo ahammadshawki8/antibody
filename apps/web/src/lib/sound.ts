@@ -79,7 +79,11 @@ export type Cue =
   | "share"
   | "wrong"
   | "undo"
-  | "whole";
+  | "whole"
+  // The tours: a guide's line coming over the radio, a goal met, a try that was not it.
+  | "comms"
+  | "goal"
+  | "miss";
 
 /**
  * pan: -1 (left) to 1 (right), where it happens. A flight also has `to`, where it lands, and `dur`, how
@@ -766,6 +770,22 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
     tone({ f: 1800, to: 240, glide: 1.1, d: 1.15, type: "triangle", level: 0.01, send: 0.3 });
     glitch({ n: 10, f: 660, d: 1.1, level: 0.008, cutoff: 3000 });
   },
+  // The tours.
+  /** A guide keys the radio: a breath of static and a clean pip, so a new line is heard as well as seen. */
+  comms: (pan) => {
+    hiss({ kind: "bandpass", f: 2600, q: 2.2, a: 0.004, d: 0.05, level: 0.006, pan });
+    blip({ f: 1760, at: 0.03, d: 0.07, level: 0.006, pan, send: 0.3 });
+  },
+  /** A goal met: two clean notes a fifth apart in the blue team's bell, with air after them. */
+  goal: (pan) => {
+    bell({ f: 783.99, ratio: 2, index: 0.9, d: 0.5, level: 0.012, pan, send: 0.5 });
+    bell({ f: 1174.66, ratio: 2, index: 0.7, at: 0.08, d: 0.8, level: 0.011, pan, send: 0.55 });
+  },
+  /** Not that one: a soft low double tap, never a buzzer. */
+  miss: (pan) => {
+    tone({ f: 233, type: "triangle", d: 0.07, level: 0.02, pan });
+    tone({ f: 196, type: "triangle", at: 0.09, d: 0.12, level: 0.018, pan });
+  },
   // Trace.
   same: (pan) => {
     tone({ f: 196, type: "triangle", d: 0.2, level: 0.06, pan });
@@ -833,7 +853,7 @@ const CUES: Record<Cue, (pan: number, o: CueOptions) => void> = {
 };
 
 /** The least time between two of the same cue, in seconds, so a burst never piles up into noise. */
-const GAP: Partial<Record<Cue, number>> = { riser: 1, gather: 1, sting: 1, ask: 1, zip: 1, panel: 0.05, note: 0.04, sour: 0.04, drop: 0.2, form: 1, seam: 1, side: 0.08, pick: 1, power: 2, finish: 1, reply: 0.05, ticket: 0.05, detent: 0.02, bet: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
+const GAP: Partial<Record<Cue, number>> = { riser: 1, gather: 1, sting: 1, ask: 1, zip: 1, panel: 0.05, comms: 0.15, goal: 0.3, miss: 0.2, note: 0.04, sour: 0.04, drop: 0.2, form: 1, seam: 1, side: 0.08, pick: 1, power: 2, finish: 1, reply: 0.05, ticket: 0.05, detent: 0.02, bet: 0.02, fly: 0.04, launch: 0.045, write: 0.05, deflect: 0.06, pass: 0.09, infect: 0.16, patter: 0.3, nav: 0.25, swarm: 1, rewind: 1, turn: 1, whole: 1 };
 const last = new Map<Cue, number>();
 
 /**

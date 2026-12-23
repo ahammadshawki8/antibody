@@ -16,6 +16,7 @@ import { useHeld, usePlayback, useWorld } from "@/lib/store";
 import { Chip, Panel, Readout } from "@/components/ui/Panel";
 import { RoleGlyph } from "./AgentRail";
 import { CaseReport } from "./CaseReport";
+import { useTour } from "@/lib/tour";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -38,15 +39,17 @@ export function OutbreakReadout() {
   const text = useWorld((w) => captionFor(w, spotted).text);
   const ended = usePlayback((s) => s.t >= s.endMs - 1);
   const reportOpen = useShift((s) => s.reportOpen);
-  const ask = held ? askFor(held, spotted) : null;
+  // On a tour the guide says what to do; the Hive keeps only its headline, so there is one voice.
+  const touring = useTour((s) => s.tour !== null);
+  const ask = held && !touring ? askFor(held, spotted) : null;
   const shown = ask ?? { title, text };
 
-  // The report opens by itself once, when the story ends.
+  // The report opens by itself once, when the story ends (a tour ends on its own debrief instead).
   useEffect(() => {
-    if (ended && !useShift.getState().reportSeen) useShift.setState({ reportSeen: true, reportOpen: true });
+    if (ended && !touring && !useShift.getState().reportSeen) useShift.setState({ reportSeen: true, reportOpen: true });
     // Rewinding leaves the end of the case, so its report would describe the wrong moment.
     else if (!ended && useShift.getState().reportOpen) useShift.setState({ reportOpen: false });
-  }, [ended]);
+  }, [ended, touring]);
 
   return (
     <div className="outbreak">
@@ -61,7 +64,7 @@ export function OutbreakReadout() {
             transition={{ duration: 0.5, ease: EASE }}
           >
             <h1 className="beat-title">{shown.title}</h1>
-            <p className="caption-text">{shown.text}</p>
+            {!touring && <p className="caption-text">{shown.text}</p>}
             {held && ask && (
               <div className="caption-actions">
                 <button type="button" className="go-button" onClick={() => diveTo(ask.href, spot(held))}>
@@ -73,7 +76,7 @@ export function OutbreakReadout() {
                 </button>
               </div>
             )}
-            {!held && ended && !reportOpen && (
+            {!held && ended && !reportOpen && !touring && (
               <div className="caption-actions">
                 <button type="button" className="go-button" onClick={() => (usePlayback.getState().select(null), useShift.setState({ reportOpen: true }))}>
                   Read the case report

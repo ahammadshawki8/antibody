@@ -233,7 +233,7 @@ function Queue({ tickets, now, current, filter, setFilter, onPick, following, on
             const agent = idx.agents.get(d.agentId);
             return (
               <motion.li key={d.ticket.id} layout="position" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
-                <button type="button" className="queue-row" data-id={d.ticket.id} data-state={s} data-active={current === d.ticket.id} aria-current={current === d.ticket.id} onClick={() => onPick(d.ticket.id)}>
+                <button type="button" className="queue-row" data-id={d.ticket.id} data-state={s} data-reused={inFilter(d, "reused", now)} data-active={current === d.ticket.id} aria-current={current === d.ticket.id} onClick={() => onPick(d.ticket.id)}>
                   <span className="queue-glyph" title={agent?.name}>
                     {agent && <RoleGlyph role={agent.role} />}
                   </span>

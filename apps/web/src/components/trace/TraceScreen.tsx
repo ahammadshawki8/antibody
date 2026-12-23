@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { NextLink, useNextStep } from "@/components/ui/NextStep";
 import { Scramble } from "@/components/ui/Scramble";
 import { lookAt, openCase } from "@/lib/case";
+import { emit } from "@/lib/tourBus";
 import { useStoryIndex, useTrace } from "@/lib/data";
 import { caseTimes, useShift } from "@/lib/shift";
 import { usePlayback } from "@/lib/store";
@@ -93,6 +94,7 @@ export function TraceScreen() {
             onPick={(t) => {
               setPicked(t);
               setPage("reply");
+              emit({ type: "trace.customer", ticket: t });
             }}
           />
           <CaseFile page={page} setPage={setPage} picked={picked} />
