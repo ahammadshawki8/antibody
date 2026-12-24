@@ -56,78 +56,43 @@ type OpState = {
   loaded: boolean;
 };
 
-const KEY = "antibody.operation.v1";
 const FRESH = { stage: "plant" as Stage, attempts: 0, breaks: [] as Break[], burned: {}, variants: null, crew: [] as string[] };
 export const useOperation = create<OpState>(() => ({ ...FRESH, loaded: false }));
 
-function save() {
-  const { stage, attempts, breaks, burned, variants, crew } = useOperation.getState();
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ stage, attempts, breaks, burned, variants, crew }));
-  } catch {
-    // Storage can be refused; the operation then lasts for this visit only.
-  }
-}
-
-/** A cutscene cut short by a reload plays again from its start; the seal and the volley are already decided. */
-const RESUME: Partial<Record<Stage, Stage>> = { "spread-held": "spread", seal: "mutate", "volley-run": "record" };
-
+/** The operation lasts for this visit: every load of the platform starts it from the top. */
 export function loadOperation() {
   if (useOperation.getState().loaded) return;
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<OpState> | null;
-    if (raw && typeof raw.stage === "string" && ORDER.includes(raw.stage)) {
-      const stage = RESUME[raw.stage] ?? raw.stage;
-      useOperation.setState({
-        stage,
-        attempts: typeof raw.attempts === "number" ? raw.attempts : 0,
-        breaks: Array.isArray(raw.breaks) ? raw.breaks : [],
-        burned: raw.burned && typeof raw.burned === "object" ? raw.burned : {},
-        variants: Array.isArray(raw.variants) ? raw.variants : null,
-        crew: Array.isArray(raw.crew) ? raw.crew : [],
-      });
-    }
-  } catch {
-    // A first run, or storage we cannot read.
-  }
   useOperation.setState({ loaded: true });
 }
 
 export function resetOperation() {
   useOperation.setState({ ...FRESH, loaded: true });
-  save();
 }
 
 export function setStage(stage: Stage) {
   if (useOperation.getState().stage === stage) return;
   useOperation.setState({ stage });
-  save();
 }
 
 export function countAttempt(n = 1) {
   useOperation.setState((s) => ({ attempts: s.attempts + n }));
-  save();
 }
 
 /** A break got in. Its antibody comes later (`burn`), when the blue team has made it. */
 export function addBreak(b: Break) {
   useOperation.setState((s) => ({ breaks: [...s.breaks, b] }));
-  save();
 }
 
 export function burn(family: AttackFamilyId, ms: number) {
   useOperation.setState((s) => ({ burned: { ...s.burned, [family]: ms } }));
-  save();
 }
 
 export function setVariants(variants: Variant[] | null) {
   useOperation.setState({ variants });
-  save();
 }
 
 export function learn(line: string) {
   useOperation.setState((s) => (s.crew.includes(line) ? s : { crew: [...s.crew, line] }));
-  save();
 }
 
 /** Where the operation's cutscenes sit in the story, read from its events so a recorded live run works too. */

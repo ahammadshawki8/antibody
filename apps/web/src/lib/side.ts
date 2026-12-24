@@ -29,49 +29,25 @@ type SideState = {
   loaded: boolean;
 };
 
-const KEY = "antibody.side.v1";
-
 export const useSide = create<SideState>(() => ({ side: null, last: null, callSign: "", loaded: false }));
 
-function save() {
-  const { side, last, callSign } = useSide.getState();
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ side: side ?? last, callSign }));
-  } catch {
-    // Storage can be refused; the choice then lasts for this visit only.
-  }
-}
-
-/** Reads last visit's side and call sign, or deals a new call sign. Client only, once. */
+/** Deals this visit's call sign. Nothing is kept from an earlier visit: every load starts from zero. Client only, once. */
 export function loadSide() {
   if (useSide.getState().loaded) return;
-  let last: Side | null = null;
-  let callSign = "";
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as { side?: unknown; callSign?: unknown } | null;
-    if (raw?.side === "blue" || raw?.side === "red") last = raw.side;
-    if (typeof raw?.callSign === "string" && raw.callSign.length > 0 && raw.callSign.length < 40) callSign = raw.callSign;
-  } catch {
-    // A first visit, or storage we cannot read.
-  }
-  useSide.setState({ last, callSign: callSign || newCallSign(), loaded: true });
-  save();
+  useSide.setState({ last: null, callSign: newCallSign(), loaded: true });
 }
 
 export function chooseSide(side: Side) {
   useSide.setState({ side, last: side });
-  save();
 }
 
 /** Back to the split: off this side, with the side to go to next lit (this one again, unless told). */
 export function leaveSide(next?: Side) {
   useSide.setState((s) => ({ side: null, last: next ?? s.side ?? s.last }));
-  save();
 }
 
 export function rerollCallSign() {
   useSide.setState((s) => ({ callSign: newCallSign(s.callSign) }));
-  save();
 }
 
 /** Each side's words at the split (Plan 7.4). */

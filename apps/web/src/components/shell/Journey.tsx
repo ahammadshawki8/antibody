@@ -253,7 +253,7 @@ function RestartDialog({ onConfirm }: { onConfirm: () => void }) {
         </>
       }
     >
-      <p>Everything resets and you pick a side again.</p>
+      <p>The story starts over and you pick a side again.</p>
     </PixelDialog>
   );
 }

@@ -134,6 +134,7 @@ export function WarRecord() {
   const router = useRouter();
   /** The red tour's end: exploring starts the story over, and the blue side's door is its tour. */
   const toured = useTour((s) => s.tour?.side === "red");
+  const blueDone = useTour((s) => s.finished.blue === true);
   const toRange = () => {
     if (toured) {
       endTour();
@@ -208,14 +209,11 @@ export function WarRecord() {
       <nav className="moves op-record-doors" aria-label="Where next" data-toured={toured}>
         {toured && <MainMove side="red" legend="Explore" note="A fresh operation, no guide" onPress={explore} />}
         <div className="moves-more">
-          <Move
-            side="blue"
-            glyph={toured ? "iggy" : "switch"}
-            title={toured ? "Blue team tour" : "Switch sides"}
-            spec={toured ? `${BLUE_TOUR.steps.length} steps` : "Live"}
-            line={toured ? "Catch your own lie, with Iggy" : "Play blue from where the story is"}
-            onPress={() => switchSides(toured)}
-          />
+          {toured && !blueDone ? (
+            <Move side="blue" glyph="iggy" title="Blue team tour" spec={`${BLUE_TOUR.steps.length} steps`} line="Catch your own lie, with Iggy" onPress={() => switchSides(true)} />
+          ) : (
+            <Move side="blue" glyph="switch" title="Switch sides" spec="Live" line={toured ? "Play blue, from the beginning" : "Play blue from where the story is"} onPress={() => switchSides(false)} />
+          )}
           <Move side="red" glyph="range" title="Open range" spec="Free play" line="Anything goes against their guard" onPress={toRange} />
         </div>
       </nav>

@@ -1076,6 +1076,10 @@ h1[tabindex="-1"]:focus {
 }
 
 /* ---------- The opening ---------- */
+/* A page opened straight from its address is on its way to the opening: it does not show for that moment. */
+.shell[data-intro="boot"] .screen:not([data-screen="hive"]) .screen-page {
+  visibility: hidden;
+}
 .shell:is([data-intro="boot"], [data-intro="film"]) :is(.topbar, .timeline, .hive-left, .drawer),
 .shell[data-intro="split"] :is(.timeline, .hive-left, .drawer, .wordmark, .nav) {
   opacity: 0;

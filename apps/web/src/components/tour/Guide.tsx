@@ -453,6 +453,7 @@ function Debrief({ go }: { go: (href: string) => void }) {
   const rounds = useArmsRace().rounds.length;
   const affected = useWorld((w) => w.affectedCustomers);
   const call = useTour((s) => s.marks.call);
+  const redDone = useTour((s) => s.finished.red === true);
   const real = useTour((s) => s.marks.real);
   const pulls = runs.length;
   const explore = () => {
@@ -487,7 +488,11 @@ function Debrief({ go }: { go: (href: string) => void }) {
         <p className="moves-or" aria-hidden>
           or
         </p>
-        <Move side="red" glyph="jinx" title="Red team tour" spec={`${RED_TOUR.steps.length} steps`} line="Plant the lie yourself, with Jinx" onPress={() => switchSides(true)} />
+        {redDone ? (
+          <Move side="red" glyph="switch" title="Switch sides" spec="Live" line="Play the red team, from the beginning" onPress={() => switchSides(false)} />
+        ) : (
+          <Move side="red" glyph="jinx" title="Red team tour" spec={`${RED_TOUR.steps.length} steps`} line="Plant the lie yourself, with Jinx" onPress={() => switchSides(true)} />
+        )}
       </nav>
     </div>
   );

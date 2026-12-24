@@ -8,7 +8,7 @@ import { canDraw, diveTo, reducedMotion } from "@/lib/go";
 import { agentPosition } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
 import { SEAM_DEG, SIDES, chooseSide, rerollCallSign, splitView, useSide, type Side } from "@/lib/side";
-import { BEATS, beginPlannedEntry, planEntry, useJourney } from "@/lib/journey";
+import { beginPlannedEntry, planEntry } from "@/lib/journey";
 import { TOURS_READY, beginPlannedTour, planTour, useTour } from "@/lib/tour";
 import { BLUE_TOUR } from "@/lib/tours/blue";
 import { RED_TOUR } from "@/lib/tours/red";
@@ -203,14 +203,11 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
   const [signDelay] = useState(() => (reducedMotion() ? 0 : ASK_MS.settled + 300));
   /** Presses of the new call sign key: each one spins its arrow round once more. */
   const [spins, setSpins] = useState(0);
-  // A return visit lands with the side they played last lit.
+  // After a restart the split lands with the side they were on lit.
   const lean = chosen ?? leaning ?? (entry === "direct" ? last : null);
-  // What each side would pick up: a tour left halfway, the visitor's own story, or nothing (a fresh start).
-  const saved = useTour((s) => s.saved);
-  const exploring = useJourney((s) => s.exploring);
-  const reached = useJourney((s) => s.reached);
-  const modeOf = (side: Side): "tour" | "story" | "new" => (saved?.side === side && !saved.done ? "tour" : exploring && reached > 0 ? "story" : "new");
-  const anything = modeOf("blue") !== "new" || modeOf("red") !== "new";
+  // A side whose tour was finished in this visit goes straight in after a restart; the others start with the tour.
+  const finished = useTour((s) => s.finished);
+  const toured = (side: Side) => finished[side] === true || !TOURS_READY[side];
 
   // One loop eases the seam, the lean and the grade, for the page and the scene's post pass alike.
   const want = useRef({ seam: 0.5, lean: 0 });
@@ -293,30 +290,20 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
   }, [ask]);
   useEffect(() => asks.current?.lean(lean, chosen), [ask, lean, chosen]);
 
-  // A return visit with something saved: the keyboard starts on the side that has it.
-  const keep = saved && !saved.done ? saved.side : exploring && reached > 0 ? last : null;
-  useEffect(() => {
-    if (!ready || !keep) return;
-    buttons.current[keep]?.focus({ preventScroll: true });
-  }, [ready, keep]);
-
-  const pick = (side: Side, how: "start" | "resume" | "explore") => {
+  const pick = (side: Side, how: "start" | "explore") => {
     if (chosen) return;
     setChosen(side);
     chooseSide(side);
     planEntry(side, how);
-    planTour(side === "blue" ? BLUE_TOUR : RED_TOUR, side, how === "explore" ? "none" : how);
+    planTour(side === "blue" ? BLUE_TOUR : RED_TOUR, side, how === "explore" ? "none" : "start");
     play("pick", { amount: side === "red" ? 1 : 0, pan: side === "red" ? 0.4 : -0.4 });
     sideDrones(side === "blue" ? { blue: 1, red: 0 } : { blue: 0, red: 1 });
     if (reducedMotion()) enterSide(side);
     else onPick(side);
   };
 
-  /** A side with something saved carries on from it; anything else starts its tour at the top. */
-  const way = (side: Side) => {
-    const m = modeOf(side);
-    return m === "tour" ? "resume" : m === "story" ? "explore" : "start";
-  };
+  /** The key: a side's tour from the top, or straight in once that tour is done. */
+  const way = (side: Side) => (toured(side) ? "explore" : "start");
 
   const leanOn = (side: Side | null) => {
     if (chosen || side === leaning) return;
@@ -376,17 +363,7 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
       {(["blue", "red"] as const).map((side) => {
         const s = SIDES[side];
         const more = `split-more-${side}`;
-        const mode = modeOf(side);
-        const resume = mode !== "new" && !chosen;
-        const tour = side === "blue" ? BLUE_TOUR : RED_TOUR;
-        const state =
-          mode === "tour" && saved
-            ? `Tour saved at step ${saved.step + 1} of ${tour.steps.length}`
-            : mode === "story"
-              ? `Your story picks up at ${BEATS[reached - 1]}`
-              : anything
-                ? "Starts from the beginning"
-                : null;
+        const done = TOURS_READY[side] && finished[side] === true;
         return (
           <section
             key={side}
@@ -441,7 +418,6 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
               }}
               data-cue="none"
               aria-describedby={more}
-              aria-label={resume ? `Continue on the ${s.team.toLowerCase()}` : undefined}
               onFocus={() => {
                 focused.current = side;
                 leanOn(side);
@@ -451,18 +427,18 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
               }}
               onClick={() => pick(side, way(side))}
             >
-              {resume ? "Continue" : s.cta}
+              {s.cta}
             </SideKey>
-            {state && (
-              <p className="plate-state pixel" data-mode={mode}>
+            {done && (
+              <p className="plate-state pixel" data-mode="toured">
                 <i aria-hidden />
-                {state}
+                Tour done, straight in
               </p>
             )}
             {TOURS_READY[side] &&
-              (mode === "story" ? (
+              (done ? (
                 <button type="button" className="split-skip" onClick={() => pick(side, "start")}>
-                  Start over with the tour
+                  Take the tour again
                 </button>
               ) : (
                 <button type="button" className="split-skip" onClick={() => pick(side, "explore")}>

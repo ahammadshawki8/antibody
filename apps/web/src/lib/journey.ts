@@ -46,8 +46,6 @@ type JourneyState = {
   loaded: boolean;
 };
 
-const KEY = "antibody.journey.v1";
-
 export const useJourney = create<JourneyState>(() => ({
   reached: 0,
   exploring: false,
@@ -59,29 +57,19 @@ export const useJourney = create<JourneyState>(() => ({
   loaded: false,
 }));
 
-function save() {
-  const { reached, exploring } = useJourney.getState();
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ reached, exploring }));
-  } catch {
-    // Storage can be refused; the journey then lasts for this visit only.
-  }
-}
+/** What earlier builds kept in this browser. Nothing is carried between loads now, so it is cleared once. */
+const OLD_KEYS = ["antibody.side.v1", "antibody.tour.v1", "antibody.journey.v1", "antibody.operation.v1", "antibody.opening.v1", "antibody.opening.v2"];
 
+/** Every load of the platform starts from zero: no side, no tour, no story, no operation carried over. */
 export function loadJourney() {
-  // The red seat's own progress is read first, so nothing played forward is written over it.
   loadOperation();
   if (useJourney.getState().loaded) return;
-  let reached: Beat = 0;
-  let exploring = false;
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as { reached?: unknown; exploring?: unknown } | null;
-    if (typeof raw?.reached === "number" && raw.reached >= 0 && raw.reached <= 5) reached = Math.floor(raw.reached) as Beat;
-    exploring = raw?.exploring === true;
+    for (const k of OLD_KEYS) localStorage.removeItem(k);
   } catch {
-    // A first visit, or storage we cannot read.
+    // Storage we cannot touch holds nothing of ours.
   }
-  useJourney.setState({ reached, exploring, loaded: true });
+  useJourney.setState({ loaded: true });
 }
 
 export const other = (side: Side): Side => (side === "blue" ? "red" : "blue");
@@ -119,8 +107,7 @@ export function noteProgress() {
   const now = side === "blue" ? blueBeat() : redBeat();
   if (now > j.reached) {
     useJourney.setState({ reached: now });
-    save();
-  }
+    }
 }
 
 /** What the red side's first lie said, when it was planted while the visitor sat on the blue side. */
@@ -168,13 +155,12 @@ export function resetWorld() {
   usePlayback.setState({ t: SHIFT_START, lens: null, drive: null, rush: null, selection: null, hovered: null, speed: 1 });
   usePlayback.setState({ playing: true });
   useJourney.setState({ reached: 0, probe: null, blueOnly: null });
-  save();
 }
 
 /** What the split asked for, done once its flood covers the screen: a tour from the top starts the story over. */
 let entry: { side: Side; how: "start" | "explore" } | null = null;
-export function planEntry(side: Side, how: "start" | "resume" | "explore") {
-  entry = how === "resume" ? null : { side, how };
+export function planEntry(side: Side, how: "start" | "explore") {
+  entry = { side, how };
 }
 export function beginPlannedEntry() {
   const e = entry;
@@ -188,7 +174,6 @@ export function beginPlannedEntry() {
 /** Whose story this is from now on. */
 export function setExploring(exploring: boolean) {
   useJourney.setState({ exploring });
-  save();
 }
 
 /**
@@ -225,9 +210,12 @@ export function switchSides(tour = false) {
 
 /** Under the flood: sit in the other seat, played forward. Returns where to go. */
 export function landOn(to: Side, tour: boolean): string {
-  if (touring()) endTour();
+  const fromTour = touring();
+  if (fromTour) endTour();
   chooseSide(to);
   if (!tour) {
+    // From a finished tour's doors the story starts over, as exploring after a tour does.
+    if (fromTour) resetWorld();
     setExploring(true);
     if (to === "blue") advanceBlue(useJourney.getState().reached);
     else advanceRed(useJourney.getState().reached);
@@ -238,12 +226,14 @@ export function landOn(to: Side, tour: boolean): string {
 
 export const endTransfer = () => useJourney.setState({ transfer: null });
 
-/** Back to the split, with nothing kept: no tour, no story, no side. The call sign stays theirs. */
+/**
+ * Back to the split with the story and the operation started over. Tours already finished stay finished, so the
+ * split sends those sides straight in; a tour half done starts again from the top. The call sign stays.
+ */
 export function restartJourney() {
   forgetTour();
   resetWorld();
   useJourney.setState({ exploring: false, arrival: null, transfer: null, restarting: false });
-  save();
   leaveSide();
   film.skip = true;
   useShift.setState({ intro: "boot", beat: "dark", dive: null, rippleAt: null });

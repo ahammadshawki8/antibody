@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, animate, motion } from "motion/react";
 import { SHIFT_START, TITLE_UNTIL } from "@/lib/case";
 import { FILM, LIGHT, RING_LEAD, beatOf, film, filmMs, filmScreen, filmTimes } from "@/lib/film";
@@ -8,7 +9,7 @@ import { useShift } from "@/lib/shift";
 import { getWorld, usePlayback } from "@/lib/store";
 import { canDraw, reducedMotion } from "@/lib/go";
 import { hash } from "@/lib/pixels";
-import { loadSide, type Side } from "@/lib/side";
+import { leaveSide, loadSide, type Side } from "@/lib/side";
 import { panAt, play, sideDrones, waiting } from "@/lib/sound";
 import { BrandMark, MARK } from "./Brand";
 import { DECODE, NOISE } from "./Decode";
@@ -42,8 +43,9 @@ function toSplit(cut: boolean) {
 /**
  * The opening (Plan 7.4): the film "The Drop" whenever the home page is opened, then the split, where the
  * visitor picks a side. Any click or key skips the film, and the split says what is saved on each side.
- * Reduced motion and a browser without WebGL land on the split. Landing on another screen first skips both;
- * moving between screens never plays it again. Restarting the journey goes back to the split, not the film.
+ * Reduced motion and a browser without WebGL land on the split. Nothing is kept between loads, so a page
+ * opened straight from its address goes to the opening too; moving between screens never plays it again.
+ * Restarting the journey goes back to the split, not the film.
  */
 export function Intro({ home }: { home: boolean }) {
   const intro = useShift((s) => s.intro);
@@ -59,9 +61,21 @@ export function Intro({ home }: { home: boolean }) {
     loadJourney();
   }, []);
 
-  // Landing on another screen first: no opening, the story just runs.
+  // Every load of the platform starts from zero, so a page opened straight from its address starts at the
+  // opening too: nothing is kept that it could pick up from.
+  const router = useRouter();
   useEffect(() => {
-    if (home || useShift.getState().intro === "done") return;
+    if (home || useShift.getState().intro !== "boot") return;
+    leaveSide();
+    router.replace("/");
+    // Once, for the page this visit opened on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Leaving home while the film or the split is up (the browser's back button): no opening, the story runs.
+  useEffect(() => {
+    const { intro } = useShift.getState();
+    if (home || intro === "done" || intro === "boot") return;
     useShift.setState({ intro: "done" });
     usePlayback.setState({ lens: null, playing: true });
   }, [home]);

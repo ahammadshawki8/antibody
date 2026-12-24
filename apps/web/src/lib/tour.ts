@@ -142,6 +142,8 @@ type Saved = { side: Side; step: number; done: boolean; reported?: number | null
 type TourState = {
   /** The tour running, if any. */
   tour: Tour | null;
+  /** Tours played to their last step in this visit. A restart keeps them: it starts the story over, not the tours. */
+  finished: Partial<Record<Side, true>>;
   /** Index into its steps. Equal to their count once the debrief is up. */
   step: number;
   marks: Marks;
@@ -149,49 +151,27 @@ type TourState = {
   loaded: boolean;
 };
 
-const KEY = "antibody.tour.v1";
+export const useTour = create<TourState>(() => ({ tour: null, finished: {}, step: 0, marks: {}, saved: null, loaded: false }));
 
-export const useTour = create<TourState>(() => ({ tour: null, step: 0, marks: {}, saved: null, loaded: false }));
-
+/** Where the running tour is, for this visit only: every load of the platform starts from zero. */
 function save(saved: Saved) {
   const { reportedAt, containedMs } = useShift.getState();
-  saved = { ...saved, reported: reportedAt === null ? null : Date.now() - reportedAt, contained: containedMs };
-  useTour.setState({ saved });
-  try {
-    localStorage.setItem(KEY, JSON.stringify(saved));
-  } catch {
-    // Storage can be refused; the tour then lasts for this visit only.
-  }
+  useTour.setState({ saved: { ...saved, reported: reportedAt === null ? null : Date.now() - reportedAt, contained: containedMs } });
 }
 
-/** Reads the last tour from this browser. Client only, once. */
 export function loadTour() {
   if (useTour.getState().loaded) return;
-  let saved: Saved | null = null;
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Saved> | null;
-    const ms = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
-    if ((raw?.side === "blue" || raw?.side === "red") && typeof raw.step === "number" && raw.step >= 0 && typeof raw.done === "boolean")
-      saved = { side: raw.side, step: Math.floor(raw.step), done: raw.done, reported: ms(raw.reported), contained: ms(raw.contained) };
-  } catch {
-    // A first visit, or storage we cannot read.
-  }
-  useTour.setState({ saved, loaded: true });
+  useTour.setState({ saved: null, loaded: true });
 }
 
 /** The tour a side choice asked for, started once the split has gone. */
 let planned: { tour: Tour; from: number } | null = null;
 
-/**
- * At the split. "start" plays the side's tour from the top; "resume" carries on from where this
- * browser left it (or starts it, if it was never played); "none" explores without one.
- */
-export function planTour(tour: Tour | null, side: Side, how: "start" | "resume" | "none") {
+/** At the split, or a door to the other side's tour: "start" plays the side's tour from the top; "none" explores without one. */
+export function planTour(tour: Tour | null, side: Side, how: "start" | "none") {
   planned = null;
   if (!tour || !TOURS_READY[side] || how === "none") return;
-  const { saved } = useTour.getState();
-  if (how === "start" || saved?.side !== side) planned = { tour, from: 0 };
-  else if (!saved.done) planned = { tour, from: Math.min(saved.step, tour.steps.length) };
+  planned = { tour, from: 0 };
 }
 
 /** Whether a tour is waiting for the split to go, and for which side. */
@@ -236,21 +216,20 @@ export function endTour() {
   holdStory(null);
   if (!tour) return;
   // The debrief was the case report; it does not open again by itself.
-  if (step >= tour.steps.length) useShift.setState({ reportSeen: true });
-  useTour.setState({ tour: null, marks: {} });
+  const done = step >= tour.steps.length;
+  if (done) useShift.setState({ reportSeen: true });
+  useTour.setState((s) => ({ tour: null, marks: {}, finished: done ? { ...s.finished, [tour.side]: true } : s.finished }));
   save({ side: tour.side, step, done: true });
 }
 
-/** Restarting the journey: no tour running, none saved, so the split offers every tour from the top. */
+/** Restarting the journey: no tour running and none half done. Tours already finished stay finished. */
 export function forgetTour() {
   holdStory(null);
   planned = null;
-  useTour.setState({ tour: null, step: 0, marks: {}, saved: null });
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    // Nothing was kept.
-  }
+  // A restart from the debrief or the war record: that tour was played to the end.
+  const { tour, step } = useTour.getState();
+  const done = tour !== null && step >= tour.steps.length;
+  useTour.setState((s) => ({ tour: null, step: 0, marks: {}, saved: null, finished: done ? { ...s.finished, [tour.side]: true } : s.finished }));
 }
 
 /** A tour whose last step is done: its debrief or closing line is up. */

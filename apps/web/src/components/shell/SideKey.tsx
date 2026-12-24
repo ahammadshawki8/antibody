@@ -133,7 +133,7 @@ export function SideKey({
         <canvas ref={canvas} className="key-dither" aria-hidden />
         <span className="key-top" aria-hidden>
           <i className="key-led" />
-          <span className="key-enter" hidden={!hint}>
+          <span className="key-enter" hidden={!hint} aria-hidden>
             Enter
             <svg viewBox="0 0 12 10" width="12" height="10" aria-hidden>
               <path d="M10.5 1v4.5H2M4.5 3 2 5.5 4.5 8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
