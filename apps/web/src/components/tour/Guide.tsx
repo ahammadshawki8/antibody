@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Eye, Hand, Keyboard, MousePointerClick, Move3d } from "lucide-react";
 import { clock } from "@/lib/clock";
+import { MainMove, Move } from "@/components/shell/NextMoves";
 import { useArmsRace, useStoryIndex } from "@/lib/data";
 import { canDraw, diveTo, reducedMotion } from "@/lib/go";
 import { beginExploring, setExploring, switchSides } from "@/lib/journey";
@@ -16,6 +17,7 @@ import { play } from "@/lib/sound";
 import { getWorld, usePlayback, useWorld } from "@/lib/store";
 import { endTour, mark, nextStep, useTour, type Gesture, type Hand as HandApi, type Target, type Tour, type TourCtx } from "@/lib/tour";
 import { holdStory, listen, orbit } from "@/lib/tourBus";
+import { RED_TOUR } from "@/lib/tours/red";
 import { findShown } from "./aim";
 import { Buddy, type Aim, type Dock, type Pose } from "./Buddy";
 import { Spotlight } from "./Spotlight";
@@ -480,18 +482,13 @@ function Debrief({ go }: { go: (href: string) => void }) {
         {pulls > 0 && <li>{pulls === 1 ? "You found it on the first pull." : `You found it on pull ${pulls}.`}</li>}
         {called && <li>{called}</li>}
       </ul>
-      <div className="debrief-doors">
-        <button type="button" className="debrief-door" onClick={explore}>
-          <b>Explore on your own</b>
-          <span>The shift starts over, no guide. Switch sides any time.</span>
-          <ArrowRight size={14} aria-hidden />
-        </button>
-        <button type="button" className="debrief-door" data-side="red" onClick={() => switchSides(true)}>
-          <b>Red team tour</b>
-          <span>Plant the lie yourself, with Jinx</span>
-          <ArrowRight size={14} aria-hidden />
-        </button>
-      </div>
+      <nav className="moves" aria-label="Where next">
+        <MainMove side="blue" legend="Explore" note="A fresh shift, no guide" onPress={explore} />
+        <p className="moves-or" aria-hidden>
+          or
+        </p>
+        <Move side="red" glyph="jinx" title="Red team tour" spec={`${RED_TOUR.steps.length} steps`} line="Plant the lie yourself, with Jinx" onPress={() => switchSides(true)} />
+      </nav>
     </div>
   );
 }

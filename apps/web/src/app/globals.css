@@ -8291,8 +8291,7 @@ a.taught-link {
   text-underline-offset: 3px;
 }
 .talk-go:focus-visible,
-.talk-leave:focus-visible,
-.debrief-door:focus-visible {
+.talk-leave:focus-visible {
   outline: 2px solid var(--blue-text);
   outline-offset: 2px;
 }
@@ -8327,55 +8326,6 @@ a.taught-link {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.debrief-doors {
-  display: grid;
-  gap: 6px;
-}
-.debrief-door {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 8px;
-  padding: 9px 11px;
-  border: 1px solid color-mix(in srgb, var(--blue) 30%, var(--line));
-  border-radius: 10px;
-  background: rgb(4 6 10 / 0.4);
-  color: var(--text-hi);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out);
-}
-.debrief-door b {
-  font-size: 14px;
-  font-weight: 600;
-}
-.debrief-door span {
-  grid-column: 1;
-  font-size: 12px;
-  color: var(--text-mid);
-}
-.debrief-door svg {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-  color: var(--blue-text);
-  transition: translate var(--dur-fast) var(--ease-out);
-}
-.debrief-door:hover {
-  border-color: var(--blue);
-}
-.debrief-door:hover svg {
-  translate: 3px 0;
-}
-/* The other side's tour: its door in its own colour. */
-.debrief-door[data-side="red"] {
-  border-color: color-mix(in srgb, var(--red) 32%, var(--line));
-}
-.debrief-door[data-side="red"] svg {
-  color: var(--red-text);
-}
-.debrief-door[data-side="red"]:hover {
-  border-color: var(--red-text);
 }
 .debrief > .talk-go {
   justify-self: start;
@@ -9365,8 +9315,7 @@ a.taught-link {
 .op-way:focus-visible,
 .op-send:focus-visible,
 .op-rail-range:focus-visible,
-.op-feed-skip:focus-visible,
-.op-record-door:focus-visible {
+.op-feed-skip:focus-visible {
   outline: 2px solid var(--red-text);
   outline-offset: 2px;
 }
@@ -10211,94 +10160,19 @@ body:has(.op-feed) .bud-layer {
 }
 /* Without doors (the guide has them) the last line signs off at the foot of the card. */
 .op-record-end {
-  margin: 20px 0 0;
+  margin: auto 0 0;
+  padding-top: 16px;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-read);
   text-wrap: pretty;
 }
-/* The way on: two doors, one to each place a red player can go next, and a quiet way to run it again. */
+/* The way on: the main key and the cartridges (see "Ways on" below), across the foot of the record. */
 .op-record-doors {
   grid-column: 1 / -1;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin-top: 20px;
+  margin-top: 18px;
   padding-top: 16px;
   border-top: 1px solid var(--line-soft);
-}
-.op-record-door {
-  display: grid;
-  grid-template-columns: 1fr 14px;
-  grid-template-rows: auto auto;
-  align-items: center;
-  column-gap: 10px;
-  padding: 9px 12px 10px 13px;
-  border: 1px solid rgb(255 122 147 / 0.3);
-  border-radius: 8px;
-  background: rgb(255 45 85 / 0.07);
-  color: var(--text-hi);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    background var(--dur-fast) var(--ease-out),
-    scale var(--dur-fast) var(--ease-out);
-}
-.op-record-door b {
-  font-size: 14px;
-  font-weight: 600;
-}
-.op-record-door span {
-  grid-row: 2;
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: var(--text-mid);
-}
-.op-record-door svg {
-  grid-row: 1 / span 2;
-  grid-column: 2;
-  color: var(--red-text);
-  transition: translate var(--dur-fast) var(--ease-out);
-}
-.op-record-door:hover {
-  border-color: var(--red-text);
-  background: rgb(255 45 85 / 0.14);
-}
-.op-record-door:hover svg {
-  translate: 3px 0;
-}
-.op-record-door:active {
-  scale: 0.99;
-}
-.op-record-door[data-blue="true"] {
-  border-color: rgb(124 184 255 / 0.3);
-  background: rgb(47 134 255 / 0.07);
-}
-.op-record-door[data-blue="true"] b,
-.op-record-door[data-blue="true"] svg {
-  color: var(--blue-text);
-}
-.op-record-door[data-blue="true"]:hover {
-  border-color: var(--blue-text);
-  background: rgb(47 134 255 / 0.14);
-}
-.op-record-door[data-primary="true"] {
-  border-color: transparent;
-  background: var(--red-key);
-}
-.op-record-door[data-primary="true"] b,
-.op-record-door[data-primary="true"] svg {
-  color: #fff;
-}
-.op-record-door[data-primary="true"] span {
-  color: rgb(255 255 255 / 0.86);
-}
-.op-record-door[data-primary="true"]:hover {
-  border-color: transparent;
-  background: var(--red-key-hi);
 }
 
 /* ---- The top bar on the red side: the operation's name and acts, or the range's, in place of the blue screens. ---- */
@@ -10660,28 +10534,8 @@ body:has(.op-feed) .bud-layer {
 .bud-layer[data-side="red"] .talk-go:hover:not(:disabled) {
   background: var(--red-key-hi);
 }
-.bud-layer[data-side="red"] :is(.talk-go, .talk-leave, .debrief-door):focus-visible {
+.bud-layer[data-side="red"] :is(.talk-go, .talk-leave):focus-visible {
   outline-color: var(--red-text);
-}
-.bud-layer[data-side="red"] .debrief-door {
-  border-color: color-mix(in srgb, var(--red) 32%, var(--line));
-  border-radius: 6px;
-}
-.bud-layer[data-side="red"] .debrief-door svg {
-  color: var(--red-text);
-}
-.bud-layer[data-side="red"] .debrief-door:hover {
-  border-color: var(--red);
-}
-.bud-layer[data-side="red"] .debrief-door[data-blue="true"] {
-  border-color: color-mix(in srgb, var(--blue) 34%, var(--line));
-}
-.bud-layer[data-side="red"] .debrief-door[data-blue="true"] b,
-.bud-layer[data-side="red"] .debrief-door[data-blue="true"] svg {
-  color: var(--blue-text);
-}
-.bud-layer[data-side="red"] .debrief-door[data-blue="true"]:hover {
-  border-color: var(--blue);
 }
 @media (prefers-reduced-motion: reduce) {
   .jinx {
@@ -11025,31 +10879,6 @@ body:has(.op-feed) .bud-layer {
   color: var(--text-mid);
   font-size: 13px;
 }
-.pxd-stake {
-  display: grid;
-  margin: 14px 0 0;
-  border-top: 1px dashed var(--line);
-}
-.pxd-stake > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 8px 0;
-  border-bottom: 1px dashed var(--line);
-}
-.pxd-stake dt {
-  color: var(--text-mid);
-  font-size: 13px;
-}
-.pxd-stake dd {
-  margin: 0;
-  color: var(--text-hi);
-  font-family: "Departure Mono", monospace;
-  font-size: 12px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  -webkit-font-smoothing: none;
-}
 .pxd-actions {
   display: flex;
   justify-content: flex-end;
@@ -11252,5 +11081,277 @@ body:has(.op-feed) .bud-layer {
     top: auto;
     bottom: 16px;
     right: 16px;
+  }
+}
+
+/* ==========================================================================
+   Ways on, at the end of a tour (Plan 7.7): the split's hardware key for the way most people take, and pixel
+   cartridges for the rest. A cartridge powers on when pointed at: its side's colour sweeps across it in an
+   ordered dither, its glyph lights row by row from the bottom, its LED comes on and its keycap goes to colour.
+   ========================================================================== */
+.moves {
+  display: grid;
+  gap: 10px;
+}
+.move-main {
+  --side: var(--blue);
+  --side-text: var(--blue-text);
+}
+.move-main[data-side="red"] {
+  --side: var(--red);
+  --side-text: var(--red-text);
+}
+.move-main .key {
+  margin-top: 0;
+}
+.move-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--side-text);
+  font-family: "Departure Mono", monospace;
+  font-size: 11px;
+  letter-spacing: 1px;
+  line-height: 1.3;
+  text-transform: uppercase;
+  -webkit-font-smoothing: none;
+}
+.move-note i {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  background: var(--side-text);
+  box-shadow: 0 0 6px var(--side);
+}
+/* Between the key and the cartridges: a hardware divider with the word on it. */
+.moves-or {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-mid);
+  font-family: "Departure Mono", monospace;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  line-height: 1;
+  text-transform: uppercase;
+  -webkit-font-smoothing: none;
+}
+.moves-or::before,
+.moves-or::after {
+  content: "";
+  height: 1px;
+  background: repeating-linear-gradient(to right, var(--line) 0 3px, transparent 3px 6px);
+}
+.moves-more {
+  display: grid;
+  gap: 8px;
+}
+/* On the war record: the key on the left, the cartridges stacked on the right; side by side with no key. */
+.op-record-doors.moves {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: center;
+  gap: 18px;
+}
+.op-record-doors.moves[data-toured="false"] .moves-more {
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+}
+
+.move {
+  --side: var(--blue);
+  --side-text: var(--blue-text);
+  --side-deep: var(--blue-deep);
+  --cut: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px));
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 7px 9px 7px 7px;
+  color: var(--text-hi);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: filter 0.3s var(--ease-out);
+}
+.move[data-side="red"] {
+  --side: var(--red);
+  --side-text: var(--red-text);
+  --side-deep: var(--red-deep);
+}
+/* The edge is the plate itself showing round a fill one pixel in, so the stepped corners keep their line. */
+.move-bg {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background: color-mix(in srgb, var(--side) 40%, var(--line));
+  clip-path: var(--cut);
+  transition: background 0.25s var(--ease-out);
+}
+.move-bg::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  background: rgb(5 7 11);
+  clip-path: var(--cut);
+}
+.move-dither {
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  opacity: 0.2;
+  image-rendering: pixelated;
+  clip-path: var(--cut);
+}
+.move[data-hot="true"] {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--side) 30%, transparent));
+}
+.move[data-hot="true"] .move-bg {
+  background: var(--side-text);
+}
+/* The glyph in a recessed well, 3 px a pixel so it stays sharp. */
+.move-tile {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 3px;
+  background: #020305;
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.95), inset 0 0 0 1px color-mix(in srgb, var(--side) 26%, transparent);
+}
+.move-glyph {
+  width: 33px;
+  height: 33px;
+  fill: color-mix(in srgb, var(--side-text) 72%, var(--ink-3));
+  transition: fill 0.2s var(--ease-out), filter 0.2s var(--ease-out);
+}
+.move-glyph [data-eye] {
+  fill: color-mix(in srgb, #fff 70%, var(--ink-3));
+}
+.move[data-hot="true"] .move-glyph {
+  fill: var(--side-text);
+  filter: drop-shadow(0 0 3px var(--side));
+}
+.move[data-hot="true"] .move-glyph rect {
+  animation: glyph-boot 0.36s steps(1) both;
+  animation-delay: calc(var(--r) * 26ms);
+}
+.move[data-hot="true"] .move-glyph [data-eye] {
+  fill: #fff;
+  animation: glyph-boot 0.36s steps(1) both calc(var(--r) * 26ms), glyph-blink 2.6s steps(1) 1s infinite;
+}
+@keyframes glyph-boot {
+  0% { opacity: 0.12; }
+  50% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+@keyframes glyph-blink {
+  0%, 92% { opacity: 1; }
+  94% { opacity: 0; }
+  96% { opacity: 1; }
+}
+.move-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.move-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.move-head b {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.move-spec {
+  flex: none;
+  color: var(--side-text);
+  font-family: "Departure Mono", monospace;
+  font-size: 10.5px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  -webkit-font-smoothing: none;
+}
+.move-line {
+  color: var(--text-mid);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.move[data-hot="true"] .move-line {
+  color: var(--text-read);
+}
+/* A keycap in its well: pale, with a front face that turns to the side's colour, and real travel. */
+.move-cap {
+  padding: 3px;
+  border-radius: 6px;
+  background: #020305;
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.95), inset 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+.move-cap > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding-bottom: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, #e6ebf0, #cdd4dc);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 -3px 0 #8d97a3;
+  color: #070a0f;
+  transition: translate 0.07s var(--ease-out), box-shadow 0.25s var(--ease-out);
+}
+.move-cap i {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 4px;
+  height: 4px;
+  background: #6f7a86;
+  transition: background 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+}
+.move-cap svg {
+  transition: translate 0.2s var(--ease-out);
+}
+.move[data-hot="true"] .move-cap > span {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 -3px 0 var(--side-deep);
+}
+.move[data-hot="true"] .move-cap i {
+  background: #fff;
+  box-shadow: 0 0 3px #fff, 0 0 8px var(--side);
+}
+.move[data-hot="true"] .move-cap svg {
+  translate: 2px 0;
+}
+.move:active .move-cap > span {
+  translate: 0 2px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 -1px 0 var(--side-deep);
+}
+.move:focus-visible {
+  outline: 2px solid var(--side-text);
+  outline-offset: 3px;
+}
+/* In the guide's bubble the key keeps to the bubble's width. */
+.debrief .moves {
+  margin-top: 4px;
+}
+@media (max-width: 900px) {
+  .op-record-doors.moves {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .move[data-hot="true"] .move-glyph rect,
+  .move[data-hot="true"] .move-glyph [data-eye] {
+    animation: none;
   }
 }

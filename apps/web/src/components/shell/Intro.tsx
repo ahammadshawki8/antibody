@@ -43,7 +43,7 @@ function toSplit(cut: boolean) {
  * The opening (Plan 7.4): the film "The Drop" whenever the home page is opened, then the split, where the
  * visitor picks a side. Any click or key skips the film, and the split says what is saved on each side.
  * Reduced motion and a browser without WebGL land on the split. Landing on another screen first skips both;
- * moving between screens never plays it again. Restarting the journey does.
+ * moving between screens never plays it again. Restarting the journey goes back to the split, not the film.
  */
 export function Intro({ home }: { home: boolean }) {
   const intro = useShift((s) => s.intro);
@@ -68,8 +68,10 @@ export function Intro({ home }: { home: boolean }) {
 
   useEffect(() => {
     if (!home || intro !== "boot") return;
-    if (reducedMotion() || !canDraw()) toSplit(true);
-    else useShift.setState({ intro: "film", beat: "dark" });
+    if (reducedMotion() || !canDraw() || film.skip) {
+      film.skip = false;
+      toSplit(true);
+    } else useShift.setState({ intro: "film", beat: "dark" });
   }, [home, intro]);
 
   useEffect(() => {

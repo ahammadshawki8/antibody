@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { SHIFT_START } from "./case";
+import { film } from "./film";
 import { addBreak, burn, countAttempt, learn, loadOperation, opTimes, past, resetOperation, setStage, useOperation, type Stage } from "./operation";
 import { caseTimes, gateAt, resetShift, useShift } from "./shift";
 import { chooseSide, leaveSide, useSide, type Side } from "./side";
@@ -237,13 +238,14 @@ export function landOn(to: Side, tour: boolean): string {
 
 export const endTransfer = () => useJourney.setState({ transfer: null });
 
-/** Back to the opening, with nothing kept: no tour, no story, no side. The call sign stays theirs. */
+/** Back to the split, with nothing kept: no tour, no story, no side. The call sign stays theirs. */
 export function restartJourney() {
   forgetTour();
   resetWorld();
   useJourney.setState({ exploring: false, arrival: null, transfer: null, restarting: false });
   save();
   leaveSide();
+  film.skip = true;
   useShift.setState({ intro: "boot", beat: "dark", dive: null, rippleAt: null });
   usePlayback.setState({ t: 0, playing: false });
 }

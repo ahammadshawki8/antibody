@@ -69,7 +69,8 @@ export const LIGHT: Array<{ id: string; at: number; note: number }> = (() => {
 })();
 
 /** The film's own clock. Null while it is not running. */
-export const film = { start: null as number | null };
+/** `start` is the film's clock; `skip` sends the next opening straight to the split (a restarted journey). */
+export const film = { start: null as number | null, skip: false };
 export const filmMs = () => (film.start === null ? -1 : performance.now() - film.start);
 
 /** How brightly the blue beat lights one crystal now, 0 to 1. */

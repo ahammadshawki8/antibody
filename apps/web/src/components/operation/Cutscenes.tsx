@@ -4,8 +4,9 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, NotebookPen } from "lucide-react";
+import { NotebookPen } from "lucide-react";
 import { attackFamily } from "@antibody/contracts/mock";
+import { MainMove, Move } from "@/components/shell/NextMoves";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { reducedMotion } from "@/lib/go";
 import { beginExploring, setExploring, switchSides } from "@/lib/journey";
@@ -14,6 +15,7 @@ import { useSide } from "@/lib/side";
 import { play } from "@/lib/sound";
 import { usePlayback } from "@/lib/store";
 import { endTour, useTour } from "@/lib/tour";
+import { BLUE_TOUR } from "@/lib/tours/blue";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -184,7 +186,6 @@ export function WarRecord() {
             </ol>
           </figure>
         )}
-        <p className="op-record-end">Every break you landed taught their gate. Its classifier was retrained on you.</p>
       </div>
 
       <div className="op-record-side">
@@ -201,26 +202,22 @@ export function WarRecord() {
             </ol>
           </section>
         )}
+        <p className="op-record-end">Every break you landed taught their gate. Its classifier was retrained on you.</p>
       </div>
 
-      <nav className="op-record-doors" aria-label="Where next" data-toured={toured}>
-        {toured && (
-          <button type="button" className="op-record-door" data-primary="true" onClick={explore}>
-            <b>Explore on your own</b>
-            <span>The operation starts over, no guide. Switch sides any time</span>
-            <ArrowRight size={14} aria-hidden />
-          </button>
-        )}
-        <button type="button" className="op-record-door" data-blue="true" onClick={() => switchSides(toured)}>
-          <b>{toured ? "Blue team tour" : "Switch sides"}</b>
-          <span>{toured ? "Catch your own lie, with Iggy" : "Play the blue team, from where the story is now"}</span>
-          <ArrowRight size={14} aria-hidden />
-        </button>
-        <button type="button" className="op-record-door" onClick={toRange}>
-          <b>Open range</b>
-          <span>Anything goes, against a guard that learned from you</span>
-          <ArrowRight size={14} aria-hidden />
-        </button>
+      <nav className="moves op-record-doors" aria-label="Where next" data-toured={toured}>
+        {toured && <MainMove side="red" legend="Explore" note="A fresh operation, no guide" onPress={explore} />}
+        <div className="moves-more">
+          <Move
+            side="blue"
+            glyph={toured ? "iggy" : "switch"}
+            title={toured ? "Blue team tour" : "Switch sides"}
+            spec={toured ? `${BLUE_TOUR.steps.length} steps` : "Live"}
+            line={toured ? "Catch your own lie, with Iggy" : "Play blue from where the story is"}
+            onPress={() => switchSides(toured)}
+          />
+          <Move side="red" glyph="range" title="Open range" spec="Free play" line="Anything goes against their guard" onPress={toRange} />
+        </div>
       </nav>
     </motion.section>
   );

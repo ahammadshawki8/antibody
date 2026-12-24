@@ -11,44 +11,25 @@ const CELL = 3;
 const SWEEP_MS = 420;
 
 /**
- * A side's way in, as a hardware key: a pale cap with a lit pixel LED in its side's colour, the action on
- * it in pixel type, and real travel when pressed. While its half leans forward the side's colour sweeps
- * across the cap in an ordered dither and the ENTER legend lights, because Enter is what presses it.
+ * A side's colour sweeping across a surface in an ordered dither, towards `level` (0 bare, 1 covered). The
+ * canvas is sized from its box once; `instant` starts it at its level instead of sweeping in.
  */
-export function SideKey({
-  side,
-  armed,
-  pressed,
-  small = false,
-  children,
-  buttonRef,
-  ...rest
-}: {
-  side: Side;
-  armed: boolean;
-  pressed: boolean;
-  /** The top bar's key: one row, its LED always lit, and a third of the cap already in its side's colour. */
-  small?: boolean;
-  children: React.ReactNode;
-  buttonRef?: (el: HTMLButtonElement | null) => void;
-} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "type" | "className">) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const rest0 = small ? 0.34 : 0;
-  const want = useRef(armed ? 1 : rest0);
+export function useSweep(canvas: React.RefObject<HTMLCanvasElement | null>, side: Side, level: number, instant = false) {
+  const want = useRef(level);
   const wake = useRef<() => void>(() => {});
 
   useEffect(() => {
-    want.current = armed || pressed ? 1 : rest0;
+    want.current = level;
     wake.current();
-  }, [armed, pressed, rest0]);
+  }, [level]);
 
   useEffect(() => {
     const cv = canvas.current;
     if (!cv) return;
     const ctx = cv.getContext("2d")!;
     const box = cv.getBoundingClientRect();
-    const cols = Math.ceil(box.width / CELL);
-    const rows = Math.ceil(box.height / CELL);
+    const cols = Math.max(1, Math.ceil(box.width / CELL));
+    const rows = Math.max(1, Math.ceil(box.height / CELL));
     cv.width = cols;
     cv.height = rows;
     const img = ctx.createImageData(cols, rows);
@@ -56,7 +37,7 @@ export function SideKey({
     const fill = side === "blue" ? PX.blue : PX.red;
     const edge = side === "blue" ? PX.blueText : PX.redText;
     const band = 9;
-    let at = reducedMotion() || small ? want.current : 0;
+    let at = reducedMotion() || instant ? want.current : 0;
     let raf = 0;
     let before = 0;
     const draw = () => {
@@ -102,7 +83,39 @@ export function SideKey({
       cancelAnimationFrame(raf);
       wake.current = () => {};
     };
-  }, [side, small]);
+    // The canvas and the side set up the drawing; the level only moves it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [side, instant]);
+}
+
+/**
+ * A side's way in, as a hardware key: a pale cap with a lit pixel LED in its side's colour, the action on
+ * it in pixel type, and real travel when pressed. While its half leans forward the side's colour sweeps
+ * across the cap in an ordered dither and the ENTER legend lights, because Enter is what presses it.
+ */
+export function SideKey({
+  side,
+  armed,
+  pressed,
+  small = false,
+  hint = true,
+  children,
+  buttonRef,
+  ...rest
+}: {
+  side: Side;
+  armed: boolean;
+  pressed: boolean;
+  /** The top bar's key: one row, its LED always lit, and a third of the cap already in its side's colour. */
+  small?: boolean;
+  /** Whether the ENTER legend lights with the key: only where Enter would press it. */
+  hint?: boolean;
+  children: React.ReactNode;
+  buttonRef?: (el: HTMLButtonElement | null) => void;
+} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "type" | "className">) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const rest0 = small ? 0.34 : 0;
+  useSweep(canvas, side, armed || pressed ? 1 : rest0, small);
 
   if (small)
     return (
@@ -120,7 +133,7 @@ export function SideKey({
         <canvas ref={canvas} className="key-dither" aria-hidden />
         <span className="key-top" aria-hidden>
           <i className="key-led" />
-          <span className="key-enter">
+          <span className="key-enter" hidden={!hint}>
             Enter
             <svg viewBox="0 0 12 10" width="12" height="10" aria-hidden>
               <path d="M10.5 1v4.5H2M4.5 3 2 5.5 4.5 8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />

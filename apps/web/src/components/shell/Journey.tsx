@@ -22,7 +22,7 @@ import {
   type Arrival,
   type Beat,
 } from "@/lib/journey";
-import { ACTS, actOf, useOperation } from "@/lib/operation";
+import { useOperation } from "@/lib/operation";
 import { reducedMotion } from "@/lib/go";
 import { useShift } from "@/lib/shift";
 import { SIDES, useSide, type Side } from "@/lib/side";
@@ -233,31 +233,13 @@ function Note({ arrival }: { arrival: Arrival }) {
   );
 }
 
-/** What a restart would throw away, said plainly, so nobody loses progress by surprise. */
-function useAtStake() {
-  const tour = useTour((s) => s.tour);
-  const step = useTour((s) => s.step);
-  const saved = useTour((s) => s.saved);
-  const exploring = useJourney((s) => s.exploring);
-  const reached = useJourney((s) => s.reached);
-  const stage = useOperation((s) => s.stage);
-  const side = useSide((s) => s.side);
-  const rows: Array<{ k: string; v: string }> = [];
-  if (tour) rows.push({ k: `${SIDES[tour.side].team} tour`, v: step >= tour.steps.length ? "Finished" : `Step ${step + 1} of ${tour.steps.length}` });
-  else if (saved && !saved.done) rows.push({ k: `${SIDES[saved.side].team} tour`, v: `Saved at step ${saved.step + 1}` });
-  if (exploring && !tour) rows.push({ k: "Your story", v: reached ? `At ${BEATS[reached - 1]}` : "Just started" });
-  if (side === "red" && !tour && stage !== "plant") rows.push({ k: "Operation", v: stage === "record" ? "War record" : `Act ${actOf(stage)}, ${ACTS[actOf(stage) - 1]!.name}` });
-  return rows;
-}
-
 function RestartDialog({ onConfirm }: { onConfirm: () => void }) {
-  const rows = useAtStake();
   const cancel = () => useJourney.setState({ restarting: false });
   return (
     <PixelDialog
       tone="red"
       tag="Restart"
-      title="Restart the journey?"
+      title="Start over?"
       onCancel={cancel}
       actions={
         <>
@@ -271,18 +253,7 @@ function RestartDialog({ onConfirm }: { onConfirm: () => void }) {
         </>
       }
     >
-      <p>Both sides go back to the start: the tours, the operation and the story. The opening film plays again, then you pick a side.</p>
-      {rows.length > 0 && (
-        <dl className="pxd-stake" aria-label="What you would lose">
-          {rows.map((r) => (
-            <div key={r.k}>
-              <dt>{r.k}</dt>
-              <dd>{r.v}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      <p className="pxd-keep">Your call sign stays yours.</p>
+      <p>Everything resets and you pick a side again.</p>
     </PixelDialog>
   );
 }
