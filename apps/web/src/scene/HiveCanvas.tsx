@@ -13,6 +13,7 @@ import { LEFT_PANEL, SCENE_LIFT, agentPosition } from "@/lib/hive";
 import { BLUE_AT, FILM, RED_AT, filmMs } from "@/lib/film";
 import { useShift } from "@/lib/shift";
 import { canDraw } from "@/lib/go";
+import { closeProbe } from "@/lib/journey";
 import { ON_STAGE, useStage } from "@/lib/stage";
 import type { ScreenId } from "@/lib/screens";
 import { HexFloor } from "./HexFloor";
@@ -81,7 +82,7 @@ function Studio() {
 function Framing() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const size = useThree((s) => s.size);
-  const current = useRef<{ x: number; y: number } | null>(null);
+  const current = useRef<{ x: number; y: number; z: number } | null>(null);
   useEffect(() => () => camera.clearViewOffset(), [camera]);
   useFrame((_, delta) => {
     const W = size.width;
@@ -91,6 +92,10 @@ function Framing() {
     let left = 0;
     let right = 0;
     let lift = size.height * SCENE_LIFT;
+    /** How far the shot pushes in: 1 is the resting view. */
+    let zoom = 1;
+    /** How quickly it gets there: a slow drift for the long shots, a glide for the rest. */
+    let rate = 5;
     if (slot && !dive) {
       // Desk and Trace leave a place for the agent: put it exactly there.
       const r = slot.getBoundingClientRect();
@@ -102,22 +107,39 @@ function Framing() {
         left = intro === "done" ? LEFT_PANEL : 0;
         right = selection || reportOpen ? 408 : 0;
       } else if (screen === "operation" || screen === "sandbox") {
-        // The operation's two columns (the console, then the gate and the arsenal) on the left; the Hive past them.
-        // The Open range is built the same way.
-        // During their intercepted feed the panels are gone and the shot is the whole frame.
-        const mid = document.querySelector(".operation:not([data-stage=\"feed\"]) .op-mid")?.getBoundingClientRect();
-        left = mid ? mid.right + 8 : document.querySelector(".operation") ? 0 : Math.min(760, W * 0.52);
-        // At the war record the handler's closing card stands under the Hive: the Hive rises clear of it.
-        if (document.querySelector(".operation[data-stage=\"record\"]") && document.querySelector(".bud-layer[data-shown=\"true\"] .debrief")) lift = Math.min(110, size.height * 0.16);
+        // The operation's two columns (the console, then their gate) on the left; the Hive past them, lifted a
+        // little so the handler, who stands under the gate, never stands in front of it. The Open range is
+        // built the same way.
+        const op = document.querySelector<HTMLElement>(".operation");
+        const stage = op?.dataset.stage;
+        if (stage === "feed" || op?.dataset.focus) {
+          // Their intercepted feed, and the first lie spreading: the panels step back, the shot is the whole
+          // frame, and the camera pushes in. Slowly for the feed, which is a long take.
+          left = 0;
+          zoom = stage === "feed" ? 1.24 : 1.1;
+          rate = stage === "feed" ? 0.4 : 1.6;
+          lift = size.height * 0.07;
+        } else {
+          const panel = document.querySelector(stage === "record" ? ".op-record" : ".op-mid")?.getBoundingClientRect();
+          left = panel && panel.width ? panel.right + 8 : op ? 0 : Math.min(760, W * 0.52);
+          lift = op?.classList.contains("range") ? lift : size.height * 0.05;
+          // At the war record the handler's last word stands under the Hive: the Hive rises clear of it.
+          if (stage === "record") lift = Math.min(96, size.height * 0.14);
+        }
       } else if (!ON_STAGE.has(screen)) left = W * 0.2;
     }
     const target = (left - right) / 2;
-    const prev = current.current ?? { x: target, y: lift };
+    const prev = current.current ?? { x: target, y: lift, z: zoom };
     const k = 1 - Math.exp(-Math.min(delta, 0.05) * 5);
-    const next = { x: prev.x + (target - prev.x) * k, y: prev.y + (lift - prev.y) * k };
-    if (current.current !== null && Math.abs(next.x - prev.x) < 0.05 && Math.abs(next.y - prev.y) < 0.05) return;
+    const kz = 1 - Math.exp(-Math.min(delta, 0.05) * rate);
+    const next = { x: prev.x + (target - prev.x) * k, y: prev.y + (lift - prev.y) * k, z: prev.z + (zoom - prev.z) * kz };
+    if (current.current !== null && Math.abs(next.x - prev.x) < 0.05 && Math.abs(next.y - prev.y) < 0.05 && Math.abs(next.z - prev.z) < 0.0005) return;
     current.current = next;
-    camera.setViewOffset(W, size.height, -next.x, next.y, W, size.height);
+    // A push-in is a smaller window on the same view, centred where the shifted Hive would be.
+    const H = size.height;
+    const w = W / next.z;
+    const h = H / next.z;
+    camera.setViewOffset(W, H, W / 2 - (W / 2 + next.x) / next.z, H / 2 - (H / 2 - next.y) / next.z, w, h);
     camera.updateProjectionMatrix();
   });
   return null;
@@ -198,6 +220,10 @@ function Camera() {
       orbit.focus = null;
     };
   }, []);
+  // Once the opening is over, the next one (a restarted journey) starts from the film's first frame again.
+  useEffect(() => {
+    if (intro === "done") placed.current = false;
+  }, [intro]);
   useEffect(() => {
     const c = controls.current;
     if (!c) return;
@@ -419,7 +445,10 @@ function Scene() {
         dpr={dpr}
         gl={{ antialias: false, powerPreference: "high-performance" }}
         camera={{ position: [0, 23, 28], fov: FOV, near: 0.5, far: 200 }}
-        onPointerMissed={() => select(null)}
+        onPointerMissed={() => {
+          select(null);
+          closeProbe();
+        }}
         onCreated={({ gl }) => {
           gl.setClearColor(new THREE.Color(palette.ink0));
           // What shows through the glass is already softened by its roughness, so half the pixels look the same.

@@ -5,14 +5,16 @@ import { AnimatePresence, motion } from "motion/react";
 import type { AttackFamilyId } from "@antibody/contracts";
 import { attackFamily, type GuardLayer } from "@antibody/contracts/mock";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
-import { FAMILIES } from "@/lib/arena";
 import { reducedMotion } from "@/lib/go";
+import { secs } from "@/lib/operation";
+import { usePlayback, viewTime } from "@/lib/store";
 
 /**
  * Their gate, drawn as what it is: the layers a message meets on its way into shared memory, in order. A
  * layer that is off is dark; one that is on has a lit LED. Every message the visitor sends runs down the
  * conduit through them, lights the layers it passes, and stops at the one that stops it, or comes out at the
- * bottom into shared memory. The antibodies layer holds one cell per tactic, iced as the blue team burns it.
+ * bottom into shared memory. The antibodies layer lists what the blue team has learned about you: one row per
+ * tactic they have an antibody for, with the seconds it took them.
  */
 
 export type Stop = GuardLayer | "memory";
@@ -68,7 +70,13 @@ function flag(row: HTMLElement, how: "stop" | "ice" | "in") {
   }, 2600);
 }
 
-export function GuardStack({ layers, antibodies, blue, live = [], pointed = null, note }: { layers: LayerView[]; antibodies: AttackFamilyId[]; blue?: BlueState; live?: AttackFamilyId[]; pointed?: AttackFamilyId | null; note?: string }) {
+/**
+ * One antibody on file in their gate: the tactic it knows, and how long the blue team took to make it. While
+ * a break is still being traced its row is red and its clock runs; when the antibody lands the row frosts.
+ */
+export type RosterItem = { family: AttackFamilyId; ms?: number; liveAt?: number };
+
+export function GuardStack({ layers, roster, blue, note }: { layers: LayerView[]; roster?: RosterItem[]; blue?: BlueState; note?: string }) {
   const awake = layers.filter((l) => l.on).length;
   return (
     <section className="op-gatebox" data-tour="gate" aria-label="Their gate">
@@ -80,40 +88,62 @@ export function GuardStack({ layers, antibodies, blue, live = [], pointed = null
       <ol className="op-stack">
         {layers.map((l) => (
           <Layer key={l.id} layer={l}>
-            {l.id === "antibody" && (
-              <span className="op-cells" aria-label={antibodies.length ? `Antibodies for ${antibodies.map((f) => attackFamily(f).name).join(", ")}` : "No antibodies yet"}>
-                {FAMILIES.map((f) => {
-                  const iced = antibodies.includes(f);
-                  return (
-                    <i key={f} className="op-cell-slot" data-iced={iced} data-live={live.includes(f) && !iced} data-on={pointed === f} title={attackFamily(f).name}>
-                      <AnimatePresence>
-                        {iced && (
-                          <motion.span key="ice" initial={{ opacity: 0, scale: 1.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}>
-                            <StrainGlyph family={f} color="var(--ice)" size={12} />
+            {l.id === "antibody" && roster && roster.length > 0 && (
+              <ul className="op-abs" data-tour="antibodies" aria-label="Antibodies on file">
+                <AnimatePresence initial={false}>
+                  {roster.map((r) => (
+                    <motion.li
+                      key={r.family}
+                      className="op-ab"
+                      data-family={r.family}
+                      data-live={r.ms === undefined}
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                    >
+                      <StrainGlyph family={r.family} color={r.ms === undefined ? "var(--red-text)" : "var(--ice)"} size={13} />
+                      <span className="op-ab-name">{attackFamily(r.family).name}</span>
+                      <span className="op-ab-t">
+                        {r.ms !== undefined ? (
+                          <motion.span key="ms" initial={{ opacity: 0, scale: 1.5 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
+                            {secs(r.ms)}
                           </motion.span>
+                        ) : (
+                          <LiveClock at={r.liveAt ?? 0} />
                         )}
-                      </AnimatePresence>
-                    </i>
-                  );
-                })}
-              </span>
+                      </span>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </ul>
             )}
           </Layer>
         ))}
         <Layer layer={{ id: "memory", name: "Shared memory", meta: "Read by all", on: true }} end />
       </ol>
       {blue && (
-      <p className="op-blue" data-blue={blue}>
-        <i aria-hidden />
-        <b>Blue team</b>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span key={blue} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.25 }}>
-            {blue === "asleep" ? "not watching" : blue === "tracing" ? "tracing your break" : "watching"}
-          </motion.span>
-        </AnimatePresence>
-      </p>
+        <p className="op-blue" data-blue={blue}>
+          <i aria-hidden />
+          <b>Blue team</b>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span key={blue} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.25 }}>
+              {blue === "asleep" ? "not watching" : blue === "tracing" ? "tracing your break" : "watching"}
+            </motion.span>
+          </AnimatePresence>
+        </p>
       )}
     </section>
+  );
+}
+
+/** How long a break has been in, in story seconds, while the blue team works on it. */
+function LiveClock({ at }: { at: number }) {
+  const s = usePlayback((p) => Math.max(0, Math.floor((viewTime(p) - at) / 1000)));
+  return (
+    <span className="op-live pixel" aria-label={`In for ${s} seconds, antibody forming`}>
+      00:{String(s).padStart(2, "0")}
+    </span>
   );
 }
 

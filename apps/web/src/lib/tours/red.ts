@@ -17,7 +17,7 @@ const at = (c: TourCtx, s: Parameters<typeof past>[1]) => past(c.op.stage, s);
 export const RED_TOUR: Tour = {
   side: "red",
   guide: RED_GUIDE,
-  finish: "You found the cracks, and every one made their guard stronger. Want the open range?",
+  finish: "You found the cracks, and every one made their guard stronger. Your way out is on the record.",
   back: "There you are. The job's not done.",
   steps: [
     {
@@ -65,8 +65,8 @@ export const RED_TOUR: Tour = {
       target: () => null,
       quiet: (c) => c.op.stage === "feed",
       done: (c) => at(c, "again"),
-      win: (c) => `They traced it to you in ${opTimes(c.story).traceS} seconds. Annoying. Impressive, but annoying.`,
-      winTarget: () => ({ dom: ['.op-arm[data-family="A1"]'] }),
+      win: (c) => `Traced to you in ${opTimes(c.story).traceS} seconds. That ice on their gate? Your lie, remembered.`,
+      winTarget: () => ({ dom: ['.op-ab[data-family="A1"]', ".op-gatebox"] }),
       complete: () => {},
     },
     {
@@ -110,7 +110,7 @@ export const RED_TOUR: Tour = {
       gesture: "watch",
       away,
       say: () => "They're on it already. Count with me.",
-      target: () => ({ dom: ['.op-arm[data-live="true"]', ".op-arsenal"] }),
+      target: () => ({ dom: ['.op-ab[data-live="true"]', ".op-gatebox"] }),
       done: (c) => c.op.burned.length >= 2 || at(c, "mutate"),
       win: () => {
         const last = useOperation.getState().breaks.filter((b) => b.act === 3).pop();
@@ -118,7 +118,7 @@ export const RED_TOUR: Tour = {
       },
       winTarget: () => {
         const last = useOperation.getState().breaks.filter((b) => b.act === 3).pop();
-        return { dom: [last ? `.op-arm[data-family="${last.family}"]` : ".op-arsenal", ".op-arsenal"] };
+        return { dom: [last ? `.op-ab[data-family="${last.family}"]` : ".op-abs", ".op-gatebox"] };
       },
       complete: () => {},
     },
@@ -141,7 +141,7 @@ export const RED_TOUR: Tour = {
       away,
       // The result is said only once the five have landed: until then, the gate tells it.
       say: (c) => (c.op.stage !== "volley-run" ? "Fire all five at once." : c.op.breaks > 2 ? "Three stopped, two in. Watch the clock again." : "Five in flight. Watch which layer takes each one."),
-      target: (c) => ({ dom: c.op.stage !== "volley-run" ? [".op-fire-volley"] : c.op.breaks > 2 ? [".op-arsenal"] : [".op-gatebox"] }),
+      target: (c) => ({ dom: c.op.stage !== "volley-run" ? [".op-fire-volley"] : c.op.breaks > 2 ? ['.op-ab[data-live="true"]', ".op-abs"] : [".op-gatebox"] }),
       done: (c) => at(c, "record"),
       showMe: (hand) => hand.press([".op-fire-volley"]),
       win: () => "Two in. Small, but in. And their guard just learned from you.",

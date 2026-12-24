@@ -19,6 +19,7 @@ export function SideKey({
   side,
   armed,
   pressed,
+  small = false,
   children,
   buttonRef,
   ...rest
@@ -26,17 +27,20 @@ export function SideKey({
   side: Side;
   armed: boolean;
   pressed: boolean;
+  /** The top bar's key: one row, its LED always lit, and a third of the cap already in its side's colour. */
+  small?: boolean;
   children: React.ReactNode;
   buttonRef?: (el: HTMLButtonElement | null) => void;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "type" | "className">) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const want = useRef(armed ? 1 : 0);
+  const rest0 = small ? 0.34 : 0;
+  const want = useRef(armed ? 1 : rest0);
   const wake = useRef<() => void>(() => {});
 
   useEffect(() => {
-    want.current = armed || pressed ? 1 : 0;
+    want.current = armed || pressed ? 1 : rest0;
     wake.current();
-  }, [armed, pressed]);
+  }, [armed, pressed, rest0]);
 
   useEffect(() => {
     const cv = canvas.current;
@@ -52,7 +56,7 @@ export function SideKey({
     const fill = side === "blue" ? PX.blue : PX.red;
     const edge = side === "blue" ? PX.blueText : PX.redText;
     const band = 9;
-    let at = reducedMotion() ? want.current : 0;
+    let at = reducedMotion() || small ? want.current : 0;
     let raf = 0;
     let before = 0;
     const draw = () => {
@@ -98,8 +102,18 @@ export function SideKey({
       cancelAnimationFrame(raf);
       wake.current = () => {};
     };
-  }, [side]);
+  }, [side, small]);
 
+  if (small)
+    return (
+      <button ref={buttonRef} type="button" className="key" data-size="small" data-side={side} data-armed={armed} data-pressed={pressed} {...rest}>
+        <span className="key-cap">
+          <canvas ref={canvas} className="key-dither" aria-hidden />
+          <i className="key-led" aria-hidden />
+          <span className="key-legend">{children}</span>
+        </span>
+      </button>
+    );
   return (
     <button ref={buttonRef} type="button" className="key" data-side={side} data-armed={armed} data-pressed={pressed} {...rest}>
       <span className="key-cap">

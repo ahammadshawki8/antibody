@@ -10,6 +10,7 @@ import { palette } from "@/lib/palette";
 import { agentPosition } from "@/lib/hive";
 import { filmLight, filmMs } from "@/lib/film";
 import { diveTo } from "@/lib/go";
+import { openProbe, redScreen } from "@/lib/journey";
 import { useShift } from "@/lib/shift";
 import { offHive, useStage } from "@/lib/stage";
 import { getWorld, usePlayback } from "@/lib/store";
@@ -249,6 +250,8 @@ export function Totem({ agent }: { agent: Agent }) {
         ref={group}
         onClick={(e) => {
           e.stopPropagation();
+          // From outside the Hive, an agent is intel: has the lie reached it?
+          if (redScreen()) return openProbe({ kind: "agent", id: agent.id });
           // The agent that sent the reported reply is the way into its trace.
           if (getWorld().agents[agent.id]?.flaggedAt != null) return diveTo("/trace", position);
           select({ kind: "agent", id: agent.id });

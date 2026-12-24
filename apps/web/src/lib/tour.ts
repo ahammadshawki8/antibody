@@ -184,13 +184,12 @@ let planned: { tour: Tour; from: number } | null = null;
 
 /**
  * At the split. "start" plays the side's tour from the top; "resume" carries on from where this
- * browser left it (or starts it, if it was never played); "skip" goes straight to the live screens.
+ * browser left it (or starts it, if it was never played); "none" explores without one.
  */
-export function planTour(tour: Tour | null, side: Side, how: "start" | "resume" | "skip") {
+export function planTour(tour: Tour | null, side: Side, how: "start" | "resume" | "none") {
   planned = null;
-  if (!tour || !TOURS_READY[side]) return;
+  if (!tour || !TOURS_READY[side] || how === "none") return;
   const { saved } = useTour.getState();
-  if (how === "skip") return save({ side, step: 0, done: true });
   if (how === "start" || saved?.side !== side) planned = { tour, from: 0 };
   else if (!saved.done) planned = { tour, from: Math.min(saved.step, tour.steps.length) };
 }
@@ -241,6 +240,21 @@ export function endTour() {
   useTour.setState({ tour: null, marks: {} });
   save({ side: tour.side, step, done: true });
 }
+
+/** Restarting the journey: no tour running, none saved, so the split offers every tour from the top. */
+export function forgetTour() {
+  holdStory(null);
+  planned = null;
+  useTour.setState({ tour: null, step: 0, marks: {}, saved: null });
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Nothing was kept.
+  }
+}
+
+/** A tour whose last step is done: its debrief or closing line is up. */
+export const tourFinished = (s: Pick<TourState, "tour" | "step">) => s.tour !== null && s.step >= s.tour.steps.length;
 
 export function mark(m: Marks) {
   useTour.setState((s) => ({ marks: { ...s.marks, ...m } }));

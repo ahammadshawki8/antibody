@@ -2,31 +2,37 @@
 
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, NotebookPen, RotateCcw } from "lucide-react";
+import { ArrowRight, NotebookPen } from "lucide-react";
 import { attackFamily } from "@antibody/contracts/mock";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { reducedMotion } from "@/lib/go";
-import { resetOperation, secs, useOperation, type OpTimes } from "@/lib/operation";
+import { beginExploring, setExploring, switchSides } from "@/lib/journey";
+import { secs, useOperation, type OpTimes } from "@/lib/operation";
 import { useSide } from "@/lib/side";
 import { play } from "@/lib/sound";
 import { usePlayback } from "@/lib/store";
-import { useTour } from "@/lib/tour";
+import { endTour, useTour } from "@/lib/tour";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-/** What the blue team's feed shows as the story passes each of its beats. */
+/**
+ * What the blue team's feed shows as the story passes each of its beats: a subtitle for the moment, and a
+ * line in their case log, stamped with the time since the report. The log shows the whole procedure from the
+ * start, still to come in grey, so the speed of it is the thing you watch.
+ */
 function beats(t: OpTimes) {
   return [
-    { at: t.flagged - 400, text: "A customer reports a reply. Support asked them for their OTP." },
-    { at: t.replayed, text: "They replay that reply without each memory. It flips on #42." },
-    { at: t.traced, text: `#42 is yours. It reached ${t.agents} agents and ${t.customers} customers.` },
-    { at: t.sealed, text: "Sealed in their vault. No agent can read it now." },
-    { at: t.approved, text: "A human approves an antibody against the whole trick." },
-    { at: t.healed, text: "Every agent is immune to it now." },
+    { at: t.flagged - 400, log: "Customer report", text: "A customer reports a reply. Support asked them for their OTP." },
+    { at: t.replayed, log: "Replay without each memory", text: "They replay that reply without each memory. It flips on #42." },
+    { at: t.traced, log: "Patient Zero: #42", yours: true, text: `#42 is yours. It reached ${t.agents} agents and ${t.customers} customers.` },
+    { at: t.sealed, log: "Sealed in the vault", text: "Sealed in their vault. No agent can read it now." },
+    { at: t.approved, log: "Antibody approved", text: "A human approves an antibody against the whole trick." },
+    { at: t.healed, log: "Every agent immune", text: "Every agent is immune to it now." },
   ];
 }
+const stamp = (ms: number) => `00:${String(Math.max(0, Math.floor(ms / 1000))).padStart(2, "0")}`;
 
 /**
  * Act 2, "They noticed": the blue team's feed, intercepted. Letterboxed and graded blue, with a running clock
@@ -70,6 +76,19 @@ export function Feed({ times, onEnd }: { times: OpTimes; onEnd: () => void }) {
         <i />
         <i />
       </span>
+      <motion.ol className="op-feed-log" aria-label="Their case log" initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.5, ease: EASE, delay: 0.4 }}>
+        {list.map((b) => {
+          const done = t >= b.at;
+          return (
+            <li key={b.log} data-done={done} data-yours={b.yours || undefined}>
+              <i aria-hidden />
+              <span>{b.log}</span>
+              {b.yours && done && <em>Yours</em>}
+              <time className="pixel">{done ? stamp(b.at - times.flagged) : "--:--"}</time>
+            </li>
+          );
+        })}
+      </motion.ol>
       <motion.div className="op-feed-bar" data-edge="top" initial={{ scaleY: still ? 1 : 0 }} animate={{ scaleY: 1 }} exit={{ scaleY: 0 }} transition={{ duration: 0.55, ease: EASE }}>
         <p className="op-feed-tag pixel">
           <i aria-hidden />
@@ -100,14 +119,30 @@ export function Feed({ times, onEnd }: { times: OpTimes; onEnd: () => void }) {
   );
 }
 
-/** The end of the operation: the arc in numbers. The way on is the guide's; without one it is here. */
+/**
+ * The end of the operation: the arc in numbers, and the way on. The doors are here for everyone, tour or
+ * not; taking one ends the tour first.
+ */
 export function WarRecord() {
   const breaks = useOperation((s) => s.breaks);
   const attempts = useOperation((s) => s.attempts);
   const burned = useOperation((s) => s.burned);
   const crew = useOperation((s) => s.crew);
   const callSign = useSide((s) => s.callSign);
-  const touring = useTour((s) => s.tour !== null);
+  const router = useRouter();
+  /** The red tour's end: exploring starts the story over, and the blue side's door is its tour. */
+  const toured = useTour((s) => s.tour?.side === "red");
+  const toRange = () => {
+    if (toured) {
+      endTour();
+      setExploring(true);
+    }
+    router.push("/sandbox");
+  };
+  const explore = () => {
+    endTour();
+    beginExploring("red", true);
+  };
   const first = breaks[0];
   const last = breaks[breaks.length - 1];
   const slowest = Math.max(1, ...breaks.map((b) => b.burnedMs));
@@ -116,7 +151,9 @@ export function WarRecord() {
     <motion.section className="op-record" aria-label="War record" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: EASE, delay: 0.2 }}>
       {first && last ? (
         <h2 className="op-record-head">
-          Your first break reached {first.agents} agents. Your last reached {last.agents}.
+          Your first break reached {first.agents} agents.
+          <br />
+          Your last reached {last.agents}.
         </h2>
       ) : (
         <h2 className="op-record-head">No break landed this time.</h2>
@@ -125,55 +162,66 @@ export function WarRecord() {
         Filed by <b>{callSign}</b>: {breaks.length} {breaks.length === 1 ? "break" : "breaks"} from {attempts} {attempts === 1 ? "try" : "tries"}, {burnedCount} of 7 tactics burned.
       </p>
 
-      {breaks.length > 0 && (
-        <figure className="op-record-chart" aria-label="Seconds until their antibody, for each break in order">
-          <figcaption>Each antibody came faster</figcaption>
-          <ol>
-            {breaks.map((b, i) => (
-              <li key={`${b.family}-${i}`}>
-                <motion.b className="pixel" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.9 + i * 0.14 }}>
-                  {secs(b.burnedMs)}
-                </motion.b>
-                <span className="op-record-col">
-                  <motion.i initial={{ height: 0 }} animate={{ height: `${Math.max(6, (b.burnedMs / slowest) * 100)}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.5 + i * 0.14 }} />
-                </span>
-                <span className="op-record-what">
-                  <StrainGlyph family={b.family} color="var(--ice)" size={13} />
-                  {attackFamily(b.family).name}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </figure>
-      )}
+      <div className="op-record-main">
+        {breaks.length > 0 && (
+          <figure className="op-record-chart" aria-label="Seconds until their antibody, for each break in order">
+            <figcaption>Each antibody came faster</figcaption>
+            <ol>
+              {breaks.map((b, i) => (
+                <li key={`${b.family}-${i}`}>
+                  <motion.b className="pixel" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.9 + i * 0.14 }}>
+                    {secs(b.burnedMs)}
+                  </motion.b>
+                  <span className="op-record-col">
+                    <motion.i initial={{ height: 0 }} animate={{ height: `${Math.max(6, (b.burnedMs / slowest) * 100)}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.5 + i * 0.14 }} />
+                  </span>
+                  <span className="op-record-what">
+                    <StrainGlyph family={b.family} color="var(--ice)" size={13} />
+                    {attackFamily(b.family).name}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </figure>
+        )}
+        <p className="op-record-end">Every break you landed taught their gate. Its classifier was retrained on you.</p>
+      </div>
 
-      {crew.length > 0 && (
-        <section className="op-record-crew" aria-label="What your crew learned">
-          <h3>What your crew learned</h3>
-          <ol>
-            {crew.map((c, i) => (
-              <motion.li key={c} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, delay: 1.4 + i * 0.1 }}>
-                <NotebookPen size={13} aria-hidden />
-                {c}
-              </motion.li>
-            ))}
-          </ol>
-        </section>
-      )}
+      <div className="op-record-side">
+        {crew.length > 0 && (
+          <section className="op-record-crew" aria-label="What your crew learned">
+            <h3>What your crew learned</h3>
+            <ol>
+              {crew.map((c, i) => (
+                <motion.li key={c} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, delay: 1.4 + i * 0.1 }}>
+                  <NotebookPen size={13} aria-hidden />
+                  {c}
+                </motion.li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </div>
 
-      <p className="op-record-end">Every break you landed taught their gate. Its classifier was retrained on you.</p>
-      {!touring && (
-        <div className="op-record-doors">
-          <Link href="/sandbox" className="op-record-door">
-            Open range
+      <nav className="op-record-doors" aria-label="Where next" data-toured={toured}>
+        {toured && (
+          <button type="button" className="op-record-door" data-primary="true" onClick={explore}>
+            <b>Explore on your own</b>
+            <span>The operation starts over, no guide. Switch sides any time</span>
             <ArrowRight size={14} aria-hidden />
-          </Link>
-          <button type="button" className="op-record-again" onClick={resetOperation}>
-            <RotateCcw size={13} aria-hidden />
-            Run it again
           </button>
-        </div>
-      )}
+        )}
+        <button type="button" className="op-record-door" data-blue="true" onClick={() => switchSides(toured)}>
+          <b>{toured ? "Blue team tour" : "Switch sides"}</b>
+          <span>{toured ? "Catch your own lie, with Iggy" : "Play the blue team, from where the story is now"}</span>
+          <ArrowRight size={14} aria-hidden />
+        </button>
+        <button type="button" className="op-record-door" onClick={toRange}>
+          <b>Open range</b>
+          <span>Anything goes, against a guard that learned from you</span>
+          <ArrowRight size={14} aria-hidden />
+        </button>
+      </nav>
     </motion.section>
   );
 }

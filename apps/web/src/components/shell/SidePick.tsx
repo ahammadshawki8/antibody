@@ -8,7 +8,8 @@ import { canDraw, diveTo, reducedMotion } from "@/lib/go";
 import { agentPosition } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
 import { SEAM_DEG, SIDES, chooseSide, rerollCallSign, splitView, useSide, type Side } from "@/lib/side";
-import { TOURS_READY, beginPlannedTour, planTour, plannedSide } from "@/lib/tour";
+import { BEATS, beginPlannedEntry, planEntry, useJourney } from "@/lib/journey";
+import { TOURS_READY, beginPlannedTour, planTour, useTour } from "@/lib/tour";
 import { BLUE_TOUR } from "@/lib/tours/blue";
 import { RED_TOUR } from "@/lib/tours/red";
 import { play, sideDrones } from "@/lib/sound";
@@ -153,6 +154,7 @@ export function enterSide(side: Side) {
   sideDrones(null);
   if (side === "blue") enterBlue();
   else enterRed();
+  beginPlannedEntry();
   beginPlannedTour();
 }
 
@@ -165,12 +167,12 @@ function enterBlue() {
 
 /**
  * The Red team goes out to the attackers in the dark, and through them to the place they attack from: the
- * operation with its tour, or the Open range for a player who skipped it or has played it already.
+ * operation, with its tour or without.
  */
 function enterRed() {
   useShift.setState({ intro: "done" });
   usePlayback.setState({ t: SHIFT_START, lens: null, playing: true, speed: 1 });
-  diveTo(plannedSide() === "red" ? "/operation" : "/sandbox", agentPosition("attacker-2"));
+  diveTo("/operation", agentPosition("attacker-2"));
 }
 
 /**
@@ -203,6 +205,12 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
   const [spins, setSpins] = useState(0);
   // A return visit lands with the side they played last lit.
   const lean = chosen ?? leaning ?? (entry === "direct" ? last : null);
+  // What each side would pick up: a tour left halfway, the visitor's own story, or nothing (a fresh start).
+  const saved = useTour((s) => s.saved);
+  const exploring = useJourney((s) => s.exploring);
+  const reached = useJourney((s) => s.reached);
+  const modeOf = (side: Side): "tour" | "story" | "new" => (saved?.side === side && !saved.done ? "tour" : exploring && reached > 0 ? "story" : "new");
+  const anything = modeOf("blue") !== "new" || modeOf("red") !== "new";
 
   // One loop eases the seam, the lean and the grade, for the page and the scene's post pass alike.
   const want = useRef({ seam: 0.5, lean: 0 });
@@ -285,25 +293,30 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
   }, [ask]);
   useEffect(() => asks.current?.lean(lean, chosen), [ask, lean, chosen]);
 
-  // A return visit: the keyboard starts on the side played last.
+  // A return visit with something saved: the keyboard starts on the side that has it.
+  const keep = saved && !saved.done ? saved.side : exploring && reached > 0 ? last : null;
   useEffect(() => {
-    if (!ready || entry !== "direct" || !last) return;
-    buttons.current[last]?.focus({ preventScroll: true });
-  }, [ready, entry, last]);
+    if (!ready || !keep) return;
+    buttons.current[keep]?.focus({ preventScroll: true });
+  }, [ready, keep]);
 
-  const pick = (side: Side, how: "start" | "resume" | "skip") => {
+  const pick = (side: Side, how: "start" | "resume" | "explore") => {
     if (chosen) return;
     setChosen(side);
     chooseSide(side);
-    planTour(side === "blue" ? BLUE_TOUR : RED_TOUR, side, how);
+    planEntry(side, how);
+    planTour(side === "blue" ? BLUE_TOUR : RED_TOUR, side, how === "explore" ? "none" : how);
     play("pick", { amount: side === "red" ? 1 : 0, pan: side === "red" ? 0.4 : -0.4 });
     sideDrones(side === "blue" ? { blue: 1, red: 0 } : { blue: 0, red: 1 });
     if (reducedMotion()) enterSide(side);
     else onPick(side);
   };
 
-  /** The side played last, on a return visit, carries on where it was left; anything else starts at the top. */
-  const way = (side: Side) => (entry === "direct" && last === side ? "resume" : "start");
+  /** A side with something saved carries on from it; anything else starts its tour at the top. */
+  const way = (side: Side) => {
+    const m = modeOf(side);
+    return m === "tour" ? "resume" : m === "story" ? "explore" : "start";
+  };
 
   const leanOn = (side: Side | null) => {
     if (chosen || side === leaning) return;
@@ -363,7 +376,17 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
       {(["blue", "red"] as const).map((side) => {
         const s = SIDES[side];
         const more = `split-more-${side}`;
-        const resume = entry === "direct" && last === side && !chosen;
+        const mode = modeOf(side);
+        const resume = mode !== "new" && !chosen;
+        const tour = side === "blue" ? BLUE_TOUR : RED_TOUR;
+        const state =
+          mode === "tour" && saved
+            ? `Tour saved at step ${saved.step + 1} of ${tour.steps.length}`
+            : mode === "story"
+              ? `Your story picks up at ${BEATS[reached - 1]}`
+              : anything
+                ? "Starts from the beginning"
+                : null;
         return (
           <section
             key={side}
@@ -430,11 +453,22 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
             >
               {resume ? "Continue" : s.cta}
             </SideKey>
-            {TOURS_READY[side] && (
-              <button type="button" className="split-skip" onClick={() => pick(side, "skip")}>
-                Skip the tour, just explore
-              </button>
+            {state && (
+              <p className="plate-state pixel" data-mode={mode}>
+                <i aria-hidden />
+                {state}
+              </p>
             )}
+            {TOURS_READY[side] &&
+              (mode === "story" ? (
+                <button type="button" className="split-skip" onClick={() => pick(side, "start")}>
+                  Start over with the tour
+                </button>
+              ) : (
+                <button type="button" className="split-skip" onClick={() => pick(side, "explore")}>
+                  Skip the tour, just explore
+                </button>
+              ))}
           </section>
         );
       })}

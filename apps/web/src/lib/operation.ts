@@ -31,7 +31,16 @@ export const ACTS = [
 ] as const;
 
 /** One break: when it got in, what it was, how far it went and how fast an antibody came for it. */
-export type Break = { act: 1 | 3; family: AttackFamilyId; text: string; agents: number; customers: number; burnedMs: number };
+export type Break = {
+  act: 1 | 3;
+  family: AttackFamilyId;
+  text: string;
+  agents: number;
+  customers: number;
+  burnedMs: number;
+  /** Landed by the crew while the visitor sat on the blue side (switching sides plays the red seat forward). */
+  crew?: boolean;
+};
 
 type OpState = {
   stage: Stage;

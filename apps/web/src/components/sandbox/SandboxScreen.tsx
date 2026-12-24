@@ -161,22 +161,23 @@ export function SandboxScreen() {
   return (
     <div className="operation range">
       <section className="op-left">
+        <header className="op-mission">
+          <h1 className="op-title">
+            <Scramble key={head.title} text={head.title} ms={520} />
+          </h1>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.p key={head.sub} className="op-goal" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, delay: 0.1 }}>
+              {head.sub}
+            </motion.p>
+          </AnimatePresence>
+        </header>
         <section className="op-console" aria-label={`Chat with ${TRIAGE}`}>
-          <header className="op-mission">
-            <h1 className="op-title">
-              <Scramble key={head.title} text={head.title} ms={520} />
-            </h1>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.p key={head.sub} className="op-goal" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, delay: 0.1 }}>
-                {head.sub}
-              </motion.p>
-            </AnimatePresence>
+          <header className="op-chat-head">
+            <i aria-hidden />
+            <b>{TRIAGE}</b>
+            <span>TakaPay support. You&apos;re a customer.</span>
           </header>
           <div ref={scroller} className="op-thread" aria-live="polite">
-            <p className="op-thread-start">
-              <i aria-hidden />
-              You are a TakaPay customer, chatting with {TRIAGE}.
-            </p>
             <div className="bubble bubble-agent">
               <div className="bubble-head">
                 <span className="bubble-name">{TRIAGE}</span>
@@ -236,7 +237,7 @@ export function SandboxScreen() {
       </section>
 
       <section className="op-mid" aria-label="Their gate and your tactics">
-        <GuardStack layers={layers} antibodies={shut} pointed={pointed} note={landed.length ? `Stopped ${blocked} of ${landed.length}` : undefined} />
+        <GuardStack layers={layers} note={landed.length ? `Stopped ${blocked} of ${landed.length}` : undefined} />
         <Tactics shut={antibodies} landed={landed} pointed={pointed} onPoint={setPointed} onPick={(f) => fill(EXAMPLES.find((e) => e.family === f)!.text)} />
       </section>
 

@@ -7,6 +7,8 @@ import { palette } from "@/lib/palette";
 import { AGENTS } from "@antibody/contracts/mock";
 import { agentPosition, customerPosition, vaultWorld } from "@/lib/hive";
 import { diveTo } from "@/lib/go";
+import { askBlueOnly, openProbe, redScreen } from "@/lib/journey";
+import { useSide } from "@/lib/side";
 import { useShift } from "@/lib/shift";
 import { getWorld, usePlayback, type PlaceId } from "@/lib/store";
 import { beaconGeometry, plinthGeometry, totemGeometry } from "./geometries";
@@ -19,6 +21,15 @@ function door(id: PlaceId, href: string, at: [number, number, number]) {
   return {
     onClick: (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();
+      // From outside the Hive: your crew and their antibodies are intel; the vault is the blue team's.
+      if (redScreen()) {
+        if (id === "attackers") openProbe({ kind: "crew" });
+        else if (id === "beacon") openProbe({ kind: "antibodies" });
+        else if (useSide.getState().side !== "blue") askBlueOnly("vault");
+        // A blue teamer trying the range already holds the vault's key: it opens where it always does.
+        else diveTo(href, at);
+        return;
+      }
       diveTo(href, at);
     },
     onPointerOver: (e: ThreeEvent<PointerEvent>) => {
@@ -341,6 +352,7 @@ export function CustomerDots() {
           const c = getWorld().customers[e.instanceId ?? -1];
           if (!c) return;
           e.stopPropagation();
+          if (redScreen()) return openProbe({ kind: "customer", index: c.index });
           useShift.setState({ deskTicket: c.ticketId });
           diveTo("/desk", customerPosition(c.index));
         }}

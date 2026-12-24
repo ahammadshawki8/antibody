@@ -16,9 +16,8 @@ import { Heals } from "./Cells";
 import { Flood } from "./FrontLine";
 import { ASK_MS, SidePick, enterSide } from "./SidePick";
 import { loadTour } from "@/lib/tour";
+import { loadJourney } from "@/lib/journey";
 
-/** v2: the film replaced the cold open on 2026-12-23, so everyone sees it once more. */
-const SEEN = "antibody.opening.v2";
 /** The film does not wait for the 3D scene longer than this. */
 const SCENE_MS = 2500;
 /** How long the Hive takes to heal back on the blue half once the seam has cut. */
@@ -28,18 +27,9 @@ const RISER_MS = 1800;
 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
-function remember() {
-  try {
-    localStorage.setItem(SEEN, "1");
-  } catch {
-    // Storage can be refused; the film then simply plays again next time.
-  }
-}
-
 /** The split takes the screen, with the calm shift playing quietly behind it. */
 function toSplit(cut: boolean) {
   film.start = null;
-  remember();
   if (cut) {
     // Skipped, or never shown: straight to the split, the Hive already calm.
     usePlayback.setState({ lens: { t: SHIFT_START, until: TITLE_UNTIL } });
@@ -50,9 +40,10 @@ function toSplit(cut: boolean) {
 }
 
 /**
- * The opening (Plan 7.4): the film "The Drop" on a first visit, then the split, where the visitor picks a
- * side. Any click or key skips the film. `/?opening` plays it again. Return visits, reduced motion and a
- * browser without WebGL land on the split. Landing on another screen first skips both.
+ * The opening (Plan 7.4): the film "The Drop" whenever the home page is opened, then the split, where the
+ * visitor picks a side. Any click or key skips the film, and the split says what is saved on each side.
+ * Reduced motion and a browser without WebGL land on the split. Landing on another screen first skips both;
+ * moving between screens never plays it again. Restarting the journey does.
  */
 export function Intro({ home }: { home: boolean }) {
   const intro = useShift((s) => s.intro);
@@ -65,6 +56,7 @@ export function Intro({ home }: { home: boolean }) {
   useEffect(() => {
     loadSide();
     loadTour();
+    loadJourney();
   }, []);
 
   // Landing on another screen first: no opening, the story just runs.
@@ -76,14 +68,7 @@ export function Intro({ home }: { home: boolean }) {
 
   useEffect(() => {
     if (!home || intro !== "boot") return;
-    let seen = false;
-    try {
-      seen = localStorage.getItem(SEEN) !== null;
-    } catch {
-      // Treat as a first visit.
-    }
-    const asked = new URLSearchParams(window.location.search).has("opening");
-    if (reducedMotion() || !canDraw() || (seen && !asked)) toSplit(true);
+    if (reducedMotion() || !canDraw()) toSplit(true);
     else useShift.setState({ intro: "film", beat: "dark" });
   }, [home, intro]);
 

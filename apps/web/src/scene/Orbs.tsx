@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { AttackFamilyId, MemoryStatus } from "@antibody/contracts";
 import { palette } from "@/lib/palette";
 import { agentPosition, customerPosition, memoryPosition, vaultWorld } from "@/lib/hive";
+import { openProbe, redScreen } from "@/lib/journey";
 import { offHive } from "@/lib/stage";
 import { getWorld, usePlayback, useWorld } from "@/lib/store";
 import { FLIGHT_MS, SPARK_MS } from "@/lib/world";
@@ -154,6 +155,7 @@ function MemoryOrb({ id }: { id: number }) {
         visible={false}
         onClick={(e) => {
           e.stopPropagation();
+          if (redScreen()) return openProbe({ kind: "memory", id });
           select({ kind: "memory", id });
         }}
         onPointerOver={(e) => {

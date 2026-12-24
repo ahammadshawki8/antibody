@@ -17,6 +17,8 @@ import { Intro } from "./Intro";
 import { StorySound } from "./StorySound";
 import { Guide } from "@/components/tour/Guide";
 import { Alarm } from "./Alarm";
+import { JourneyLayer } from "./Journey";
+import { Intel } from "@/components/operation/Intel";
 
 // The Hive lives in the root layout so it persists behind every screen and never reloads.
 const HiveCanvas = dynamic(() => import("@/scene/HiveCanvas"), { ssr: false });
@@ -110,6 +112,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* The operation and its Open range are one stage, not a story to scrub: the red team has no timeline. */}
       {id !== "operation" && id !== "sandbox" && <Timeline />}
       <Guide />
+      <Intel />
+      <JourneyLayer />
       <Alarm />
       <StorySound />
       {/* Moving film grain over the reading screens; the Hive has its own grain in post. */}

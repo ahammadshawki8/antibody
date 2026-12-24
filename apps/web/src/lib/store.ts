@@ -53,6 +53,11 @@ type PlaybackState = {
 
 const story = buildStory();
 
+/** The story as written, before any break from the operation or the Open range was played onto its end. */
+export function resetStory() {
+  usePlayback.setState({ story, endMs: story.durationMs });
+}
+
 /** The story only runs where you can watch it: the Hive and the Desk. Elsewhere it waits for you. */
 const WATCHABLE: Record<ScreenId, boolean> = { hive: true, desk: true, trace: false, immunity: false, arms: false, lab: false, sandbox: false, operation: false };
 

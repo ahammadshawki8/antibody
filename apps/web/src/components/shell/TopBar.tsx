@@ -6,11 +6,10 @@ import { motion } from "motion/react";
 import { Volume2, VolumeX } from "lucide-react";
 import { useNavNotes } from "@/lib/nav";
 import { toggleSound, useSound } from "@/lib/sound";
-import { usePlayback } from "@/lib/store";
 import { SIDES, useSide } from "@/lib/side";
-import { Chip } from "@/components/ui/Panel";
 import { OpRail, RangeRail } from "@/components/operation/OpRail";
 import { BrandMark } from "./Brand";
+import { JourneyControls } from "./Journey";
 
 /** The seven screens from Plan 7.1, in story order. */
 export const SCREENS = [
@@ -25,7 +24,6 @@ export const SCREENS = [
 
 export function TopBar() {
   const path = usePathname();
-  const source = usePlayback((s) => s.story.source);
   const notes = useNavNotes();
   const sound = useSound((s) => s.on);
   const side = useSide((s) => s.side);
@@ -75,7 +73,7 @@ export function TopBar() {
             <b>{callSign}</b>
           </span>
         )}
-        {source === "mock" && <Chip tone="var(--suspicious)">Mock data</Chip>}
+        <JourneyControls />
         <button type="button" className="hud-button sound-toggle" aria-pressed={sound} aria-label="Sound" title={sound ? "Turn sound off" : "Turn sound on"} data-active={sound} onClick={toggleSound}>
           {sound ? <Volume2 size={14} /> : <VolumeX size={14} />}
         </button>

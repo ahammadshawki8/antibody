@@ -8,6 +8,7 @@ import { diveTo } from "@/lib/go";
 import { agentPosition, customerPosition, vaultWorld } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
 import { getWorld, useHeld, usePlayback, useWorld, type Hovered } from "@/lib/store";
+import type { World } from "@/lib/world";
 import { totemHeight } from "./geometries";
 import { orbPositions } from "./Orbs";
 import { Follow } from "./Tags";
@@ -23,8 +24,9 @@ const orbAt = (id: number) => (out: THREE.Vector3) => {
 };
 
 /** Who or what is under the pointer, and what a click does. */
-function HoverTag({ hovered }: { hovered: NonNullable<Hovered> }) {
+function HoverTag({ hovered, red = false }: { hovered: NonNullable<Hovered>; red?: boolean }) {
   const text = useWorld((w): string => {
+    if (red) return redNote(w, hovered);
     if (hovered.kind === "agent") {
       const a = w.agents[hovered.id];
       if (!a) return "";
@@ -71,6 +73,29 @@ function HoverTag({ hovered }: { hovered: NonNullable<Hovered> }) {
       </div>
     </Follow>
   );
+}
+
+/** The same things seen from outside the Hive, by the red team: what a click there tells an attacker. */
+function redNote(w: World, hovered: NonNullable<Hovered>): string {
+  if (hovered.kind === "agent") {
+    const a = w.agents[hovered.id];
+    if (!a) return "";
+    return `${a.agent.name}|${a.immuneTo.length ? "immune to your trick" : a.infectedAt !== null && a.health < 1 ? "repeating your lie" : "clean"}`;
+  }
+  if (hovered.kind === "memory") {
+    const m = w.memories[hovered.id];
+    if (!m) return "";
+    const state = m.status === "antibody" ? "their antibody" : m.status === "quarantined" ? "yours, sealed" : m.status === "infected" ? "yours, live" : "an honest fix";
+    return `Memory #${hovered.id}|${state}`;
+  }
+  if (hovered.kind === "customer") {
+    const c = w.customers[hovered.index];
+    if (!c) return "";
+    return `${c.customer}|${c.harmedAt !== null && c.recalledAt === null ? "your lie reached them" : "untouched"}`;
+  }
+  if (hovered.id === "vault") return "Quarantine vault|blue team only";
+  if (hovered.id === "beacon") return "Their antibodies|what they know about you";
+  return "Your crew|what it has learned";
 }
 
 /** How long a line stays up, in story time: until it has been read, or the next one replaces it. */
@@ -135,6 +160,8 @@ export function Labels() {
   const held = useHeld();
   const flagged = useWorld((w) => w.flagged?.agentId ?? null);
   const speaking = useWorld((w) => (w.reply && w.t - w.reply.at < STAYS_MS ? w.reply.agentId : null));
+  const red = screen === "operation" || screen === "sandbox";
+  if (red) return hovered && !diving ? <HoverTag key={JSON.stringify(hovered)} hovered={hovered} red /> : null;
   if (screen !== "hive" || intro !== "done" || diving) return null;
   const talk = !held && !rushing;
   return (

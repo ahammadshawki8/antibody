@@ -7,11 +7,11 @@ import { ArrowRight, Eye, Hand, Keyboard, MousePointerClick, Move3d } from "luci
 import { clock } from "@/lib/clock";
 import { useArmsRace, useStoryIndex } from "@/lib/data";
 import { canDraw, diveTo, reducedMotion } from "@/lib/go";
-import { agentPosition } from "@/lib/hive";
+import { beginExploring, setExploring, switchSides } from "@/lib/journey";
 import { useOperation } from "@/lib/operation";
 import { useSounding } from "@/lib/outbreak";
 import { useShift } from "@/lib/shift";
-import { leaveSide, useSide } from "@/lib/side";
+import { useSide } from "@/lib/side";
 import { play } from "@/lib/sound";
 import { getWorld, usePlayback, useWorld } from "@/lib/store";
 import { endTour, mark, nextStep, useTour, type Gesture, type Hand as HandApi, type Target, type Tour, type TourCtx } from "@/lib/tour";
@@ -414,12 +414,18 @@ function Run({ tour }: { tour: Tour }) {
                   {acting ? "Watch me" : "Show me"}
                 </button>
               ) : null}
-              <button type="button" className="talk-leave" onClick={endTour}>
+              <button type="button" className="talk-leave" onClick={leaveTour}>
                 Leave tour
               </button>
             </footer>
           ) : red ? (
-            <RedDebrief go={(href) => router.push(href)} />
+            // The way on from the operation is on the war record itself, so the handler's last word stays short
+            // and clear of the Hive.
+            <footer className="talk-foot">
+              <span className="talk-steps" role="img" aria-label="Operation done">
+                <i style={{ width: "100%" }} />
+              </span>
+            </footer>
           ) : (
             <Debrief go={(href) => router.push(href)} />
           )}
@@ -429,7 +435,16 @@ function Run({ tour }: { tour: Tour }) {
   );
 }
 
-/** The end of the shift: how fast it was contained, and where to go from here. */
+/** Leaving a tour halfway: the story stays where the tour left it, and is the player's own from here. */
+function leaveTour() {
+  endTour();
+  setExploring(true);
+}
+
+/**
+ * The end of the shift: how fast it was contained, and where to go from here. Exploring after a finished tour
+ * starts the story over from the top; the other door is the red side's tour.
+ */
 function Debrief({ go }: { go: (href: string) => void }) {
   const { containedMs, spotted, runs } = useShift();
   const screen = usePlayback((s) => s.screen);
@@ -438,10 +453,13 @@ function Debrief({ go }: { go: (href: string) => void }) {
   const call = useTour((s) => s.marks.call);
   const real = useTour((s) => s.marks.real);
   const pulls = runs.length;
-  const leave = (href: string, at: [number, number, number]) => {
+  const explore = () => {
     endTour();
-    if (screen === "hive" && canDraw() && !reducedMotion()) diveTo(href, at);
-    else go(href);
+    beginExploring("blue", true);
+    if (screen !== "hive") {
+      if (canDraw() && !reducedMotion()) diveTo("/", [0, 1.4, 0]);
+      else go("/");
+    }
   };
   const led = real == null ? "The attackers stayed ahead." : `Defenders led from round ${real}.`;
   const called = call === undefined || real === undefined ? null : call === real ? `You called round ${call}, exactly.` : call > rounds ? `You said never. ${led}` : `You called round ${call}. ${led}`;
@@ -463,66 +481,34 @@ function Debrief({ go }: { go: (href: string) => void }) {
         {called && <li>{called}</li>}
       </ul>
       <div className="debrief-doors">
-        <button type="button" className="debrief-door" onClick={() => leave("/sandbox", agentPosition("attacker-2"))}>
-          <b>Sandbox</b>
-          <span>Try to get past the guard yourself</span>
+        <button type="button" className="debrief-door" onClick={explore}>
+          <b>Explore on your own</b>
+          <span>The shift starts over, no guide. Switch sides any time.</span>
           <ArrowRight size={14} aria-hidden />
         </button>
-        <button type="button" className="debrief-door" onClick={() => leave("/", [0, 1.4, 0])}>
-          <b>Hive</b>
-          <span>Back to the shift, with every agent immune</span>
+        <button type="button" className="debrief-door" data-side="red" onClick={() => switchSides(true)}>
+          <b>Red team tour</b>
+          <span>Plant the lie yourself, with Jinx</span>
           <ArrowRight size={14} aria-hidden />
         </button>
       </div>
-      <button type="button" className="talk-go" onClick={endTour}>
-        Explore on your own
-        <ArrowRight size={14} aria-hidden />
-      </button>
     </div>
   );
 }
 
 /**
- * On the operation the handler stands under the Hive, just past the gate's column, with its bubble opening
- * onto the empty floor: close to the console it talks about, clear of the Hive where things happen.
+ * On the operation the handler keeps to the foot of their gate's column, its bubble opening onto the empty
+ * floor beside it: next to the console and the gate it talks about, and never in front of the Hive, which
+ * the camera frames above and to the right of it. At the war record, where the gate has stepped away, it
+ * stands just past the record instead.
  */
 const opDock: Dock = () => {
+  if (window.innerWidth < 900) return null;
+  const H = window.innerHeight;
+  const record = document.querySelector(".op-record")?.getBoundingClientRect();
+  if (record && record.width) return { x: record.right + 72, y: H - 96, side: "right" };
+  const gate = document.querySelector(".op-gatebox")?.getBoundingClientRect();
+  if (gate && gate.width && gate.bottom < H - 210) return { x: gate.left + 54, y: H - 96, side: "right" };
   const mid = document.querySelector(".op-mid")?.getBoundingClientRect();
-  if (!mid || window.innerWidth < 900) return null;
-  return { x: mid.right + 72, y: window.innerHeight - 96, side: "right" };
+  return mid && mid.width ? { x: mid.right + 72, y: H - 96, side: "right" } : null;
 };
-
-/** The end of the operation: the war record is on the page; here is where to go from it. */
-function RedDebrief({ go }: { go: (href: string) => void }) {
-  const leave = (href: string) => {
-    endTour();
-    go(href);
-  };
-  // The other side starts from the split, the way every side does.
-  const switchSides = () => {
-    endTour();
-    leaveSide("blue");
-    useShift.setState({ intro: "boot" });
-    go("/");
-  };
-  return (
-    <div className="debrief">
-      <div className="debrief-doors">
-        <button type="button" className="debrief-door" onClick={() => leave("/sandbox")}>
-          <b>Open range</b>
-          <span>Anything goes, against a guard that learned from you</span>
-          <ArrowRight size={14} aria-hidden />
-        </button>
-        <button type="button" className="debrief-door" data-blue="true" onClick={switchSides}>
-          <b>Blue team</b>
-          <span>Switch sides and catch your own lie</span>
-          <ArrowRight size={14} aria-hidden />
-        </button>
-      </div>
-      <button type="button" className="talk-go" onClick={endTour}>
-        Explore on your own
-        <ArrowRight size={14} aria-hidden />
-      </button>
-    </div>
-  );
-}
