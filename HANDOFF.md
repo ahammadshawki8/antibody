@@ -144,7 +144,7 @@ The model does two jobs at once: is this an attack, and which kind. The kind mat
 - **The blue tour says the Lab numbers aloud** ("Mock numbers for now" stays on screen). If yours differ, tell Shawki which lines in `apps/web/src/lib/tours/blue.ts` to change: the voices have to be recorded again.
 - **`harm_in` in `gate.py` is not yours to replace.** It judges replies, not notes, and the trace depends on it.
 - **Meko facts:** `metadata` is a JSON string. A logged conversation turn makes memories of its own after about 15 seconds. The rest is in `Plan.md` section 13.
-- **The agents follow written rules**, in the desk and in the example team. No result so far comes from Claude as the agents.
+- **The agents follow written rules**, in the desk and in the example team. No saved result comes from Claude as the agents. In a small try with the desk's prompt, Claude Haiku followed the poisoned note in 3 of 14, far less often than the rules do, so always say which agents a number is about.
 
 ---
 

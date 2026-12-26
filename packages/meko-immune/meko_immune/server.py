@@ -123,7 +123,7 @@ class Border:
             if not hmac.compare_digest(given.encode(), self.key.encode()):
                 if scope["type"] == "websocket":
                     return await send({"type": "websocket.close", "code": 4401})
-                return await JSONResponse({"detail": "This Antibody server needs its key."}, 401)(scope, receive, send)
+                return await JSONResponse({"detail": "That key is not right for this Antibody server." if given else "This Antibody server needs its key."}, 401)(scope, receive, send)
         if not ok:
             if scope["type"] == "websocket":
                 return await send({"type": "websocket.close", "code": 4403})
@@ -366,6 +366,7 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
     for router in routers or []:
         app.include_router(router)
     app.mount("/", mcp_app)
-    app.add_middleware(CORSMiddleware, allow_origins=origins or [], allow_origin_regex=LOCAL, allow_methods=["*"], allow_headers=["*"], allow_private_network=True)
     app.add_middleware(Border, origins=origins or [], key=key)
+    # Outside the border, so a page that is turned away can read why.
+    app.add_middleware(CORSMiddleware, allow_origins=origins or [], allow_origin_regex=LOCAL, allow_methods=["*"], allow_headers=["*"], allow_private_network=True)
     return app

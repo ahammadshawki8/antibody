@@ -87,11 +87,11 @@ export function blueBeat(): Beat {
   return p.t >= plantedAt() ? 1 : 0;
 }
 
-/** Where the red seat's operation stands. The feed is the blue team catching, sealing and curing it. */
+/** Where the red seat's operation stands. At Caught, the blue team traces, seals and cures it. */
 export function redBeat(stage: Stage = useOperation.getState().stage): Beat {
   if (past(stage, "badge")) return 5;
   if (past(stage, "again")) return 4;
-  if (past(stage, "feed")) return 2;
+  if (past(stage, "caught")) return 2;
   return past(stage, "spread") ? 1 : 0;
 }
 
@@ -143,12 +143,12 @@ export function playForward(to: 2 | 4 | "found") {
   else if (to === 4) useShift.setState({ containedMs });
 }
 
-/** Plays the red seat forward to a beat: the crew planted the lie, and the blue team's feed has run. */
+/** Plays the red seat forward to a beat: the crew planted the lie, and the blue team has caught it. */
 function advanceRed(to: Beat) {
   if (to <= redBeat()) return;
   crewPlants();
   if (to === 1) return setStage("spread");
-  if (to <= 3) return setStage("feed");
+  if (to <= 3) return setStage("caught");
   crewIsBurned();
   if (to === 4) return setStage("again");
   learn(CREW.bounced);
@@ -181,7 +181,7 @@ export function playRedFrom(stage: Stage) {
     resetOperation();
     resetStory();
   }
-  if (past(stage, "feed")) crewPlants();
+  if (past(stage, "caught")) crewPlants();
   if (past(stage, "again")) crewIsBurned();
   if (past(stage, "badge")) learn(CREW.bounced);
   if (past(stage, "mutate") && !useOperation.getState().breaks.some((b) => b.act === 3)) {

@@ -139,13 +139,12 @@ function Framing() {
         // built the same way.
         const op = document.querySelector<HTMLElement>(".operation");
         const stage = op?.dataset.stage;
-        if (stage === "feed" || op?.dataset.focus) {
-          // Their intercepted feed, and the first lie spreading: the panels step back, the shot is the whole
-          // frame, and the camera pushes in. Slowly for the feed, which is a long take.
+        if (op?.dataset.focus) {
+          // The first lie spreading: the panels step back, the shot is the whole frame, and the camera pushes in.
           left = 0;
-          zoom = stage === "feed" ? 1.24 : 1.1;
-          rate = stage === "feed" ? 0.4 : 1.6;
-          lift = size.height * (stage === "feed" ? 0.07 : 0.01);
+          zoom = 1.1;
+          rate = 1.6;
+          lift = size.height * 0.01;
         } else {
           const panel = document.querySelector(stage === "record" ? ".op-record" : ".op-mid")?.getBoundingClientRect();
           left = panel && panel.width ? panel.right + 84 : op ? 0 : Math.min(760, W * 0.52);

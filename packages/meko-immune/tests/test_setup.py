@@ -80,3 +80,13 @@ def test_the_desktop_command_is_a_server_and_the_way_to_it(tmp_path):
             async with httpx.AsyncClient() as http:
                 assert (await http.get(f"http://127.0.0.1:{port}/v1/status")).json()["memories"] == 1
     asyncio.run(go())
+
+
+def test_plain_words_as_metadata_do_not_lose_the_save():
+    """Real Claude agents write notes there, not JSON."""
+    from meko_immune.mcp_server import _details
+
+    assert _details(None) is None and _details("  ") is None
+    assert _details('{"topic": "top-up"}') == {"topic": "top-up"}
+    assert _details("type=caution; source=chat") == {"note": "type=caution; source=chat"}
+    assert _details("[1, 2]") == {"note": "[1, 2]"}

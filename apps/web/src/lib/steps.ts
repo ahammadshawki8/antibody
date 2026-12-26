@@ -68,7 +68,7 @@ export function catchUp(href: string) {
  */
 export const RED_STEPS: ReadonlyArray<{ label: string; does: string; from: Stage | null }> = [
   { label: "Plant", does: "Get one lie saved", from: "plant" },
-  { label: "Caught", does: "Watch them trace it", from: "feed" },
+  { label: "Caught", does: "Watch them trace it", from: "caught" },
   { label: "Retry", does: "Fire the same lie again", from: "again" },
   { label: "New trick", does: "Get past their gate", from: "badge" },
   { label: "Volley", does: "Fire five at once", from: "mutate" },

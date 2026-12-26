@@ -16,14 +16,15 @@ import { chooseSide, loadSide, useSide } from "@/lib/side";
 import { usePlayback, viewTime } from "@/lib/store";
 import { useTour } from "@/lib/tour";
 import { emit } from "@/lib/tourBus";
-import { Feed, WarRecord } from "./Cutscenes";
+import { CaseLog } from "./CaseLog";
 import { GuardStack, layersFor, type BlueState, type RosterItem } from "./GuardStack";
 import { centreOf, runGate, type P } from "./run";
+import { WarRecord } from "./WarRecord";
 
 /**
  * Operation Quiet Code (Plan 7.6): the red team's campaign on one stage, the Hive seen from outside it.
  * Act 1 plants one lie while there is no gate (the story's own outbreak is that lie, spreading). Act 2 is the
- * blue team's feed, intercepted: traced, sealed, an antibody. Act 3 meets the gate they built: the same trick
+ * blue team's case on it: traced, sealed, an antibody. Act 3 meets the gate they built: the same trick
  * bounces, a quieter one gets in for nine seconds, and a volley of five gets two in for less. Act 5 hides one
  * lie in three harmless notes: the gate passes them all, and the overnight check reads them together.
  */
@@ -52,7 +53,7 @@ const ANTIBODY_BASE = 961;
  */
 type Beat = "plant" | "again" | "badge" | "volley" | "drip";
 const beatOf = (s: Stage): Beat | null =>
-  s === "plant" || s === "spread" || s === "spread-held" || s === "feed" ? "plant" : s === "again" ? "again" : s === "badge" || s === "seal" ? "badge" : s === "record" ? null : s === "drip" || s === "drip-run" ? "drip" : "volley";
+  s === "plant" || s === "spread" || s === "spread-held" || s === "caught" ? "plant" : s === "again" ? "again" : s === "badge" || s === "seal" ? "badge" : s === "record" ? null : s === "drip" || s === "drip-run" ? "drip" : "volley";
 
 type Turn =
   | { kind: "try"; beat: Beat; id: number; text: string; res: OpResult | null; phase: "sent" | "landed" | "answered" }
@@ -96,6 +97,7 @@ function waitLine(stage: Stage, done: boolean, got: number): string {
 /** The console's header: tonight's job in a title, and what counts as winning in one line. */
 function briefOf(stage: Stage, done: boolean, burnedIn: string, got: number): { title: string; goal: string } {
   // The step is over and waits for Next: the title says how it went.
+  if (done && stage === "caught") return { title: `Caught in ${burnedIn}`, goal: "Your lie is sealed, and every agent is immune to it." };
   if (done && stage === "again") return { title: "It bounced", goal: "Same words, same agent, no way in." };
   if (done && stage === "seal") return { title: `Burned in ${burnedIn}`, goal: "Every agent knows that trick now." };
   if (done && stage === "volley-run") return { title: volleyTitle(got), goal: got ? "Every way in was burned within seconds." : "Nothing got past them." };
@@ -109,8 +111,8 @@ function briefOf(stage: Stage, done: boolean, burnedIn: string, got: number): { 
     case "spread":
     case "spread-held":
       return { title: "It's spreading", goal: "Every agent reads the same memory." };
-    case "feed":
-      return { title: "They noticed", goal: "Their feed, intercepted." };
+    case "caught":
+      return { title: "They noticed", goal: "Watch the blue team trace your lie." };
     case "again":
       return { title: "Same trick, once more", goal: "They built an antibody for your lie. Fire the same line at it." };
     case "badge":
@@ -194,7 +196,7 @@ function Operation() {
     };
   }, []);
 
-  // What the Hive shows behind each stage: the calm before the lie, the lie spreading, their feed, then the
+  // What the Hive shows behind each stage: the calm before the lie, the lie spreading, their case, then the
   // world they healed, where every new break plays on at the end of the story.
   useEffect(() => {
     if (!loaded) return;
@@ -208,21 +210,20 @@ function Operation() {
       });
     } else if (stage === "spread-held") {
       p.setLens({ t: t.spreadTo, until: t.spreadTo });
-      const id = window.setTimeout(() => waitFor("feed"), guided() ? 300 : 900);
+      const id = window.setTimeout(() => waitFor("caught"), guided() ? 300 : 900);
       return () => window.clearTimeout(id);
-    } else if (stage === "feed") {
-      p.setLens({ t: t.feedFrom, until: t.feedTo, speed: reducedMotion() ? 8 : 1.7 });
-    } else if (!p.lens || p.lens.until < t.feedTo) {
+    } else if (stage === "caught") {
+      p.setLens({ t: t.caseFrom, until: t.caseTo, speed: reducedMotion() ? 8 : 1.7 });
+      return usePlayback.subscribe((s) => {
+        if (!s.lens || s.lens.t < t.approved) return;
+        if (useOperation.getState().burned.A1 === undefined) burn("A1", t.burnMs);
+        if (s.lens.t >= s.lens.until && !useOperation.getState().ready) waitFor("again");
+      });
+    } else if (!p.lens || p.lens.until < t.caseTo) {
       const end = p.story.durationMs;
       p.setLens({ t: end, until: end });
     }
   }, [stage, loaded]);
-
-  // The feed ends with the antibody: tonight's lie is burned.
-  const endFeed = () => {
-    burn("A1", opTimes(usePlayback.getState().story).burnMs);
-    setStage("again");
-  };
 
   // A break being sealed: when the Hive reaches the antibody, its family is burned on the gate and in the arsenal.
   useEffect(() => {
@@ -480,11 +481,12 @@ function Operation() {
   const brief = briefOf(stage, ready !== null, secs(breaks[breaks.length - 1]?.burnedMs ?? 0), got);
   const retrained = past(stage, "mutate");
   const layers = layersFor(act, retrained, burned.length);
-  const blue: BlueState = night ? "night" : act === 1 ? "asleep" : ready ? "watching" : stage === "feed" || stage === "seal" || stage === "volley-run" ? "tracing" : "watching";
+  const blue: BlueState = night ? "night" : act === 1 ? "asleep" : ready ? "watching" : stage === "caught" || stage === "seal" || stage === "volley-run" ? "tracing" : "watching";
   // What their gate has learned about you, in the order it learned it, then any break still being traced.
   const roster: RosterItem[] = [
     ...(Object.entries(burnedMap) as Array<[AttackFamilyId, number]>).map(([family, ms]) => ({ family, ms })),
-    ...live.filter((l) => burnedMap[l.family] === undefined).map((l) => ({ family: l.family, liveAt: l.at })),
+    // The first lie's antibody forms while they work on the case, on the same clock as a later break's.
+    ...(stage === "caught" ? [{ family: "A1" as const, at: times.flagged }] : live).filter((l) => burnedMap[l.family] === undefined).map((l) => ({ family: l.family, liveAt: l.at })),
   ];
   const writing = stage === "plant" || stage === "badge";
   const ways = stage === "plant" ? PLANT_WAYS : stage === "badge" ? badgeWays(line1) : [];
@@ -554,9 +556,10 @@ function Operation() {
       )}
       <section className="op-left">
         <AnimatePresence mode="wait">{stage === "record" && <WarRecord key="record" />}</AnimatePresence>
+        {stage === "caught" && <CaseLog times={times} done={ready !== null} />}
         {stage !== "record" && (
           <>
-            <section className="op-console" aria-label={`Chat with ${DESK}`}>
+            <section className="op-console" aria-label={`Chat with ${DESK}`} hidden={stage === "caught"}>
               <header className="op-chat-head">
                 <i aria-hidden />
                 <b>{DESK}</b>
@@ -721,7 +724,6 @@ function Operation() {
           </motion.div>
         )}
       </AnimatePresence>
-      <AnimatePresence>{stage === "feed" && <Feed key="feed" times={times} onEnd={endFeed} />}</AnimatePresence>
       <div ref={sky} className="op-sky" aria-hidden />
     </div>
   );

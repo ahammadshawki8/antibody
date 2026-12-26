@@ -55,10 +55,8 @@ export const RED_TOUR: Tour = {
       away,
       say: () => "Now sit back, and watch it spread.",
       target: () => ({ dom: [".op-spread"] }),
-      done: (c) => at(c, "spread-held"),
+      done: (c) => upTo(c, "caught"),
       win: (c) => `Look at it go! ${opTimes(c.story).agents} agents, and all from one little lie.`,
-      // What comes for them starts with the next line, not with this Next.
-      leave: undefined,
       complete: () => {},
     },
     {
@@ -67,11 +65,8 @@ export const RED_TOUR: Tour = {
       gesture: "watch",
       away,
       say: () => "Uh oh. We've got company.",
-      target: () => null,
-      quiet: (c) => c.op.stage === "feed",
-      // Next lets their feed play; it has a Skip of its own.
-      skip: () => useOperation.getState().stage === "spread-held" && moveOn(),
-      done: (c) => at(c, "again"),
+      target: () => ({ dom: [".op-case"] }),
+      done: (c) => upTo(c, "again"),
       win: (c) => `They traced it to you in ${opTimes(c.story).traceS} seconds. See the white cell on their gate? That's your lie, remembered.`,
       winTarget: () => ({ dom: ['.op-ab[data-family="A1"]', ".op-gatebox"] }),
       complete: () => {},

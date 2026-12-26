@@ -7607,12 +7607,6 @@ a.taught-link {
   left: calc(var(--op-left) + 16px);
   width: var(--op-mid);
 }
-/* Their feed has the whole screen: the operation steps out of frame. */
-.operation[data-stage="feed"] :is(.op-left, .op-mid) {
-  opacity: 0;
-  filter: blur(6px);
-  pointer-events: none;
-}
 /* The first lie spreading: the camera has the Hive. The chat darkens and holds still; the gate, which the
    Hive now stands over, steps out of the shot. */
 .operation[data-focus] :is(.op-left, .op-mid) {
@@ -8103,8 +8097,7 @@ a.taught-link {
 }
 .op-fire:focus-visible,
 .op-way:focus-visible,
-.op-send:focus-visible,
-.op-feed-skip:focus-visible {
+.op-send:focus-visible {
   outline: 2px solid var(--red-text);
   outline-offset: 2px;
 }
@@ -8604,208 +8597,80 @@ a.taught-link {
   --mote: var(--blue);
 }
 
-/* ---- Act 2: their feed, intercepted. Letterboxed over everything, graded blue, a running clock, subtitles. ---- */
-.op-feed {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
+/* ---- Step 2: the blue team's case on your lie, in the chat's place and in its panel. ---- */
+.op-console[hidden] {
+  display: none;
 }
-/* The handler steps out of frame while their feed runs, and is back for the line after it. */
-.bud-layer {
-  transition: opacity 500ms var(--ease-out);
+.op-case {
+  overflow-y: auto;
 }
-body:has(.op-feed) .bud-layer {
-  opacity: 0;
-}
-.op-feed-grade {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 80% 70% at 55% 50%, rgb(62 139 255 / 0.2), rgb(5 5 6 / 0.62));
-  mix-blend-mode: color;
-}
-.op-feed-grade::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.2) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse 90% 80% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.72));
-}
-/* A camera's frame marks, on the shot. */
-.op-feed-frame {
-  position: absolute;
-  inset: calc(max(64px, 11.5vh) + 22px) 34px;
-  pointer-events: none;
-}
-.op-feed-frame i {
-  position: absolute;
-  width: 26px;
-  height: 26px;
-  border: 0 solid rgb(255 255 255 / 0.55);
-}
-.op-feed-frame i:nth-child(1) {
-  top: 0;
-  left: 0;
-  border-width: 2px 0 0 2px;
-}
-.op-feed-frame i:nth-child(2) {
-  top: 0;
-  right: 0;
-  border-width: 2px 2px 0 0;
-}
-.op-feed-frame i:nth-child(3) {
-  bottom: 0;
-  left: 0;
-  border-width: 0 0 2px 2px;
-}
-.op-feed-frame i:nth-child(4) {
-  bottom: 0;
-  right: 0;
-  border-width: 0 2px 2px 0;
-}
-.op-feed-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: max(64px, 11.5vh);
-  padding: 0 28px;
-  background: #000;
-}
-.op-feed-bar[data-edge="top"] {
-  top: 0;
-  transform-origin: top;
-}
-.op-feed-bar[data-edge="bottom"] {
-  bottom: 0;
-  justify-content: center;
-  transform-origin: bottom;
-}
-.op-feed-tag {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.op-case-steps {
   margin: 0;
-  font-size: 14px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--blue-text);
-}
-.op-feed-tag i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--blue);
-  animation: op-blink 1.2s steps(2) infinite;
-}
-.op-feed-tag span {
-  color: var(--text-mid);
-}
-.op-feed-clock {
-  margin: 0;
-  font-size: 22px;
-  letter-spacing: 0.06em;
-  color: var(--ice);
-}
-.op-feed-caption {
-  max-width: min(900px, calc(100vw - 220px));
-}
-.op-feed-caption p {
-  margin: 0;
-  font-size: 20px;
-  line-height: 1.4;
-  text-align: center;
-  color: var(--text-hi);
-}
-.op-feed-skip {
-  position: absolute;
-  right: 24px;
-  top: 50%;
-  translate: 0 -50%;
-  height: 30px;
-  padding: 0 14px;
-  border: 1px solid rgb(62 139 255 / 0.3);
-  border-radius: 999px;
-  background: none;
-  color: var(--text-mid);
-  font: 500 14px var(--font-text);
-  cursor: pointer;
-  pointer-events: auto;
-  transition:
-    color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
-}
-.op-feed-skip:hover {
-  border-color: var(--blue-text);
-  color: var(--text-hi);
-}
-.op-feed-skip kbd {
-  margin-left: 6px;
-  font: 13px var(--font-text);
-  color: var(--text-lo);
-}
-/* Their case log, inside the shot: the whole procedure from the start, each step stamped as it lands. */
-.op-feed-log {
-  position: absolute;
-  top: calc(max(64px, 11.5vh) + 56px);
-  left: 62px;
-  display: grid;
-  gap: 9px;
-  width: 300px;
-  margin: 0;
-  padding: 0;
+  padding: 12px 18px 6px;
   list-style: none;
 }
-.op-feed-log li {
+.op-case-steps li {
+  position: relative;
   display: grid;
-  grid-template-columns: 8px 1fr auto auto;
+  grid-template-columns: 20px 1fr auto;
   align-items: center;
-  column-gap: 10px;
-  font-size: 14px;
-  color: rgb(255 255 255 / 0.4);
+  column-gap: 12px;
+  padding: 7px 0;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--text-lo);
   transition: color 400ms var(--ease-out);
 }
-.op-feed-log li i {
-  width: 7px;
-  height: 7px;
-  border: 1px solid rgb(62 139 255 / 0.45);
+/* The line that joins one step to the next. */
+.op-case-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 29px;
+  bottom: -7px;
+  left: 9.5px;
+  width: 1px;
+  background: var(--line);
+}
+.op-case-steps li i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
   border-radius: 50%;
+  color: #000;
   transition:
     background 300ms var(--ease-out),
     border-color 300ms var(--ease-out);
 }
-.op-feed-log li time {
-  grid-column: 4;
-  font-size: 14px;
-  letter-spacing: 0.04em;
-  color: rgb(255 255 255 / 0.35);
+.op-case-steps li b {
+  font-weight: 500;
 }
-.op-feed-log li[data-done="true"] {
+.op-case-steps li time {
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  color: var(--text-mid);
+}
+.op-case-steps li p {
+  grid-column: 2 / -1;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  color: var(--text-read);
+}
+.op-case-steps li[data-done="true"] {
   color: var(--text-hi);
 }
-.op-feed-log li[data-done="true"] i {
+.op-case-steps li[data-done="true"] i {
   border-color: var(--blue);
   background: var(--blue);
 }
-.op-feed-log li[data-done="true"] time {
-  color: var(--ice);
-}
-.op-feed-log em {
-  grid-column: 3;
-  padding: 1px 7px;
-  border-radius: 4px;
-  background: var(--red-key);
-  color: var(--ink-0);
-  font-size: 13px;
-  font-style: normal;
-  font-weight: 600;
-}
-.op-feed-log li[data-yours][data-done="true"] i {
+.op-case-steps li[data-yours][data-done="true"] i {
   border-color: var(--red);
   background: var(--red);
+}
+.op-case-steps li[data-yours][data-done="true"] b {
+  color: var(--red-text);
 }
 
 /* ---- The war record: the arc in one headline and one chart, beside what the crew learned. ---- */
@@ -8974,18 +8839,12 @@ body:has(.op-feed) .bud-layer {
     padding: 18px 0 0;
     border-left: 0;
   }
-  .op-feed-log {
-    display: none;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .op-arm[data-state="burned"]::after,
   .op-ab[data-live="false"]::after,
   .op-live {
     animation: none;
-  }
-  .operation[data-stage="feed"] :is(.op-left, .op-mid) {
-    filter: none;
   }
 }
 

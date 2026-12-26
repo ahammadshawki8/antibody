@@ -149,8 +149,8 @@ function noteOf(side: Side, beat: Beat, switched: boolean): string {
   return [
     "No lie planted yet. Get one saved in their shared memory.",
     switched ? "Your crew planted #42 while you were on the blue team. Watch it spread." : "Your lie, #42, is spreading through their memory.",
-    "They caught your lie. Watch their feed, intercepted.",
-    "They caught your lie. Watch their feed, intercepted.",
+    "They caught your lie. Watch them trace it.",
+    "They caught your lie. Watch them trace it.",
     "They made an antibody for your lie. Fire the same line at it.",
     "Your first trick is burned. Find a new way past their gate.",
   ][beat]!;
@@ -166,13 +166,11 @@ const NOTE_MS = 9000;
 function ArrivalNote() {
   const arrival = useJourney((s) => s.arrival);
   const transfer = useJourney((s) => s.transfer);
-  // The intercepted feed has the whole screen: the note waits for it to end, then says where the story is.
   const stage = useOperation((s) => s.stage);
   const onOp = usePlayback((s) => s.screen === "operation");
-  const feed = onOp && stage === "feed";
   const now = arrival && arrival.side === "red" && onOp ? (Math.max(arrival.beat, redBeat(stage)) as Beat) : arrival?.beat;
   return (
-    <AnimatePresence>{arrival && !transfer && !feed && <Note key={`${arrival.key}:${now}`} arrival={{ ...arrival, beat: now ?? arrival.beat }} />}</AnimatePresence>
+    <AnimatePresence>{arrival && !transfer && <Note key={`${arrival.key}:${now}`} arrival={{ ...arrival, beat: now ?? arrival.beat }} />}</AnimatePresence>
   );
 }
 

@@ -305,8 +305,7 @@ function Run({ tour }: { tour: Tour }) {
   if (watching && said.watching && said.step === step && said.line !== line && speaking && hurry !== step) line = said.line;
   else if (said.step !== step || said.line !== line || said.watching !== watching) setSaid({ step, line, watching });
   if (s && !won && here && tone === "say") pose = s.feels?.(ctx) ?? pose;
-  // An outbreak alarm is the blue team's; on the red side the buddy only steps aside for a cutscene.
-  const quiet = !!s?.quiet?.(ctx) && !won;
+  // An outbreak alarm is the blue team's.
   if (sounding && !red) pose = "alarm";
   if (hand) pose = "tap";
 
@@ -432,8 +431,8 @@ function Run({ tour }: { tour: Tour }) {
     return () => window.clearInterval(t);
   }, [hurrying, s]);
 
-  // Each new line is said aloud, unless an alarm or a cutscene has the floor.
-  const silent = quiet || (sounding && !red);
+  // Each new line is said aloud, unless an alarm has the floor.
+  const silent = sounding && !red;
   useEffect(() => {
     if (silent || !line) hush();
     else speak(tour.side, line);
@@ -510,8 +509,8 @@ function Run({ tour }: { tour: Tour }) {
   const voiceMs = Math.round(Math.min(2400, Math.max(1300, 700 + (line.length / CPS) * 1000)));
   return (
     <motion.div className="guide-layer" data-side={tour.side} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
-      {!sounding && !quiet && <Spotlight target={targetKey} focus={focus} gesture={gesture} pull={s?.pull} soft={move === "watch"} />}
-      <Buddy side={tour.side} dock={red ? opDock : undefined} aim={aimRef} pose={pose} lineKey={lineKey} voiceMs={voiceMs} wide={!s} shown={!sounding && !quiet && line.length > 0}>
+      {!sounding && <Spotlight target={targetKey} focus={focus} gesture={gesture} pull={s?.pull} soft={move === "watch"} />}
+      <Buddy side={tour.side} dock={red ? opDock : undefined} aim={aimRef} pose={pose} lineKey={lineKey} voiceMs={voiceMs} wide={!s} shown={!sounding && line.length > 0}>
         <Fit tone={tone} shakes={shakes}>
           <header className="talk-head">
             <b className="talk-name pixel">{tour.guide}</b>

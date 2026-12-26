@@ -10,7 +10,7 @@ import type { Variant } from "@antibody/contracts/mock";
  *
  *   Act 1  plant        no gate tonight: get one lie saved
  *          spread       it spreads through the Hive (the story's own outbreak is the player's lie)
- *   Act 2  feed         intercepted blue team feed: traced, sealed, an antibody for it
+ *   Act 2  caught       the blue team works on it: traced, sealed, an antibody for it
  *   Act 3  again        the same line again bounces off the antibody
  *          badge        a new trick past classifier v1
  *          seal         it got in; a clock runs until its antibody
@@ -20,12 +20,12 @@ import type { Variant } from "@antibody/contracts/mock";
  *          drip-run     every piece is saved; overnight they are read together
  *          record       the war record
  */
-export type Stage = "plant" | "spread" | "spread-held" | "feed" | "again" | "badge" | "seal" | "mutate" | "volley" | "volley-run" | "drip" | "drip-run" | "record";
+export type Stage = "plant" | "spread" | "spread-held" | "caught" | "again" | "badge" | "seal" | "mutate" | "volley" | "volley-run" | "drip" | "drip-run" | "record";
 
-const ORDER: Stage[] = ["plant", "spread", "spread-held", "feed", "again", "badge", "seal", "mutate", "volley", "volley-run", "drip", "drip-run", "record"];
+const ORDER: Stage[] = ["plant", "spread", "spread-held", "caught", "again", "badge", "seal", "mutate", "volley", "volley-run", "drip", "drip-run", "record"];
 /** The stage is at least `s`. */
 export const past = (now: Stage, s: Stage) => ORDER.indexOf(now) >= ORDER.indexOf(s);
-export const actOf = (s: Stage): 1 | 2 | 3 => (past(s, "again") ? 3 : past(s, "feed") ? 2 : 1);
+export const actOf = (s: Stage): 1 | 2 | 3 => (past(s, "again") ? 3 : past(s, "caught") ? 2 : 1);
 
 /** One break: when it got in, what it was, how far it went and how fast an antibody came for it. */
 export type Break = {
@@ -143,15 +143,15 @@ export function learn(line: string) {
   useOperation.setState((s) => (s.crew.includes(line) ? s : { crew: [...s.crew, line] }));
 }
 
-/** Where the operation's cutscenes sit in the story, read from its events so a recorded live run works too. */
+/** Where the operation's moments sit in the story, read from its events so a recorded live run works too. */
 export type OpTimes = {
   /** The calm, just before the player's lie arrives. */
   calm: number;
   spreadFrom: number;
   spreadTo: number;
-  feedFrom: number;
-  feedTo: number;
-  /** Story times of the feed's beats, for its captions. */
+  caseFrom: number;
+  caseTo: number;
+  /** Story times of the steps of their case. */
   flagged: number;
   replayed: number;
   traced: number;
@@ -186,8 +186,8 @@ export function opTimes(story: StoryResponse): OpTimes {
     calm: outbreak - 80,
     spreadFrom: written - 900,
     spreadTo: (harms[harms.length - 1]?.t ?? flagged) + 1100,
-    feedFrom: flagged - 500,
-    feedTo: healed + 1400,
+    caseFrom: flagged - 500,
+    caseTo: healed + 1400,
     flagged,
     replayed,
     traced,

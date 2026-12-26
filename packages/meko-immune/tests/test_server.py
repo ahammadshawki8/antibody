@@ -49,6 +49,11 @@ def test_other_websites_cannot_reach_the_memory():
 def test_with_a_key_nothing_answers_without_it():
     with TestClient(create_app(fresh(), key="s3cret")) as http:
         assert http.get("/v1/status").status_code == 401
+        page = "http://localhost:3000"
+        wrong = http.get("/v1/status", headers={"Origin": page, "Authorization": "Bearer nope"})
+        assert wrong.status_code == 401 and wrong.headers["access-control-allow-origin"] == page and "not right" in wrong.json()["detail"]
+        far = http.get("/v1/status", headers={"Origin": "https://elsewhere.example", "Authorization": "Bearer s3cret"})
+        assert far.status_code == 403 and "access-control-allow-origin" not in far.headers
         assert http.post("/mcp", json={}).status_code == 401
         assert http.get("/v1/status", headers={"Authorization": "Bearer s3cret"}).status_code == 200
         with http.websocket_connect("/v1/events", subprotocols=["antibody", "key.s3cret"]) as ws:

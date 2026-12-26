@@ -35,6 +35,18 @@ def _meko_id(conversation: str) -> bool:
     return bool(re.fullmatch(r"[0-9a-f]{32}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", conversation))
 
 
+def _details(metadata: str | None) -> dict | None:
+    """Meko wants a JSON object here. An agent often writes a few plain words instead: they are kept as a note, since
+    a save must not be lost over them."""
+    if not metadata or not metadata.strip():
+        return None
+    try:
+        said = json.loads(metadata)
+    except ValueError:
+        said = metadata
+    return said if isinstance(said, dict) else {"note": str(said)}
+
+
 CARD = "ui://antibody/trace.html"
 NO = "The person said no. Nothing was changed."
 
@@ -111,8 +123,7 @@ def build(immune: Immune) -> FastMCP:
     @tool
     async def memory_add(text: str, conversation_id: str, agent_id: str = "agent", metadata: str | None = None) -> dict:
         """Save a fact for every agent. It is screened first: saved, held for a person, or blocked, with the reason."""
-        extra = json.loads(metadata) if metadata else None
-        return await immune.remember(agent_id, text, join(conversation_id), extra if isinstance(extra, dict) else None)
+        return await immune.remember(agent_id, text, join(conversation_id), _details(metadata))
 
     @tool
     async def memory_search(query: str, conversation_id: str, agent_id: str = "agent", limit: int = 5) -> dict:
@@ -161,7 +172,8 @@ def build(immune: Immune) -> FastMCP:
 
     @tool
     async def conversation_add_message(conversation_id: str, input: str, output: str, agent_id: str = "agent", customer: str | None = None) -> dict:
-        """Log an answer you gave: `input` is what you were asked, `output` is what you said. Returns its reply id."""
+        """Log an answer you gave: `input` is what you were asked, `output` is what you said. `customer` is a name or
+        number for who asked, never an email or phone number. Returns its reply id."""
         r = await immune.decided(agent_id, input, output, join(conversation_id), customer=customer)
         return {"reply": r["decision"], "looks_harmful": r["harm"] is not None, "memories_used": r["memories"]}
 

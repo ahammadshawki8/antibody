@@ -123,8 +123,6 @@ export type Step = {
   /** How the guide looks while it asks, and once the step is done, when it is not the usual pointing and cheering. */
   feels?: (c: TourCtx) => "worry" | "alarm" | null;
   winFeels?: "worry";
-  /** While true the buddy steps out of the picture: a cutscene has the screen. */
-  quiet?: (c: TourCtx) => boolean;
   /** The step's effect on the story, for a tour resumed after a reload. */
   complete: () => void;
   /** A reload in the middle of this step starts again from this one (by id): what it waits for cannot be rebuilt. */
