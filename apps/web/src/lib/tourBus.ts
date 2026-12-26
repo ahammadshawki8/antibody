@@ -45,6 +45,9 @@ let rule: (() => number | null) | null = null;
 export const holdStory = (r: (() => number | null) | null) => void (rule = r);
 export const storyHold = () => rule?.() ?? null;
 
+/** Plays a screen's own run to its end, for a player who presses Next before it is over. Each screen fills in its own. */
+export const toEnd: { arms: (() => void) | null; lab: (() => void) | null } = { arms: null, lab: null };
+
 /**
  * The Hive's camera, for a guide. `nudge` turns it, for "Show me" on a step about looking around. `focus`
  * leans it toward the thing a step asks the player to click, so it is near and in front; null lets it rest.

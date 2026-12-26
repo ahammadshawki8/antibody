@@ -5,7 +5,7 @@ import clips from "./voice-lines.json";
 import type { Side } from "./side";
 
 /**
- * The guides' voices: every tour line, recorded ahead with Kokoro (`scripts/voice`). The only sound the
+ * The guides' voices: every tour line, recorded ahead with Chatterbox (`scripts/voice`). The only sound the
  * platform makes. A line without a clip is simply not spoken; its words are on screen either way.
  */
 export const useVoice = create<{ on: boolean; speaking: boolean }>(() => ({ on: true, speaking: false }));
@@ -32,7 +32,7 @@ export function speak(side: Side, line: string) {
   audio.onerror = end;
   audio.play().catch(end);
   // A clip that never loads must not hold the tour up.
-  window.setTimeout(end, 9000);
+  window.setTimeout(end, 15000);
 }
 
 export function toggleVoice() {
@@ -45,7 +45,7 @@ export function afterSpeech(ms: number, fn: () => void) {
   const from = performance.now();
   const t = window.setInterval(() => {
     const past = performance.now() - from;
-    if (past < ms || (useVoice.getState().speaking && past < ms + 8000)) return;
+    if (past < ms || (useVoice.getState().speaking && past < ms + 14000)) return;
     window.clearInterval(t);
     fn();
   }, 80);

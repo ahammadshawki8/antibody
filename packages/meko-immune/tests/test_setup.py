@@ -29,7 +29,7 @@ def test_it_makes_only_what_is_missing_and_keeps_the_rest_of_the_file(tmp_path):
     env, made = tmp_path / ".env", []
     env.write_text("OTHER=1\nMEKO_DATAPACK_LIVE=\n")
     have = [{"datapack_id": "1", "datapack_name": "team"}, {"datapack_id": "2", "datapack_name": "team-quarantine"}]
-    ids = run(env, "team", False, meko(have, made), ask=lambda _: "y")
+    ids = run(env, "team", False, transport=meko(have, made), ask=lambda _: "y")
     assert made == ["team-antibody"] and ids == {"live": "1", "quarantine": "2", "antibody": "id-team-antibody"}
     assert env.read_text().splitlines() == ["OTHER=1", "MEKO_DATAPACK_LIVE=1", "MEKO_DATAPACK_QUARANTINE=2", "MEKO_DATAPACK_ANTIBODY=id-team-antibody"]
 
@@ -37,10 +37,27 @@ def test_it_makes_only_what_is_missing_and_keeps_the_rest_of_the_file(tmp_path):
 def test_nothing_is_made_without_a_yes(tmp_path):
     made = []
     with pytest.raises(SystemExit, match="Nothing was made"):
-        run(tmp_path / ".env", "team", False, meko([{"id": "1", "name": "team"}], made), ask=lambda _: "")
+        run(tmp_path / ".env", "team", False, transport=meko([{"id": "1", "name": "team"}], made), ask=lambda _: "")
     with pytest.raises(SystemExit, match="You have: a, b"):
-        run(tmp_path / ".env", None, True, meko([{"id": "1", "name": "a"}, {"id": "2", "name": "b"}], made))
+        run(tmp_path / ".env", None, True, transport=meko([{"id": "1", "name": "a"}, {"id": "2", "name": "b"}], made))
     assert made == [] and not (tmp_path / ".env").exists()
+
+
+def test_a_sandbox_is_made_only_when_asked_for(tmp_path):
+    made = []
+    have = [{"id": str(n), "name": name} for n, name in enumerate(("team", "team-quarantine", "team-antibody"))]
+    assert "sandbox" not in run(tmp_path / ".env", "team", True, transport=meko(have, made))
+    assert run(tmp_path / ".env", "team", True, True, transport=meko(have, made))["sandbox"] == "id-team-sandbox" and made == ["team-sandbox"]
+
+
+@pytest.mark.parametrize("sandbox", ["", "live-id"])
+def test_practice_never_runs_on_the_live_datapack(sandbox, monkeypatch, tmp_path):
+    from meko_immune import cli
+
+    (tmp_path / "e").write_text(f"MEKO_DATAPACK_LIVE=live-id\nMEKO_DATAPACK_QUARANTINE=q\nMEKO_DATAPACK_ANTIBODY=a\nMEKO_DATAPACK_SANDBOX={sandbox}\n")
+    monkeypatch.setattr(sys, "argv", ["antibody", "serve", "--sandbox", "--env", str(tmp_path / "e")])
+    with pytest.raises(SystemExit, match="not your live one"):
+        cli.main()
 
 
 def test_the_desktop_command_is_a_server_and_the_way_to_it(tmp_path):

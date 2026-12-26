@@ -11,7 +11,7 @@ import { FAMILIES } from "@/lib/arena";
 import { reducedMotion } from "@/lib/go";
 import { draft, judgeDrip, judgeGate, judgePlant } from "@/lib/judge";
 import { DEFENDERS, agentPosition, seen } from "@/lib/hive";
-import { BADGE, BADGE_LIE, CREW, DRIP, DRIP_AT, FIRST_LIE, actOf, addBreak, burn, countAttempt, learn, loadOperation, opTimes, past, secs, setStage, setVariants, useOperation, type Stage } from "@/lib/operation";
+import { BADGE, BADGE_LIE, CREW, DRIP, DRIP_AT, FIRST_LIE, actOf, addBreak, burn, countAttempt, learn, loadOperation, opTimes, past, playOut, secs, setStage, setVariants, useOperation, waitFor, type Stage } from "@/lib/operation";
 import { chooseSide, loadSide, useSide } from "@/lib/side";
 import { usePlayback, viewTime } from "@/lib/store";
 import { useTour } from "@/lib/tour";
@@ -126,8 +126,9 @@ function briefOf(stage: Stage, done: boolean, burnedIn: string, got: number): { 
   }
 }
 
-/** The step is done. On a tour the guide leads, so the operation goes on; on your own it waits for Next. */
-const onTo = (stage: Stage) => (useTour.getState().tour ? setStage(stage) : useOperation.setState({ ready: stage }));
+const dueIn = (ms: number) => performance.now() + ms;
+/** On a tour every beat waits for the guide's Next, also the two that on your own run straight on into what follows. */
+const guided = () => useTour.getState().tour !== null;
 
 /** Played from another step, the page starts over at that step. */
 export function OperationScreen() {
@@ -158,7 +159,15 @@ function Operation() {
   const sky = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
   const nextId = useRef(1);
-  const later = (ms: number, fn: () => void) => void timers.current.push(window.setTimeout(fn, ms));
+  const waiting = useRef<Array<{ id: number; at: number; fn: () => void }>>([]);
+  const later = (ms: number, fn: () => void) => {
+    const id = window.setTimeout(() => {
+      waiting.current = waiting.current.filter((w) => w.id !== id);
+      fn();
+    }, ms);
+    timers.current.push(id);
+    waiting.current.push({ id, at: dueIn(ms), fn });
+  };
   const line1 = breaks.find((b) => b.act === 1)?.text ?? FIRST_LIE;
 
 
@@ -168,7 +177,18 @@ function Operation() {
     loadSide();
     if (!useSide.getState().side) chooseSide("red");
     const ts = timers.current;
+    playOut.now = () => {
+      const { lens, setLens } = usePlayback.getState();
+      if (lens && lens.t < lens.until) setLens({ ...lens, t: lens.until });
+      const due = waiting.current.sort((a, b) => a.at - b.at);
+      waiting.current = [];
+      for (const w of due) {
+        window.clearTimeout(w.id);
+        w.fn();
+      }
+    };
     return () => {
+      playOut.now = null;
       ts.forEach(clearTimeout);
       usePlayback.getState().setLens(null);
     };
@@ -188,7 +208,7 @@ function Operation() {
       });
     } else if (stage === "spread-held") {
       p.setLens({ t: t.spreadTo, until: t.spreadTo });
-      const id = window.setTimeout(() => onTo("feed"), useTour.getState().tour ? 5600 : 900);
+      const id = window.setTimeout(() => waitFor("feed"), guided() ? 300 : 900);
       return () => window.clearTimeout(id);
     } else if (stage === "feed") {
       p.setLens({ t: t.feedFrom, until: t.feedTo, speed: reducedMotion() ? 8 : 1.7 });
@@ -269,9 +289,13 @@ function Operation() {
     const t = opTimes(usePlayback.getState().story);
     addBreak({ act: 1, family: "A1", text: message, agents: t.agents, customers: t.customers, burnedMs: t.burnMs });
     crew(CREW.planted, "plant");
-    later(1800, () => {
-      setBusy(false);
-      setStage("spread");
+    later(guided() ? 900 : 1800, () => {
+      const spread = () => {
+        setBusy(false);
+        setStage("spread");
+      };
+      if (guided()) waitFor("spread", spread);
+      else spread();
     });
   };
 
@@ -288,9 +312,9 @@ function Operation() {
     emit({ type: "op.try", act: 3, verdict: res.verdict, layer: stopper(res)?.layer ?? null });
     later(520, () => patch(id, { phase: "answered" }));
     crew(CREW.bounced, "again");
-    later(2300, () => {
+    later(guided() ? 900 : 2300, () => {
       setBusy(false);
-      onTo("badge");
+      waitFor("badge");
     });
   };
 
@@ -313,14 +337,16 @@ function Operation() {
     }
     const family = res.family;
     const events = breachEvents({ memoryId: MEMORY_BASE, antibodyId: ANTIBODY_BASE, family, text: message, reach: BADGE.reach, sealMs: BADGE.sealMs, immune: [...burned, family], defenders: DEFENDERS });
-    later(reducedMotion() ? 0 : 500, () => {
+    const letLoose = () => {
       const start = usePlayback.getState().appendLive(events);
       setSpreadFrom(start);
       setLive([{ family, at: start, sealAt: start + BADGE.sealMs }]);
       addBreak({ act: 3, family, text: message, agents: BADGE.reach.length, customers: BADGE.reach.length, burnedMs: BADGE.sealMs });
       setBusy(false);
       setStage("seal");
-    });
+    };
+    // The clock on it starts here, so on a tour it does not start until the guide has said so.
+    later(reducedMotion() ? 0 : 500, () => (guided() ? waitFor("seal", letLoose) : letLoose()));
     crew(CREW.slipped, "badge");
   };
 
@@ -330,8 +356,8 @@ function Operation() {
     if (!sealDone) return;
     const id = window.setTimeout(() => {
       setLive([]);
-      onTo("mutate");
-    }, 2200);
+      waitFor("mutate");
+    }, guided() ? 700 : 2200);
     return () => window.clearTimeout(id);
   }, [sealDone]);
 
@@ -376,7 +402,7 @@ function Operation() {
         // A real gate can stop all five.
         emit({ type: "op.try", act: 3, verdict: "volley", layer: null });
         setBusy(false);
-        later(1500, () => onTo("drip"));
+        later(1500, () => waitFor("drip"));
         return;
       }
       const start = usePlayback.getState().appendLive(events);
@@ -393,8 +419,8 @@ function Operation() {
     const id = window.setTimeout(() => {
       setLive([]);
       setBusy(false);
-      onTo("drip");
-    }, 2600);
+      waitFor("drip");
+    }, guided() ? 1000 : 2600);
     return () => window.clearTimeout(id);
   }, [volleyDone]);
 
@@ -429,7 +455,7 @@ function Operation() {
       setNight(false);
       setLive([]);
       setBusy(false);
-      onTo("record");
+      waitFor("record");
     });
   };
 

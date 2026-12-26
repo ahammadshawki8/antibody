@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
-import { ArmsRaceResponse as ArmsRaceShape, MetricsResponse as MetricsShape } from "@antibody/contracts";
+import { ArmsRaceResponse as ArmsRaceShape, LabResponse as LabShape, MetricsResponse as MetricsShape } from "@antibody/contracts";
 import type { Agent, ArmsRaceResponse, Decision, ImmunityResponse, LabResponse, Memory, MetricsResponse, StoryResponse, Ticket, TraceResponse } from "@antibody/contracts";
 import { mockArmsRace, mockImmunity, mockLab, mockMetrics, mockTrace } from "@antibody/contracts/mock";
 import { usePlayback } from "./store";
 
 /**
- * Data access for the screens. Phase 2 reads the deterministic mock story; Phase 4 swaps these
- * hooks to the REST API (NEXT_PUBLIC_DATA_SOURCE=api) with the same contract shapes.
+ * Data access for the screens. The guided story is written, and always the same. With NEXT_PUBLIC_DATA_SOURCE=api
+ * the measured parts (arms race, metrics, lab) come from the backend instead, in the same shapes.
  */
 
 export type StoryIndex = {
@@ -69,7 +69,7 @@ export function useImmunity(): ImmunityResponse {
  * the written numbers stand in, and `source` says which of the two is on screen.
  */
 const API = process.env.NEXT_PUBLIC_DATA_SOURCE === "api" ? (process.env.NEXT_PUBLIC_API_URL ?? "") : "";
-const useMeasured = create<{ arms: ArmsRaceResponse | null; metrics: MetricsResponse | null }>(() => ({ arms: null, metrics: null }));
+const useMeasured = create<{ arms: ArmsRaceResponse | null; metrics: MetricsResponse | null; lab: LabResponse | null }>(() => ({ arms: null, metrics: null, lab: null }));
 let asked = false;
 function useFetched() {
   useEffect(() => {
@@ -81,6 +81,7 @@ function useFetched() {
     };
     void get("/arms-race", ArmsRaceShape).then((arms) => arms && useMeasured.setState({ arms }));
     void get("/metrics", MetricsShape).then((metrics) => metrics && useMeasured.setState({ metrics }));
+    void get("/lab", LabShape).then((lab) => lab && useMeasured.setState({ lab }));
   }, []);
 }
 
@@ -92,7 +93,8 @@ export function useArmsRace(): ArmsRaceResponse {
 
 const lab = mockLab();
 export function useLab(): LabResponse {
-  return lab;
+  useFetched();
+  return useMeasured((s) => s.lab) ?? lab;
 }
 
 let metrics: MetricsResponse | null = null;

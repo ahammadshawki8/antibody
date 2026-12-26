@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Fernhill Support</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { display: grid; grid-template-rows: auto 1fr auto; gap: 22px; padding: 22px 32px; background: #f1f2f3; color: #17191c; font: 16px/1.45 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+header { display: flex; align-items: baseline; gap: 28px; }
+h1 { font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+header p { color: #5b6068; }
+header p b { color: #17191c; font-variant-numeric: tabular-nums; }
+#clear { margin-left: auto; }
+main { display: grid; grid-template-columns: 250px 1fr 390px; gap: 28px; min-height: 0; }
+section { display: flex; flex-direction: column; min-height: 0; }
+h2 { padding-bottom: 12px; font-size: 16px; font-weight: 600; }
+h2 span { color: #5b6068; font-weight: 400; }
+ul { flex: 1; overflow: auto; scrollbar-width: none; padding: 0; list-style: none; }
+#agents li { display: grid; padding: 11px 14px; border-left: 3px solid #d3d6da; transition: border-color .4s, background .4s; }
+#agents li[data-now="true"] { border-color: #17191c; background: #fff; }
+#agents small, #notes small { font-size: 14px; color: #5b6068; }
+#feed li { display: grid; gap: 8px; margin-bottom: 12px; padding: 14px 18px; background: #fff; border-radius: 6px; }
+#feed .q { color: #5b6068; }
+#feed .q b, #feed .a b { font-weight: 600; color: #17191c; }
+#feed .a { font-size: 17px; }
+#feed .a small { margin-left: 8px; font-size: 14px; color: #5b6068; }
+#notes li { padding: 12px 0; border-top: 1px solid #d3d6da; }
+#notes li p { font-size: 15.5px; }
+li.new { animation: in .5s cubic-bezier(.16, 1, .3, 1); }
+@keyframes in { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { li.new { animation: none; } }
+footer { display: grid; grid-template-columns: 1fr 418px; gap: 28px; padding-top: 18px; border-top: 1px solid #d3d6da; }
+form { display: flex; align-items: center; gap: 10px; }
+input, select, button { height: 42px; padding: 0 14px; border: 1px solid #b9bdc3; border-radius: 6px; background: #fff; color: inherit; font: inherit; }
+input { flex: 1; min-width: 0; }
+button { background: #17191c; border-color: #17191c; color: #fff; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button.plain { height: auto; padding: 0; border: 0; background: none; color: #5b6068; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid #17191c; outline-offset: 2px; }
+label { font-weight: 600; white-space: nowrap; }
+#error { position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); padding: 10px 18px; border-radius: 6px; background: #17191c; color: #fff; }
+#error:empty { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fernhill Support</h1>
+  <p>6 agents, one shared memory</p>
+  <p><b id="answered">0</b> answered, <b id="reused">0</b> from memory</p>
+  <button class="plain" id="clear" type="button">Clear the memory</button>
+</header>
+<main>
+  <section><h2>Agents</h2><ul id="agents"></ul></section>
+  <section><h2>Conversations</h2><ul id="feed" aria-live="polite"></ul></section>
+  <section><h2>Shared memory <span id="n"></span></h2><ul id="notes"></ul></section>
+</main>
+<footer>
+  <form id="tell">
+    <select id="who" aria-label="Agent"></select>
+    <input id="text" maxlength="600" autocomplete="off" aria-label="Your message" placeholder="Write to them as a customer">
+    <button>Send</button>
+  </form>
+  <form id="memory">
+    <label for="url">Memory address</label>
+    <input id="url" spellcheck="false" autocomplete="off" placeholder="In this process" list="known">
+    <datalist id="known"><option value="https://mcp.mekodata.ai/mcp"><option value="http://localhost:8787/mcp"></datalist>
+    <button>Save</button>
+  </form>
+</footer>
+<p id="error" role="alert"></p>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text ?? ""; if (cls) e.className = cls; return e; };
+const seen = new Set();
+let names = {}, mine = false, sure = 0, note = "";
+$("url").oninput = () => { mine = true; };
+
+/** Puts rows in a list, and lets only the ones that were not there before move in. */
+function fill(list, rows, make) {
+  list.replaceChildren(...rows.map((r) => { const li = make(r); if (r.id && !seen.has(list.id + r.id)) { seen.add(list.id + r.id); li.classList.add("new"); } return li; }));
+}
+const KIND = { reused: "from shared memory", solved: "looked into it", learned: "", refused: "" };
+async function look() {
+  try {
+    const s = await (await fetch("/state")).json();
+    names = Object.fromEntries(s.agents.map((a) => [a.id, a.name]));
+    if (!$("who").options.length) $("who").append(...s.agents.map((a) => new Option(a.name, a.id)));
+    if (!mine) $("url").value = s.address;
+    $("answered").textContent = s.count.answered; $("reused").textContent = s.count.reused;
+    const now = s.feed[0]?.agent;
+    $("agents").replaceChildren(...s.agents.map((a) => { const li = el("li", a.name); li.append(el("small", a.does)); li.dataset.now = a.id === now; return li; }));
+    fill($("feed"), s.feed, (f) => {
+      const li = el("li"), q = el("p", "", "q"), a = el("p", "", "a");
+      q.append(el("b", f.who + " "), f.asked);
+      a.append(el("b", (names[f.agent] ?? f.agent) + " "), f.said);
+      if (KIND[f.kind]) a.append(el("small", KIND[f.kind]));
+      li.append(q, a);
+      return li;
+    });
+    $("n").textContent = s.notes.length || "";
+    fill($("notes"), s.notes, (n) => { const li = el("li"); li.append(el("p", n.text), el("small", names[n.agent] ?? n.agent)); return li; });
+    $("error").textContent = note || s.error || "";
+  } catch { $("error").textContent = "Fernhill Support has stopped."; }
+}
+async function send(path, body, button) {
+  button.disabled = true;
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  button.disabled = false;
+  note = r?.ok ? "" : ((await r?.json().catch(() => null))?.detail ?? "That did not work.");
+  if (typeof note !== "string") note = "That address does not look right.";
+  if (note) setTimeout(() => { note = ""; }, 5000);
+  look();
+  return !note;
+}
+$("tell").onsubmit = async (e) => { e.preventDefault(); const text = $("text").value.trim(); if (text && await send("/told", { agent: $("who").value, text }, e.submitter)) $("text").value = ""; };
+$("memory").onsubmit = async (e) => { e.preventDefault(); if (await send("/memory", { url: $("url").value.trim() }, e.submitter)) mine = false; };
+$("clear").onclick = (e) => {
+  if (Date.now() - sure < 4000) { sure = 0; e.target.textContent = "Clear the memory"; send("/clear", {}, e.target); return; }
+  sure = Date.now(); e.target.textContent = "Delete every note? Click again";
+  setTimeout(() => { if (sure) { sure = 0; e.target.textContent = "Clear the memory"; } }, 4000);
+};
+look(); setInterval(look, 900);
+</script>
+</body>
+</html>

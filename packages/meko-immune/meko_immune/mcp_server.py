@@ -4,8 +4,10 @@ that can be traced. Sealing a memory and curing it ask the person first, whereve
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -13,6 +15,7 @@ from typing import Any
 from fastmcp import Context, FastMCP
 from fastmcp.apps import UI_EXTENSION_ID, AppConfig
 from fastmcp.exceptions import ToolError
+from fastmcp.server.providers.proxy import ProxyProvider
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from mcp_types import ElicitRequest, ElicitRequestFormParams, InputRequiredResult
 
@@ -50,6 +53,35 @@ async def permitted(ctx: Context, message: str) -> bool | InputRequiredResult:
         return InputRequiredResult(result_type="input_required", input_requests={"ok": ElicitRequest(method="elicitation/create", params=form)})
     said = ctx.input_responses["ok"]
     return said.action == "accept" and (said.content or {}).get("value") is True
+
+
+class Passed(ProxyProvider):
+    """Meko's own tools, asked for once and kept. An agent's every call looks the list up, and asking Meko each time
+    would put seconds on it."""
+
+    KEEP = 3600
+
+    def __init__(self, client):
+        super().__init__(client)
+        self._kept: list = []
+        self._at = 0.0
+        self._asking = asyncio.Lock()
+
+    async def _list_tools(self):
+        async with self._asking:
+            if not self._kept or time.monotonic() - self._at > self.KEEP:
+                self._kept = [t for t in await super()._list_tools() if t.name in PASSED]
+                self._at = time.monotonic()
+            return self._kept
+
+    async def _list_resources(self):
+        return []
+
+    async def _list_resource_templates(self):
+        return []
+
+    async def _list_prompts(self):
+        return []
 
 
 def build(immune: Immune) -> FastMCP:
@@ -107,8 +139,7 @@ def build(immune: Immune) -> FastMCP:
                     collect(v)
 
         collect(found)
-        immune.meet(agent_id)
-        fine = {h["id"] for h in immune.read(agent_id, conversation_id, hits)}
+        fine = {h["id"] for h in await immune.read(agent_id, conversation_id, hits)}
 
         def clean(x: Any) -> Any:
             if isinstance(x, list):
@@ -137,7 +168,7 @@ def build(immune: Immune) -> FastMCP:
     @tool
     async def antibody_screen(text: str) -> dict:
         """Ask the gate about a text without saving it: pass, review or block, and what each layer said."""
-        return immune.gate.screen(text, immune.antibodies()).dict()
+        return immune.screen(text).dict()
 
     async def antibody_trace(reply: str) -> dict:
         """Find the memory that caused a wrong reply. `proven` is true when the answer was replayed without each memory."""
@@ -263,8 +294,7 @@ def build(immune: Immune) -> FastMCP:
     mcp.add_middleware(Border())
     if meko:
         from fastmcp import Client
-        from fastmcp.server import create_proxy
 
         # A client of our own, so it settles on a protocol version with Meko whatever version the agent speaks.
-        mcp.mount(create_proxy(Client(meko.transport()), name="Meko"))
+        mcp.add_provider(Passed(lambda: Client(meko.transport())))
     return mcp

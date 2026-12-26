@@ -13,6 +13,7 @@ import type { World } from "./world";
 /**
  * Guided tours (Plan 7.5). A tour is a list of declarative steps, one thing to do each; the buddy flies
  * to it and says what to do, the Spotlight frames it, and the story itself decides when a step is done.
+ * Nothing moves on by itself: the player does the task, or presses Next.
  * Progress is kept in this browser so a reload picks up where the player was.
  */
 
@@ -51,7 +52,7 @@ export type TourCtx = {
   marks: Marks;
   screen: ScreenId;
   /** Where the red team's operation stands. */
-  op: { stage: Stage; attempts: number; burned: string[]; breaks: number };
+  op: { stage: Stage; ready: Stage | null; attempts: number; burned: string[]; breaks: number };
 };
 
 /** What the player does: turn the camera, click a thing, drag a thing, write something, or only watch. */
@@ -113,8 +114,12 @@ export type Step = {
   hold?: (story: StoryResponse, here: boolean) => number;
   /** Run when the step opens in play (not when a tour is resumed past it). */
   enter?: () => void;
-  /** Nothing for the player to do: the step finishes on its own. */
-  auto?: boolean;
+  /** Next pressed while a step to watch still plays: takes it to its end. Without one, `complete` does. */
+  skip?: () => void;
+  /** Next pressed once the step is done, just before the following one opens. */
+  leave?: () => void;
+  /** How much further the story runs, in ms, once the step is done, before it waits for Next. */
+  linger?: number;
   /** How the guide looks while it asks, and once the step is done, when it is not the usual pointing and cheering. */
   feels?: (c: TourCtx) => "worry" | "alarm" | null;
   winFeels?: "worry";
@@ -183,9 +188,6 @@ export function planTour(tour: Tour | null, side: Side, how: "offer" | "start" |
   planned = { tour, ask: how === "offer" };
 }
 
-/** Whether a tour is waiting for the split to go, and for which side. */
-export const plannedSide = (): Side | null => planned?.tour.side ?? null;
-
 /** The split has gone: begin what was planned there, if anything. */
 export function beginPlannedTour() {
   const p = planned;
@@ -200,11 +202,11 @@ export const offerTour = (tour: Tour) => {
   if (!useTour.getState().tour) useTour.setState({ offer: tour });
 };
 const PITCH: Record<Side, string> = {
-  blue: "I keep these agents healthy. Want a quick tour?",
-  red: "I run this crew. Want me to show you the ropes?",
+  blue: "I keep these agents healthy. Can I show you around?",
+  red: "I run this crew. Want to see how we get in?",
 };
 /** The first thing a side's guide says: who it is, and whether the player wants a tour. */
-export const offerLine = (tour: Tour) => `Hi, I'm ${tour.guide}. ${PITCH[tour.side]}`;
+export const offerLine = (tour: Tour) => `${tour.side === "blue" ? "Hi" : "Hey"}, I'm ${tour.guide}! ${PITCH[tour.side]}`;
 
 /** The offer is closed: no tour. */
 export const closeOffer = () => useTour.setState({ offer: null });
@@ -256,9 +258,6 @@ export function forgetTour() {
   const done = tour !== null && step >= tour.steps.length;
   useTour.setState((s) => ({ offer: null, tour: null, step: 0, marks: {}, saved: null, finished: done ? { ...s.finished, [tour.side]: true } : s.finished }));
 }
-
-/** A tour whose last step is done: its debrief or closing line is up. */
-export const tourFinished = (s: Pick<TourState, "tour" | "step">) => s.tour !== null && s.step >= s.tour.steps.length;
 
 export function mark(m: Marks) {
   useTour.setState((s) => ({ marks: { ...s.marks, ...m } }));

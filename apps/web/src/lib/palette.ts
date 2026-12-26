@@ -28,5 +28,3 @@ export const palette = {
   infected: "#ff4655",
   antibody: "#ffffff",
 } as const;
-
-export type PaletteKey = keyof typeof palette;

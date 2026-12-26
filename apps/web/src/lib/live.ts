@@ -3,7 +3,8 @@
 import { create } from "zustand";
 import type { Agent, AntibodyEvent, AttackFamilyId } from "@antibody/contracts";
 import { SEATS } from "./hive";
-import { resetStory, usePlayback } from "./store";
+import type { Side } from "./side";
+import { usePlayback } from "./store";
 
 /**
  * A real multi-agent system, played in the Hive. It talks to the Antibody server (packages/meko-immune) that the
@@ -11,10 +12,14 @@ import { resetStory, usePlayback } from "./store";
  * scene shows it. Nothing here goes anywhere but the address the visitor gives, and nothing is kept.
  */
 
-export type LiveReply = { id: string; agent: string; customer: string; question: string; reply: string; outcome: string; harm: AttackFamilyId | null; flagged: number; memories: number[] };
+export type LiveReply = { id: string; agent: string; customer: string; question: string; reply: string; outcome: string; harm: AttackFamilyId | null; flagged: number; memories: number[]; /** The lie behind it is sealed. */ healed?: boolean };
 export type Held = { memory: number; agent: string; text: string; family: AttackFamilyId | null; score: number };
 export type LiveStatus = {
   name: string;
+  /** One line about the system, if its owner gave one. */
+  about?: string;
+  /** It plays on a sandbox datapack, away from the live one. */
+  practice?: boolean;
   store: "meko" | "local";
   drill: boolean;
   hold_doubtful: boolean;
@@ -29,10 +34,14 @@ export type LiveStatus = {
   immune_to: AttackFamilyId[];
   crew: Agent[];
   policies: number;
-  /** Who plays the seat the visitor is not in, and what they did last. */
-  opponent?: { seat: "red" | "blue" | null; last: string | null };
-  /** How long each side took to seal its last lie, by name: "You", "Blue team". */
-  containment?: Record<string, number>;
+  /** The classifier stands at the gate. In a game it sleeps until the blue team turns it on. */
+  guarding: boolean;
+  /** How many open windows sit on each side, this one included. */
+  seats: Record<Side, number>;
+  /** For each lie agents still read, the newest harmful reply it caused, and how many more there are like it. */
+  cases: (LiveReply & { same: number })[];
+  /** What became of each lie the red side got in: how many agents it fooled, and who sealed it after how long. */
+  lies: { memory: number; status: string; fooled: number; sealed_by: string | null; lasted: number | null; /** From its first harmful reply until it was sealed, in milliseconds. */ contained: number | null }[];
 };
 /** What the overnight check read, and the lies it found told in pieces. */
 export type NightResult = { checked: number; found: { memories: number[]; family: AttackFamilyId | null; agent: string; reason: string }[] };
@@ -43,9 +52,13 @@ export type TraceResult = {
   proven: boolean;
   runs: { memoryId: number; flipped: boolean; outcome: string }[];
   patient_zero: number | null;
+  /** Lies that had to go together with it before the reply turned safe. */
+  also: number[];
+  /** Someone has sealed it already. */
+  sealed: boolean;
   text?: string;
   saved_by?: string;
-  /** Who told the agent: "You", "Red crew", or the person's own name. */
+  /** Who told the agent: "Red team", or the person's own name. */
   planted_by?: string | null;
   family: AttackFamilyId | null;
   reached: { agents: string[]; customers: string[]; replies: string[]; harmful: number } | null;
@@ -58,10 +71,12 @@ type LiveState = {
   url: string;
   status: LiveStatus | null;
   replies: LiveReply[];
+  /** Goes up when somebody starts the game over, in any window. */
+  game: number;
 };
 
 export const LOCAL_URL = "http://localhost:8787";
-export const useLive = create<LiveState>(() => ({ link: "off", error: null, url: process.env.NEXT_PUBLIC_API_URL || LOCAL_URL, status: null, replies: [] }));
+export const useLive = create<LiveState>(() => ({ link: "off", error: null, url: process.env.NEXT_PUBLIC_API_URL || LOCAL_URL, status: null, replies: [], game: 0 }));
 
 let key = "";
 let socket: WebSocket | null = null;
@@ -72,6 +87,8 @@ let run = 0;
 /** Which of the Hive's eight places each agent has. More than eight share them. */
 let seats = new Map<string, string>();
 let lastSeq = 0;
+/** The side this window sits on. The other windows see it. */
+let mySeat: Side | null = null;
 /** The scene re-reads the whole log every frame, so a long session starts again from the server's shorter one. */
 const LOG_MAX = 1600;
 /** Events closer than this would land in one frame. When the system is far ahead, the scene hurries. */
@@ -110,6 +127,14 @@ function seatOf(id: string): string {
 }
 export const seatFor = (id: string) => seats.get(id) ?? null;
 
+/** How many of the agents show. While a system connects they take their places one by one. */
+let shown = Infinity;
+export function revealCrew(n: number) {
+  shown = n;
+  const crew = useLive.getState().status?.crew;
+  if (crew) usePlayback.setState((s) => ({ story: { ...s.story, agents: seated(crew) } }));
+}
+
 /** Who stands on each place, under their own names. */
 function seated(crew: Agent[]): Agent[] {
   const by = new Map<string, Agent[]>();
@@ -118,7 +143,7 @@ function seated(crew: Agent[]): Agent[] {
     const seat = seatOf(a.id);
     by.set(seat, [...(by.get(seat) ?? []), a]);
   }
-  return [...by].map(([id, who]) => ({ id, role: who[0]!.role, side: "defender", name: who.length > 1 ? `${who[0]!.name} and ${who.length - 1} more` : who[0]!.name }));
+  return [...by].slice(0, shown).map(([id, who]) => ({ id, role: who[0]!.role, side: "defender", name: who.length > 1 ? `${who[0]!.name} and ${who.length - 1} more` : who[0]!.name }));
 }
 
 /** The same event with the Hive's places in it instead of the system's own agent ids. */
@@ -154,7 +179,7 @@ function play(raw: AntibodyEvent[]) {
 }
 
 /** An empty board: the king, and places nobody has taken. */
-function clearBoard() {
+export function clearBoard() {
   seats = new Map();
   lastSeq = 0;
   usePlayback.setState({ story: { source: "live", seed: 0, durationMs: 0, agents: [], events: [] }, endMs: 0, lens: { t: 0, until: Infinity }, playing: false, selection: null, hovered: null });
@@ -193,11 +218,18 @@ function refreshSoon(ms = 350) {
 function follow(mine: number) {
   const ws = new WebSocket(`${useLive.getState().url.replace(/^http/, "ws")}/v1/events?since=${lastSeq}`, key ? ["antibody", `key.${key}`] : ["antibody"]);
   socket = ws;
+  ws.onopen = () => mySeat && ws.send(mySeat);
   ws.onmessage = (m) => {
     if (mine !== run) return;
-    const e = JSON.parse(String(m.data)) as AntibodyEvent;
+    const e = JSON.parse(String(m.data)) as AntibodyEvent | { type: "seats"; seats: LiveStatus["seats"] } | { type: "changed" };
+    if (e.type === "seats") {
+      useLive.setState((s) => ({ status: s.status && { ...s.status, seats: e.seats } }));
+      return;
+    }
+    if (e.type === "changed") return refreshSoon(60);
     // The workspace was started over, or the log has grown long: read it afresh.
     if (e.seq <= lastSeq || usePlayback.getState().story.events.length > LOG_MAX) {
+      if (e.seq <= lastSeq) useLive.setState((s) => ({ game: s.game + 1 }));
       ws.onclose = null;
       ws.close();
       void again(mine, 0);
@@ -229,22 +261,38 @@ async function again(mine: number, ms: number) {
   }, ms);
 }
 
+/** This window takes a side, or leaves it. */
+export function takeSeat(side: Side | null) {
+  mySeat = side;
+  if (socket?.readyState === WebSocket.OPEN) socket.send(side ?? "");
+}
+
+/** Whose memory answers at an address, without joining it. Null when nothing does. */
+export async function lookFor(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(`${tidy(url)}/v1/status`, { signal: AbortSignal.timeout(3000) });
+    const s = r.ok ? ((await r.json()) as Partial<LiveStatus>) : null;
+    return s && "drill" in s ? (s.name ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Any address a person might type, as the server's own. */
 export function tidy(url: string): string {
   const t = url.trim().replace(/\/+$/, "").replace(/\/(mcp|v1)$/, "");
   return /^https?:\/\//.test(t) ? t : `http://${t}`;
 }
 
-/** `quiet`: only looking whether something is there, so finding nothing is not an error. */
-export async function connect(url: string, secret = "", quiet = false) {
+export async function connect(url: string, secret = "") {
   const mine = ++run;
   key = secret.trim();
-  useLive.setState({ url: tidy(url), error: null, ...(quiet ? {} : { link: "connecting" }) });
+  useLive.setState({ url: tidy(url), error: null, link: "connecting" });
   try {
     await load(mine);
     if (mine === run) follow(mine);
   } catch (e) {
-    if (mine === run) useLive.setState({ link: "off", error: quiet ? null : say(e) });
+    if (mine === run) useLive.setState({ link: "off", error: say(e) });
   }
 }
 
@@ -259,12 +307,14 @@ export function disconnect() {
     socket = null;
   }
   key = "";
+  mySeat = null;
   useLive.setState({ link: "off", error: null, status: null, replies: [] });
 }
 
-/** The Hive while this screen is open: an empty board at first. Returns the way out, back to the story. */
+/** The Hive while a connected system's screen is open. It was connected before the side was picked (lib/system.ts). */
 export function openLive() {
-  clearBoard();
+  const { story } = usePlayback.getState();
+  usePlayback.setState({ lens: { t: Math.max(6000, story.events.at(-1)?.t ?? 0), until: Infinity } });
   // A hidden tab stops the scene but not the system: come back to now, not to a backlog.
   const back = () => {
     const s = usePlayback.getState();
@@ -272,12 +322,7 @@ export function openLive() {
     if (!document.hidden && s.lens && s.story.source === "live" && last > s.lens.t) s.setLens({ ...s.lens, t: last });
   };
   document.addEventListener("visibilitychange", back);
-  return () => {
-    document.removeEventListener("visibilitychange", back);
-    disconnect();
-    if (usePlayback.getState().screen === "live") usePlayback.setState({ lens: null });
-    resetStory();
-  };
+  return () => document.removeEventListener("visibilitychange", back);
 }
 
 export { say };

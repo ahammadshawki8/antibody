@@ -98,8 +98,12 @@ export function Totem({ agent }: { agent: Agent }) {
     const a = w.agents[agent.id];
     // A seat nobody has taken: with a connected system, a piece rises when its agent arrives.
     if (!a) {
-      smooth.current.there = 0;
-      if (whole.current) whole.current.visible = false;
+      const s = smooth.current;
+      s.there *= Math.exp(-delta * 6);
+      if (whole.current) {
+        whole.current.visible = s.there > 0.02;
+        whole.current.position.y = position[1] - SINK * (1 - s.there);
+      }
       return;
     }
     const { selection, hovered } = usePlayback.getState();

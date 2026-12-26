@@ -22,7 +22,7 @@ import { usePlayback } from "@/lib/store";
 import { EXAMPLES, antibodiesAt, submitAttempt } from "@/lib/sandbox";
 
 /**
- * The Open range (Plan 7.6, 9.4): the operation in free play, on the same stage and in the same frame. The
+ * The Open range (Plan 7.6): the operation in free play, on the same stage and in the same frame. The
  * console where you write, their gate as it stands at the end of the story (every antibody the blue team made
  * is on file), your tactics with what guards each, and the Hive past them. Anything goes; every message runs
  * through the gate in front of you, and the slip under it says what each layer made of it.

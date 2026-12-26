@@ -12,7 +12,7 @@ import { useTour } from "@/lib/tour";
 
 /**
  * The one way forward, at the same place on every screen: the next step's number and name. It lights up when
- * this screen's work is done. On a tour the guide leads, so it only lights when the guide points there.
+ * this screen's work is done. On a tour the guide has the only Next, so this one steps away.
  */
 export function NextStep() {
   const path = usePathname();
@@ -49,17 +49,16 @@ function NextFace({ n, label }: { n: number; label: string }) {
 
 function BlueNext({ path }: { path: string }) {
   const next = useNext(path);
-  const step = useTour((s) => (s.tour ? (s.tour.steps[s.step] ?? null) : undefined));
-  if (!next) return null;
-  const ready = step === undefined ? next.ready : step !== null && step.href !== path && step.href === next.href;
+  const touring = useTour((s) => s.tour !== null);
+  if (!next || touring) return null;
   return (
     <Link
       href={next.href}
       className="step-next"
-      data-ready={ready}
+      data-ready={next.ready}
       onClick={() => {
         // Once a reply has been reported, the Desk opens on it.
-        if (next.href !== "/desk" || step !== undefined) return;
+        if (next.href !== "/desk") return;
         const s = usePlayback.getState();
         const ticket = reportedTicket(s.story);
         if (ticket && s.t >= ticket.flaggedAt) useShift.setState({ deskTicket: ticket.id });

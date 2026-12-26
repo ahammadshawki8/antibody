@@ -122,11 +122,6 @@
     rotate: -4deg;
   }
 }
-@media (max-width: 1340px) {
-  .topbar-end .side-badge {
-    display: none;
-  }
-}
 @media (max-width: 1240px) {
   .topbar {
     gap: 12px;
@@ -410,6 +405,26 @@
 .spot[data-shown="true"][data-soft="true"] .spot-hole {
   opacity: 0.25;
 }
+/* Next, at the end of the guide's bubble: full when there is nothing else to do, an outline while the task itself is
+   the thing to press. */
+.talk-foot .talk-go {
+  height: 34px;
+  padding: 0 14px 0 16px;
+  font-size: 15px;
+}
+.bud-layer .talk-foot .talk-go[data-quiet="true"]:not(:disabled) {
+  background: transparent;
+  color: var(--text-hi);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+}
+.bud-layer .talk-foot .talk-go[data-quiet="true"]:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.1);
+}
+/* The hand that shows a click comes to the thing's corner, so it never covers what the thing says. */
+.spot[data-round="false"] .ghost[data-kind="click"] {
+  left: calc(100% - 16px);
+  top: calc(100% - 12px);
+}
 /* A button in the bubble's foot takes the progress line's room. */
 .talk-foot:has(.talk-go) .talk-steps {
   visibility: hidden;
@@ -418,7 +433,7 @@
 .talk:not([data-wide="true"]) {
   width: min(324px, calc(100vw - 28px));
 }
-.spot-frame i {
+.spot-frame i[data-c] {
   width: 18px;
   height: 18px;
 }
@@ -722,7 +737,45 @@
   font-size: 26px;
 }
 
-/* ---------- 1280 and iPad ---------- */
+/* ---------- Small laptops, 1366 by 768 with the browser's own bars ---------- */
+@media (max-width: 1500px) {
+  /* The guide's face already says which side this is. */
+  .topbar-end .side-badge {
+    display: none;
+  }
+  .topbar {
+    gap: 14px;
+  }
+  .nav-link {
+    gap: 6px;
+    padding: 0 5px;
+  }
+}
+@media (max-width: 1440px) {
+  .deck {
+    --spine: 42px;
+  }
+  .rcard-face {
+    padding-inline: 15px;
+  }
+  .rcard-face h2 {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+  .rcard-flip {
+    gap: 6px;
+    margin-right: 10px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 700px) {
+  .lab .ticker {
+    display: none;
+  }
+}
+
+/* ---------- 1280 ---------- */
 @media (max-width: 1340px) {
   .wordmark > span {
     display: none;
@@ -953,6 +1006,35 @@
   .op-record-chart ol {
     height: 200px;
   }
+  /* The ways on stand under the record, whole: the notes take fewer lines. */
+  .op-record-card {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    column-gap: 22px;
+    margin-top: 18px;
+    padding: 16px 22px 18px;
+  }
+  .op-record-side {
+    padding-left: 22px;
+  }
+  .op-record-crew ol {
+    gap: 8px;
+  }
+  .op-record-crew li {
+    font-size: 15px;
+  }
+}
+@media (max-height: 700px) {
+  .op-record-card {
+    margin-top: 10px;
+    padding-block: 12px;
+  }
+  .op-record-crew ol {
+    gap: 5px;
+  }
+  .op-record-crew li {
+    font-size: 14px;
+    line-height: 1.35;
+  }
 }
 
 /* The guide's voice button sits at the end of the bubble's head. */
@@ -999,4 +1081,26 @@
 /* The three pieces are read in full: what each one says is the trick. */
 .op-drafts[data-full="true"] li span {
   display: block;
+}
+/* On a short window every tactic still fits. */
+@media (max-height: 720px) {
+  .range .op-mid {
+    gap: 8px;
+  }
+  .range .op-stack {
+    gap: 2px;
+  }
+  .range .op-layer {
+    min-height: 28px;
+    padding-block: 2px;
+  }
+  .range .op-arsenal {
+    padding-top: 8px;
+  }
+  .range .op-arsenal-head {
+    margin-bottom: 2px;
+  }
+  .range .op-arm {
+    height: 24px;
+  }
 }

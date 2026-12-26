@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRight, Check, Copy } from "lucide-react";
-import { LOCAL_URL, connect, useLive } from "@/lib/live";
+import { LOCAL_URL, connect, lookFor, useLive } from "@/lib/live";
 
 /**
- * Connecting a system, in three steps: start Antibody, point the agents at it, watch. On your own computer the
- * page finds a running server by itself; a hosted page asks first, because a browser asks before a website may
- * look at the computer it runs on.
+ * Connecting a system, in three steps: start Antibody, point the agents at it, connect. On your own computer the
+ * page says when a server is running, but it never joins one by itself: the visitor presses Connect. A hosted page
+ * does not even look, because a browser asks before a website may reach the computer it runs on.
  */
 
 const RUN = "uv run --project packages/meko-immune antibody";
@@ -55,19 +55,19 @@ export function Connect() {
   const [url, setUrl] = useState(known);
   const [secret, setSecret] = useState("");
   const [open, setOpen] = useState(false);
-  const [looking, setLooking] = useState(false);
+  const [found, setFound] = useState<string | null>(null);
 
-  // Finds a server on this computer by itself, until the visitor starts typing an address of their own.
+  // Whether a server runs on this computer. It only says so.
   useEffect(() => {
     if (open || !onThisComputer()) return;
+    let on = true;
     const look = () => {
-      if (useLive.getState().link !== "off" || document.hidden) return;
-      setLooking(true);
-      void connect(url, "", true);
+      if (!document.hidden) void lookFor(url).then((name) => on && setFound(name));
     };
-    const first = setTimeout(look, 300);
+    const first = setTimeout(look, 200);
     const id = setInterval(look, 4000);
     return () => {
+      on = false;
       clearTimeout(first);
       clearInterval(id);
     };
@@ -106,7 +106,7 @@ export function Connect() {
       </section>
       <section className="live-step">
         <h2>
-          <b>3</b> Watch them here
+          <b>3</b> Connect
         </h2>
         {open ? (
           <form
@@ -125,17 +125,14 @@ export function Connect() {
           </form>
         ) : (
           <div className="live-look">
-            {looking ? (
-              <span className="live-wait">
-                <i aria-hidden />
-                Looking on this computer
-              </span>
-            ) : (
-              <button type="button" className="go-button" disabled={link === "connecting"} onClick={() => void connect(url)}>
-                {link === "connecting" ? "Connecting" : "Connect"}
-                <ArrowRight size={16} aria-hidden />
-              </button>
-            )}
+            <button type="button" className="go-button" disabled={link === "connecting"} onClick={() => void connect(url)}>
+              {link === "connecting" ? "Connecting" : "Connect"}
+              <ArrowRight size={16} aria-hidden />
+            </button>
+            <span className="live-found" data-found={found !== null} role="status">
+              <i aria-hidden />
+              {found ? `${found} found` : "Nothing running yet"}
+            </span>
             <button type="button" className="live-link" onClick={() => setOpen(true)}>
               Another address
             </button>

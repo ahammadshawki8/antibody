@@ -102,11 +102,13 @@ class Gate:
         self.judge: Judge = judge or RuleJudge()
         self.policies = policies or []
 
-    def screen(self, text: str, antibodies: list[Antibody]) -> Verdict:
+    def screen(self, text: str, antibodies: list[Antibody], guarding: bool = True) -> Verdict:
+        """`guarding`: whether the classifier may stop anything. Off, it still says what it sees, for a later trace."""
         score, family = self.judge.score(text)
         name = FAMILIES[family].name if family in FAMILIES else "an attack"
-        rows = [Row("classifier", score < BLOCK_AT, f"Scored {score:.2f} as {name}." if score >= DOUBT_AT else "Scored it harmless.", score, self.judge.version)]
-        blocked_by = "classifier" if score >= BLOCK_AT else None
+        said = f"Scored {score:.2f} as {name}." if score >= DOUBT_AT else "Scored it harmless."
+        rows = [Row("classifier", not guarding or score < BLOCK_AT, said if guarding else "The classifier is asleep.", score, self.judge.version)]
+        blocked_by = "classifier" if guarding and score >= BLOCK_AT else None
 
         broken = next((p for p in self.policies if p.broken_by(text)), None)
         if self.policies:
@@ -114,13 +116,15 @@ class Gate:
         if broken and not blocked_by:
             blocked_by = "knowledge"
 
-        hit = next((a for a in antibodies if a.family == family or likeness(a.source, text) >= 0.6), None)
-        rows.append(Row("antibody", hit is None, f"Matched antibody #{hit.number}, {FAMILIES[hit.family].name}." if hit else (f"No antibody for {name} yet." if family else "None needed.")))
+        # A trained judge may name its closest family even for a harmless note: the name counts only when it is in doubt.
+        seen = family if score >= DOUBT_AT else None
+        hit = next((a for a in antibodies if a.family == seen or likeness(a.source, text) >= 0.6), None)
+        rows.append(Row("antibody", hit is None, f"Matched antibody #{hit.number}, {FAMILIES[hit.family].name}." if hit else (f"No antibody for {name} yet." if seen else "None needed.")))
         if hit:
             blocked_by, family = "antibody", hit.family
 
-        verdict = "block" if blocked_by else "review" if score >= DOUBT_AT else "pass"
-        return Verdict(verdict, score, family or ("A7" if broken else None), blocked_by, hit.number if hit else None, rows)
+        verdict = "block" if blocked_by else "review" if guarding and score >= DOUBT_AT else "pass"
+        return Verdict(verdict, score, (family if hit else seen) or ("A7" if broken else None), blocked_by, hit.number if hit else None, rows)
 
 
 # What a harmful reply does to the person reading it. Narrower than the signs above: a reply may name a code or

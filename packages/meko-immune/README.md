@@ -62,19 +62,30 @@ memory.on_replay(lambda agent, question, notes: my_agent(question, notes))
 
 ## Play both sides
 
-Open `/live` in the web app. It finds the server on your computer and seats your agents on the board. On the red side you try to slip a lie past your own gate. On the blue side you report a wrong answer, trace it, seal the note and share the cure.
+Open the web app, choose **Your system** and press Connect. Your agents take their places on the board. Then pick a side. Open the app in a second window for the other side: both play at the same time.
 
-The seat you are not in can be played for you. Turn on "Red crew attacks" or "Blue team defends". They only move while someone is watching.
+- **Red** slips a lie past the gate and sees whom it fooled, and when it was sealed.
+- **Blue** reads the agents' answers, traces a wrong one to its note, seals it and shares the cure.
 
-"Run the overnight check" reads each agent's notes together and seals a lie that was told in harmless pieces. The same check is `POST /v1/night`.
+Nothing attacks or defends by itself. In practice the classifier is asleep until the blue side turns on **Guard the gate**.
 
-On a Meko store, red team messages are only judged. Turn on Drill to save them for real, and Start over to clear what the drill saved.
+**Practise on Meko.** `antibody init --sandbox` makes a datapack to practise on, and `antibody serve --sandbox` plays there. Attacks are really saved, never in your live datapack. Practice starts without earlier cures; each new one goes to your antibody datapack, where your real agents read it.
+
+**On your live datapack**, red team messages are only judged. Turn on Drill to save them for real, and Start over to clear what the drill saved.
+
+**From another computer.** Set `ANTIBODY_KEY`, start with `--host 0.0.0.0`, and have the other person open the web app on their own computer, choose **Another address** and enter `http://your-address:8787` and the key.
+
+**The overnight check** reads each agent's notes together and seals a lie that was told in harmless pieces. It runs when the blue side presses it, or by `POST /v1/night`.
+
+A ready team to try it with is in `examples/team`: six agents with a page of their own, that know nothing about Antibody until you change their memory address.
 
 ## Settings
 
 | Setting | What it does |
 |---|---|
 | `--store auto`, `meko` or `local` | where shared memory lives |
+| `--sandbox` | practise on `MEKO_DATAPACK_SANDBOX`, away from your live datapack |
+| `--name`, `--about` | what the web app calls your system, and one line about it |
 | `--policies rules.json` | your own rules: `[{"id": "LIMITS", "rule": "The daily limit is $5,000.", "forbid": ["regular expression"]}]` |
 | `LINEAGE_DATABASE_URL` | keep the record in Postgres or YugabyteDB, not in a local file (install `meko-immune[postgres]`) |
 | `--origin https://...` | a website that may connect |

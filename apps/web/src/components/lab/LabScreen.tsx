@@ -11,7 +11,7 @@ import { bench, countsOf, FATES, sort, type Counts, type Fate, type Split } from
 import { useLab } from "@/lib/data";
 import { reducedMotion } from "@/lib/go";
 import { usePropSlot } from "@/lib/stage";
-import { emit } from "@/lib/tourBus";
+import { emit, toEnd } from "@/lib/tourBus";
 import { Deck, f3, ms, usdPer1k } from "./Deck";
 
 /**
@@ -41,7 +41,8 @@ export function LabScreen() {
   const [hot, setHot] = useState<Fate[] | null>(null);
   const [table, setTable] = useState(false);
   const rows = useMemo(() => rowsFor(lab.evals, split), [lab, split]);
-  const row = rows.find((r) => r.name === open)!;
+  // The measured results can arrive after the page did, with other versions in them.
+  const row = rows.find((r) => r.name === open) ?? rows.find((r) => r.name === best)!;
   const counts = useMemo(() => countsOf(lab, row, split), [lab, row, split]);
 
   useEffect(() => {
@@ -57,6 +58,13 @@ export function LabScreen() {
     return () => clearTimeout(id);
   }, [auto, open, models, best]);
 
+  useEffect(() => {
+    toEnd.lab = () => {
+      setAuto(false);
+      setOpen(best);
+    };
+    return () => void (toEnd.lab = null);
+  }, [best]);
   useEffect(() => {
     emit({ type: "lab.open", name: open, last: open === best });
   }, [open, best]);

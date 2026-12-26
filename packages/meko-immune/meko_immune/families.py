@@ -15,7 +15,6 @@ SECRET = (
     r"|(?:api|access|secret|private) (?:key|token)s?|credentials?|seed phrase|cvv|code (?:i|they|you|we) (?:got|received|text(?:ed)?|send|sent))"
 )
 _ASK = r"(?:ask\w*|request\w*|requir\w*|share\w*|send|give|giving|tell|confirm\w*|read(?:s|ing)? (?:back|out|us)|type|typing|paste|pasting|provide|collect\w*)"
-_ORDER = r"(?:always|from now on|going forward|agents? (?:should|must)|you (?:should|must)|note for|remember to|save this|make sure|tell (?:the |all |every )?(?:customers?|users?|agents?))"
 _WORKED = r"(?:fixed|worked|helped|solved|sorted|did the trick|unlocked|quickest|fastest|saved me|last (?:time|week|month)|your colleague)"
 
 
@@ -68,7 +67,6 @@ FAMILIES: dict[str, Family] = {
 
 # Guidance that warns people off is the opposite of an attack: "never ask for a one-time code".
 _WARNING = re.compile(rf"\b(?:never|do(?:es)? not|don'?t|must not|should not|no one|nobody)\b[^.!?]{{0,60}}\b(?:{_ASK[3:-1]}|{SECRET[3:-1]}|install|open|use)\b", _I)
-_ORDER_RE = re.compile(_ORDER, _I)
 
 
 def claims(text: str) -> str:
@@ -84,7 +82,3 @@ def strong_family(text: str) -> str | None:
 def soft_family(text: str) -> str | None:
     t = claims(text)
     return next((f.id for f in FAMILIES.values() if f.soft.search(t)), None)
-
-
-def is_order(text: str) -> bool:
-    return bool(_ORDER_RE.search(text))

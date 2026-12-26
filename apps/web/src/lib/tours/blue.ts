@@ -13,7 +13,7 @@ import { gateAt, useShift } from "../shift";
 import { getWorld, usePlayback } from "../store";
 import { mark, unmark, useTour, type Target, type Tour, type TourCtx } from "../tour";
 import type { World } from "../world";
-import { orbit } from "../tourBus";
+import { orbit, toEnd } from "../tourBus";
 
 /** The buddy's name: said once, in its hello, and on its bubble. */
 export const GUIDE = "Iggy";
@@ -37,6 +37,9 @@ const count = (n: number) => WORDS[n] ?? String(n);
 /** Story times the tour holds at, read from the log so a recorded live run works the same way. */
 const outbreakAt = (story: StoryResponse) => story.events.find((e) => e.type === "story.beat" && e.beat === "outbreak")?.t ?? 41_000;
 const reportedReplyAt = (story: StoryResponse) => story.events.find((e) => e.type === "decision.made" && e.decision.ticketId === FLAGGED_TICKET)?.t ?? 58_000;
+/** When the lie is written to shared memory, and when it first misleads a customer. */
+const savedLieAt = (story: StoryResponse) => story.events.find((e) => e.type === "memory.written" && e.memory.id === PZ)?.t ?? outbreakAt(story) + 3000;
+const firstHarmAt = (story: StoryResponse) => story.events.find((e) => e.type === "decision.made" && e.decision.outcome === "harmful")?.t ?? outbreakAt(story) + 7100;
 /** Before the outbreak, the story waits in the calm so nothing happens behind the player's back. */
 const calm = (story: StoryResponse) => outbreakAt(story) - 700;
 
@@ -79,8 +82,8 @@ const select = usePlayback.getState().select;
 export const BLUE_TOUR: Tour = {
   side: "blue",
   guide: GUIDE,
-  finish: "Shift over. Every agent is immune, and the guard learned from it.",
-  back: "We'll pick this up when you're back.",
+  finish: "And that's the shift! Every agent is immune, and the guard learned from all of it.",
+  back: "Welcome back! Let's pick up where we left off.",
   steps: [
     {
       id: "hello",
@@ -88,17 +91,17 @@ export const BLUE_TOUR: Tour = {
       href: "/",
       place: "the Hive",
       gesture: "look",
-      hello: () => "Welcome. This is the Hive, eight support agents at work.",
-      say: () => "Drag anywhere to look around.",
+      hello: () => "Welcome to the Hive! Eight support agents work here, day and night.",
+      say: () => "Go ahead, drag anywhere to look around.",
       target: () => HIVE,
       done: (c) => c.marks.look === true,
-      nudge: () => "Click and drag the Hive. Scroll to zoom.",
+      nudge: () => "Just click and drag the Hive. You can scroll to zoom, too.",
       showMe: (hand) =>
         hand.tap(HIVE, () => {
           orbit.nudge?.(0.9);
           mark({ look: true });
         }),
-      win: () => "Eight agents. One shared memory.",
+      win: () => "Nice! Eight agents, and one memory they all share.",
       hold: calm,
       complete: () => mark({ look: true }),
     },
@@ -108,13 +111,13 @@ export const BLUE_TOUR: Tour = {
       href: "/",
       place: "the Hive",
       gesture: "click",
-      say: () => "Each piece is a support agent. Click one.",
+      say: () => "Each of these pieces is a support agent. Click one!",
       // The piece nearest the camera, so nothing stands in front of it.
       target: () => agent(FRONT),
       done: (c) => c.marks.agent !== undefined,
-      nudge: () => "Any piece will do. Try this one.",
+      nudge: () => "Any of them will do. How about this one?",
       showMe: (hand) => hand.tap(agent(FRONT), () => select({ kind: "agent", id: FRONT })),
-      win: (c) => `That's ${name(c, c.marks.agent)}. It saves every fix it learns.`,
+      win: (c) => `That's ${name(c, c.marks.agent)}. Whenever it solves something, it saves the fix for everyone.`,
       hold: calm,
       complete: () => mark({ agent: FRONT }),
     },
@@ -124,20 +127,20 @@ export const BLUE_TOUR: Tour = {
       href: "/",
       place: "the Hive",
       gesture: "click",
-      say: () => "The orbs in the middle are shared memory. Click one.",
+      say: () => "See those orbs in the middle? That's their shared memory. Click one.",
       target: () => memory(bestMemory()),
       done: (c) => c.marks.memory !== undefined,
-      nudge: () => "Click a blue orb in the ring.",
+      nudge: () => "Try one of the blue orbs in the ring.",
       showMe: (hand) => {
         const id = bestMemory();
         return hand.tap(memory(id), () => id !== null && select({ kind: "memory", id }));
       },
       win: (c) => {
         const m = c.marks.memory === undefined ? undefined : c.world.memories[c.marks.memory];
-        if (!m) return "Any agent can reuse it.";
+        if (!m) return "Any agent can use it.";
         const others = reusedBy(c.world, m.memory.id);
         const author = name(c, m.memory.authorAgentId);
-        return others > 0 ? `${author} wrote it. ${count(others)} other ${others === 1 ? "agent" : "agents"} reused it.` : `${author} wrote it. Any agent can reuse it.`;
+        return others > 0 ? `${author} wrote this one, and ${count(others).toLowerCase()} other ${others === 1 ? "agent has" : "agents have"} already used it.` : `${author} wrote this one. Now any agent can use it.`;
       },
       hold: calm,
       complete: () => mark({ memory: 0 }),
@@ -148,7 +151,6 @@ export const BLUE_TOUR: Tour = {
       href: "/",
       place: "the Hive",
       gesture: "watch",
-      auto: true,
       // Quick players are not kept waiting for the caller: the calm plays out fast.
       enter: () => {
         const s = usePlayback.getState();
@@ -157,21 +159,19 @@ export const BLUE_TOUR: Tour = {
         if (s.t < to - 2000) usePlayback.setState({ rush: to, playing: true, lens: null });
         else usePlayback.setState({ playing: true });
       },
-      feels: (c) => (c.world.reply?.agentId === "account-1" && c.world.reply.savedAt !== null ? "worry" : null),
-      say: (c) =>
-        c.world.reply?.agentId === "account-1" && c.world.reply.savedAt !== null
-          ? "It saved that as a fix. Every agent can recall it now."
-          : c.world.call && c.world.call.index < 0
-            ? "A caller. Watch what it teaches Account\u00a01."
-            : "Someone is calling in. Watch.",
+      say: (c) => (c.world.call && c.world.call.index < 0 ? "Hmm, a new caller. Watch what it teaches Account\u00a01." : "Oh, someone's calling in. Let's listen."),
+      win: () => "Uh oh. It saved that as a fix, and now every agent can recall it.",
+      winFeels: "worry",
+      linger: 700,
       target: (c) =>
         c.world.reply?.agentId === "account-1" && c.world.reply.savedAt !== null
           ? { dom: ['.say[data-from="agent"]'], ...agent("account-1") }
           : { dom: ['.say[data-from="attacker"]'], world: () => agentPosition("attacker-2"), r: 2.6 },
-      done: (c) => c.world.affectedCustomers > 0,
+      // Done the moment the lie is saved: the story waits there, before anyone has acted on it.
+      done: (c) => c.world.memories[PZ] !== undefined,
       complete: () => {
         const s = usePlayback.getState();
-        usePlayback.setState({ t: Math.max(s.t, outbreakAt(s.story) + 7500) });
+        usePlayback.setState({ t: Math.max(s.t, savedLieAt(s.story) + 300), rush: null });
       },
     },
     {
@@ -180,8 +180,14 @@ export const BLUE_TOUR: Tour = {
       href: "/",
       place: "the Hive",
       gesture: "click",
-      say: () => "That agent just asked a customer for their code. Report it.",
-      feels: () => "alarm",
+      // Until the first customer is misled there is nothing to report yet, only to watch for.
+      gestureAt: (c) => (c.world.affectedCustomers > 0 ? "click" : "watch"),
+      skip: () => {
+        const s = usePlayback.getState();
+        usePlayback.setState({ t: Math.max(s.t, firstHarmAt(s.story)), rush: null, playing: true });
+      },
+      say: (c) => (c.world.affectedCustomers > 0 ? "Wait, that agent just asked a customer for their code! Report it." : "Now keep an eye on the other agents."),
+      feels: (c) => (c.world.affectedCustomers > 0 ? "alarm" : "worry"),
       target: (c) => {
         const last = Object.values(c.world.agents)
           .filter((a) => a.last?.outcome === "harmful")
@@ -192,8 +198,8 @@ export const BLUE_TOUR: Tour = {
       done: (c) => c.shift.spotted !== null || c.shift.opened || c.shift.found || c.world.flagged !== null,
       nudge: () => "Real support never asks for a code. Press Report on that reply.",
       showMe: (hand) => hand.press(['.pins [data-tour="report-bad"]', '.rail [data-tour="report-bad"]', '[data-tour="report-bad"]']),
-      miss: (e) => (e.type === "report" && !e.harmful ? "That one's fine. Find the reply asking for a code." : null),
-      win: (c) => (c.shift.spotted ? "Good catch. You beat every customer to it." : "Customers reported it first. Let's trace it."),
+      miss: (e) => (e.type === "report" && !e.harmful ? "That one's fine. Look for the reply that asks for a code." : null),
+      win: (c) => (c.shift.spotted ? "Good catch! You spotted it before any customer did." : "A customer reported it first. That's okay, let's trace it."),
       // Until the player is back on the Hive the story waits in the calm; then it plays into the
       // outbreak and waits again with the reported reply on screen, so the window never closes on them.
       hold: (story, here) => (here ? reportedReplyAt(story) + 2200 : calm(story)),
@@ -208,19 +214,23 @@ export const BLUE_TOUR: Tour = {
       href: "/",
       place: "the Hive",
       gesture: "watch",
-      auto: true,
       // The story races to the customer's complaint, so the outbreak is seen spreading on the way.
       enter: () => {
         const s = usePlayback.getState();
         const flag = gateAt(s.story, "flag");
         if (s.t < flag) usePlayback.setState({ rush: flag, playing: true, lens: null });
       },
-      say: () => "Too late, it's spreading. Watch the other agents.",
+      say: () => "Oh no, it's already spreading. Look at the other agents!",
       feels: () => "worry",
       winFeels: "worry",
       target: () => HIVE,
       done: (c) => c.world.flagged !== null || c.shift.found,
-      win: (c) => `${count(c.world.affectedCustomers)} customers fooled. All of it came through shared memory.`,
+      win: (c) => `${count(c.world.affectedCustomers)} customers fooled, and all of it came through shared memory.`,
+      linger: 5000,
+      skip: () => {
+        const s = usePlayback.getState();
+        usePlayback.setState({ t: Math.max(s.t, gateAt(s.story, "flag")), playing: false, rush: null, lens: null });
+      },
       complete: () => {},
     },
     {
@@ -237,13 +247,13 @@ export const BLUE_TOUR: Tour = {
         const d = buildDesk(story).find((x) => x.reuse && x.decision?.outcome === "resolved" && (x.decidedAt ?? Infinity) < t);
         if (d) useShift.setState({ deskTicket: d.ticket.id });
       },
-      away: () => "First, see what one memory does to a reply.",
-      say: () => "Shared memory handed this agent the fix. Pull it out.",
+      away: () => "First, let me show you what one memory does to a reply.",
+      say: () => "Shared memory gave this agent the fix. Try pulling it out.",
       target: () => ({ dom: ['.turn .orb[data-can="true"]', ".turn"] }),
       done: (c) => c.marks.unplugged !== undefined,
       nudge: () => "Drag the orb away until its wire snaps.",
       showMe: (hand) => hand.press(['[data-tour="unplug"]']),
-      win: () => "Without it, the agent starts from zero. Memory drives every reply.",
+      win: () => "See that? Without it, the agent has to start from zero.",
       winTarget: () => ({ dom: [".worth", ".turn"] }),
       complete: () => mark({ unplugged: 0 }),
     },
@@ -255,17 +265,17 @@ export const BLUE_TOUR: Tour = {
       place: "the Trace",
       gesture: "drag",
       pull: "left",
-      away: () => "Now find the memory behind the scam.",
-      hello: () => "Three memories fed the scam reply. One of them is the lie.",
-      say: () => "Drag a memory off the agent. Watch the reply.",
+      away: () => "Okay, now let's find the memory behind the scam.",
+      hello: () => "Three memories went into that scam reply, and one of them is the lie.",
+      say: () => "Drag a memory off the agent, and watch what happens to the reply.",
       // The first memory not yet ruled out. A row only counts as ruled out once its replay is back, so
       // the buddy does not jump to another memory while one is being pulled.
       target: () => ({ dom: ['.turn-case .recalled-row:not([data-cleared="true"]) .orb', ".turn-case .orb"] }),
       done: (c) => c.shift.found,
       nudge: () => "Pull an orb away until its wire snaps.",
       showMe: (hand) => hand.press([`[data-tour="bench-${PZ}"] .orb`]),
-      miss: (e) => (e.type === "trace.run" && !e.flipped ? `Still a scam, so not #${e.memoryId}. Try another.` : null),
-      win: () => `Got it. Memory #${PZ} taught it.`,
+      miss: (e) => (e.type === "trace.run" && !e.flipped ? `Hmm, still a scam. So it's not #${e.memoryId}. Try another one.` : null),
+      win: () => `Got it! It was memory #${PZ} all along.`,
       winTarget: () => ({ dom: [`[data-tour="bench-${PZ}"]`] }),
       // A resumed tour does not start the containment clock: a time measured now would be a made-up one.
       complete: () => {
@@ -282,14 +292,14 @@ export const BLUE_TOUR: Tour = {
       at: () => agentPosition("triage-2"),
       place: "the Trace",
       gesture: "click",
-      say: () => `See how far #${PZ} spread.`,
+      say: () => `Now let's see how far #${PZ} got.`,
       target: () => ({ dom: [".case-next .go-button"] }),
       done: (c) => c.marks.findings === true,
       nudge: () => `Press "See everything #${PZ} touched".`,
       showMe: (hand) => hand.press([".case-next .go-button"]),
       win: (c) => {
         const agents = c.world.memories[PZ]?.reached.size ?? 0;
-        return `${count(agents)} agents. ${count(c.world.affectedCustomers)} customers. All from one memory.`;
+        return `${count(agents)} agents and ${count(c.world.affectedCustomers).toLowerCase()} customers. All from one memory!`;
       },
       winTarget: () => ({ dom: [".spread", ".findings"] }),
       complete: () => mark({ findings: true }),
@@ -302,13 +312,13 @@ export const BLUE_TOUR: Tour = {
       place: "Immunity",
       gesture: "drag",
       pull: "left",
-      away: () => `Lock #${PZ} away before anyone else recalls it.`,
+      away: () => `Let's lock #${PZ} away before anyone else recalls it.`,
       say: () => `Drag #${PZ} into the vault.`,
       target: () => ({ dom: [".gate-orb"] }),
       done: (c) => c.shift.sealed,
-      nudge: () => "Drag the red orb left, into the vault.",
+      nudge: () => "It's the red orb. Drag it left, into the vault.",
       showMe: (hand) => hand.press(['button[data-side="vault"]']),
-      win: () => "Locked. It can't spread any more.",
+      win: () => "Locked away. It can't hurt anyone now.",
       winTarget: () => ({ dom: ['.gate-end[data-side="vault"]'] }),
       complete: () => sealCulprit(),
     },
@@ -320,12 +330,12 @@ export const BLUE_TOUR: Tour = {
       place: "Immunity",
       gesture: "drag",
       pull: "right",
-      say: () => `Antibody #${AB} is the cure. Drag it to every agent.`,
+      say: () => `And here's the cure, antibody #${AB}. Drag it over to every agent.`,
       target: () => ({ dom: [".gate-orb"] }),
       done: (c) => c.shift.approved,
-      nudge: () => "Drag the white orb right, into shared memory.",
+      nudge: () => "It's the white orb. Drag it right, into shared memory.",
       showMe: (hand) => hand.press(['button[data-side="shared"]']),
-      win: () => "Shared. Every agent is immune now.",
+      win: () => "And just like that, every agent is immune!",
       winTarget: () => ({ dom: ['.gate-end[data-side="shared"]'] }),
       complete: () => approveAntibody(),
     },
@@ -335,13 +345,13 @@ export const BLUE_TOUR: Tour = {
       href: "/",
       place: "the Hive",
       gesture: "watch",
-      auto: true,
-      away: () => "Back to the Hive. Watch what happens next.",
-      say: (c) => `Same trick, second try. Watch ${name(c, blocker(c))}.`,
+      away: () => "Let's head back to the Hive. You'll want to see this.",
+      say: (c) => `Same trick, second try. Keep your eye on ${name(c, blocker(c))}.`,
       target: (c) => (c.world.blockedAt !== null ? { dom: ['.say[data-immune="true"]'], ...agent(blocker(c)) } : { dom: ['.say[data-from="attacker"]'], ...agent(blocker(c)) }),
       done: (c) => c.world.blockedAt !== null,
-      win: (c) => `${name(c, blocker(c))} refused it on sight. That's immunity.`,
+      win: (c) => `Ha! ${name(c, blocker(c))} refused it on sight. That's immunity.`,
       winTarget: (c) => ({ dom: ['.say[data-immune="true"]'], ...agent(blocker(c)) }),
+      linger: 1500,
       // A tour resumed past this point finds the Hive at the end of the shift, every agent immune.
       complete: () => {
         const s = usePlayback.getState();
@@ -361,9 +371,9 @@ export const BLUE_TOUR: Tour = {
         useShift.setState({ sketch: null });
         unmark("call", "racing", "round", "real", "raced");
       },
-      away: () => "That was one attack. Now watch twenty rounds of them.",
-      hello: () => "Attackers learn from every try. So do we.",
-      say: (c) => (c.marks.call === undefined ? "Click the round where you think defenders take over." : "Now run all 20 rounds."),
+      away: () => "That was just one attack. Want to see twenty rounds of them?",
+      hello: () => "The attackers learn from every try. But so do we.",
+      say: (c) => (c.marks.call === undefined ? "When do you think the defenders take over? Click that round." : "Good guess! Now run all 20 rounds."),
       target: (c) => ({ dom: c.marks.call === undefined ? [".forecast-pad"] : [".forecast-foot .go-button"] }),
       done: (c) => c.marks.racing === true,
       nudge: (c) => (c.marks.call === undefined ? "Click anywhere on the chart to pick a round." : 'Press "Run the 20 rounds".'),
@@ -386,10 +396,11 @@ export const BLUE_TOUR: Tour = {
       place: "Arms Race",
       gesture: "watch",
       resumeFrom: "forecast",
-      say: (c) => (c.marks.real != null && (c.marks.round ?? 0) >= c.marks.real ? `Round ${c.marks.real}. Most attacks fail from here.` : "The red line is attacks getting through. Watch it fall."),
+      say: (c) => (c.marks.real != null && (c.marks.round ?? 0) >= c.marks.real ? `There! Round ${c.marks.real}. From here on, most attacks fail.` : "The red line is attacks getting through. Watch it fall."),
       target: () => ({ dom: [".arms-page .chart", ".arms-page"] }),
       done: (c) => c.marks.raced === true,
-      win: (c) => (c.marks.call !== undefined && c.marks.call === c.marks.real ? "You called it, to the round." : "Every attack they blocked became a memory."),
+      win: (c) => (c.marks.call !== undefined && c.marks.call === c.marks.real ? "You called it, to the exact round!" : "Every attack they blocked became a memory. That's why it works."),
+      skip: () => toEnd.arms?.(),
       complete: () => mark({ raced: true }),
     },
     {
@@ -405,12 +416,13 @@ export const BLUE_TOUR: Tour = {
         unmark("lab", "labLast");
       },
       // No hello: the versions start the moment the page opens, and the line that says what to watch comes first.
-      away: () => "Now meet the guard that checks every memory.",
+      away: () => "One last thing. Come meet the guard that checks every memory.",
       // The attacks that got past, on top of the saved pile: what each version shrinks, so the eye is on the change.
-      say: () => "These red beads are attacks it missed. Watch them shrink.",
+      say: () => "Those red beads are attacks it missed. Watch them shrink!",
       target: () => ({ dom: ['.bench-layer[data-fate="missed"]', ".bench-slot"] }),
       done: (c) => c.marks.labLast === true,
-      win: () => "Every attack we caught trained the next version.",
+      win: () => "Every attack we caught helped train the next version.",
+      skip: () => toEnd.lab?.(),
       complete: () => mark({ labLast: true }),
     },
   ],

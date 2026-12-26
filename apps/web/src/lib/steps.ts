@@ -3,7 +3,7 @@
 import { ASKS } from "./caption";
 import { caseTimes, useShift } from "./shift";
 import { playForward, playRedFrom, useVisited } from "./journey";
-import { past, setStage, useOperation, type Stage } from "./operation";
+import { moveOn, past, useOperation, type Stage } from "./operation";
 import { useHeld, usePlayback } from "./store";
 
 /**
@@ -96,7 +96,7 @@ export function useRedNext(path: string) {
   const to = redStepOf(stage) + 1;
   const go = () => {
     if (ready) {
-      setStage(ready);
+      moveOn();
       return "/operation" as const;
     }
     return openRedStep(to);

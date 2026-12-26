@@ -12,6 +12,7 @@ BESIDE = {
     "quarantine": "Sealed memories with their evidence. No agent searches here.",
     "antibody": "One memory for each attack your agents are immune to, read by all of them.",
 }
+SANDBOX = {"sandbox": "Practice copy of the shared memory. Attacks are really saved here, never in the live pack."}
 
 
 def packs(http: httpx.Client) -> list[dict]:
@@ -35,10 +36,11 @@ def write(env: Path, values: dict[str, str]) -> None:
     env.write_text("\n".join([*lines, *(f"{k}={v}" for k, v in left.items())]) + "\n", encoding="utf-8")
 
 
-def run(env: Path, live: str | None, yes: bool, transport: httpx.BaseTransport | None = None, ask=input) -> dict[str, str]:
+def run(env: Path, live: str | None, yes: bool, sandbox: bool = False, transport: httpx.BaseTransport | None = None, ask=input) -> dict[str, str]:
     key = os.environ.get("MEKO_API_KEY")
     if not key:
         raise SystemExit(f"Put your Meko key in {env} as MEKO_API_KEY first. You make one in the Meko portal.")
+    beside = BESIDE | (SANDBOX if sandbox else {})
     base = os.environ.get("MEKO_REST_URL") or "https://api.mekodata.ai/api/v1"
     with httpx.Client(base_url=base, headers={"Authorization": f"Bearer {key}", "User-Agent": "antibody/0.1"}, timeout=30, transport=transport) as http:
         have = packs(http)
@@ -48,7 +50,7 @@ def run(env: Path, live: str | None, yes: bool, transport: httpx.BaseTransport |
             names = ", ".join(p["name"] for p in have) or "none yet"
             raise SystemExit(f"Which datapack do your agents share? Name it with --live. You have: {names}.")
         ids, missing = {"live": mine["id"]}, []
-        for role in BESIDE:
+        for role in beside:
             set_ = os.environ.get(f"MEKO_DATAPACK_{role.upper()}")
             old = next((p for p in have if p["id"] == set_ or p["name"] == f"{mine['name']}-{role}"), None)
             if old:
@@ -60,7 +62,7 @@ def run(env: Path, live: str | None, yes: bool, transport: httpx.BaseTransport |
             if not yes and ask(f"Make {names} in your Meko account? It uses {len(missing)} of your datapack slots for good. [y/N] ").strip().lower() not in ("y", "yes"):
                 raise SystemExit("Nothing was made.")
             for role in missing:
-                r = http.post("/datapacks", json={"name": f"{mine['name']}-{role}", "description": BESIDE[role]})
+                r = http.post("/datapacks", json={"name": f"{mine['name']}-{role}", "description": beside[role]})
                 r.raise_for_status()
                 body = r.json()
                 ids[role] = str((body.get("data") or body)["datapack_id"])

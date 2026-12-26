@@ -120,12 +120,9 @@ export const customerAt = <C>(customers: C[], place: number, live: boolean): C |
   return customers[place + Math.floor((customers.length - 1 - place) / PER_ROW) * PER_ROW];
 };
 
-/** Hex tile index lookups for the floor. */
 export const FLOOR_HEXES = hexesWithin(HIVE_RADIUS);
-export const floorKey = (h: Axial) => `${h.q},${h.r}`;
 export const agentHex = (id: string): Axial | null => DEFENDER_SLOTS[id] ?? null;
 
-/** The column of words and panels on the left of the Hive, in pixels, and how far above the middle the scene sits. */
 /** Where a point of the Hive is across the screen right now (px from the left, or null behind the camera). The scene keeps it current. */
 export const seen: {
   x: ((p: [number, number, number]) => number | null) | null;
@@ -133,8 +130,6 @@ export const seen: {
   box: ((p: [number, number, number], r: number) => DOMRect | null) | null;
 } = { x: null, box: null };
 
+/** The column of words and panels on the left of the Hive, in pixels, and how far above the middle the scene sits. */
 export const LEFT_PANEL = 416;
 export const SCENE_LIFT = 0.02;
-
-/** Where the middle of the shared memory ring stands on screen once the Hive is at rest. */
-export const ringOnScreen = (W: number, H: number) => ({ x: (W > 900 ? LEFT_PANEL + W : W) / 2, y: H * (0.5 - SCENE_LIFT) });

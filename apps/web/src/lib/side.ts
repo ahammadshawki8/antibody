@@ -70,6 +70,12 @@ export const SIDES: Record<Side, SideCopy> = {
   },
 };
 
+/** The same two sides for the visitor's own agents: no tour, so no length. */
+export const OWN_SIDES: Record<Side, SideCopy> = {
+  blue: { team: "Blue team", title: "Keep the memory clean", line: "Read every answer your agents give.", youWill: ["Report a wrong answer", "Trace it to one note", "Make every agent immune"], spec: [], cta: "Defend" },
+  red: { team: "Red team", title: "Fool your own agents", line: "Write a lie, and see who repeats it.", youWill: ["Get past the gate", "Watch who believes it", "See how fast it is sealed"], spec: [], cta: "Attack" },
+};
+
 /**
  * The split as the scene grades it, shared between the page and the post pass without re-rendering:
  * where the seam crosses the middle of the screen (0 to 1, across the width, or down the height on narrow

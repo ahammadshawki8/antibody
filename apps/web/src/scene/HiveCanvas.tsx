@@ -67,6 +67,12 @@ function Backstage({ children }: { children: ReactNode }) {
   return <group ref={group}>{children}</group>;
 }
 
+/** Customers queue on the left, where the page that connects a system stands: they come once it is done. */
+function Customers() {
+  const connecting = useShift((s) => s.intro === "connect");
+  return connecting ? null : <CustomerDots />;
+}
+
 /** Studio lighting for the glass: soft panels, no network HDR fetch. */
 function Studio() {
   return (
@@ -115,7 +121,14 @@ function Framing() {
       if (screen === "hive") {
         // The film and the split have the whole screen.
         left = intro === "done" ? LEFT_PANEL : 0;
-        right = selection || reportOpen ? 408 : 0;
+        if (intro === "connect") {
+          // The question stands around the king, so the board is in the middle, a little low. Every page after it is
+          // a column on the left, with the board beside it.
+          const page = document.querySelector<HTMLElement>(".onboard");
+          if (page?.dataset.step === "choose") lift = -Math.max(152, size.height * 0.135);
+          else left = (page?.getBoundingClientRect().right ?? 0) + 90;
+        }
+        right = intro === "done" && (selection || reportOpen) ? 408 : 0;
       } else if (screen === "live") {
         // Your system: the Hive beside whatever columns are up.
         const edge = Math.max(0, ...[...document.querySelectorAll(".live-col")].map((el) => el.getBoundingClientRect().right));
@@ -271,6 +284,14 @@ function Camera() {
         placed.current = true;
         return;
       }
+      if (intro === "connect") {
+        // Beside the window where a system is connected: the whole board, where its agents will stand.
+        void c.moveTo(0, 0, 0, placed.current);
+        void c.rotateTo(FACING, POLAR, placed.current);
+        void c.dollyTo(home * 1.12, placed.current);
+        placed.current = true;
+        return;
+      }
       if (!placed.current) {
         // First frame of the film: under the blue drop, looking up at it hanging in the dark.
         placed.current = true;
@@ -421,7 +442,7 @@ function NoScene() {
   }, []);
   // Where the Hive is what you look at, it is drawn flat; the other screens read in full without it.
   const screen = usePlayback((s) => s.screen);
-  const split = useShift((s) => s.intro !== "done");
+  const split = useShift((s) => s.intro !== "done" && s.intro !== "connect");
   return (
     <div className="no-scene" data-screen={screen}>
       {!split && FLAT.has(screen) && <FlatHive />}
@@ -497,7 +518,7 @@ function Scene() {
           <Beacon />
           <Vault />
           <Attackers />
-          <CustomerDots />
+          <Customers />
           <Edges />
           <BlockedAttacks />
         </Backstage>

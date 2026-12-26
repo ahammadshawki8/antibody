@@ -20,7 +20,6 @@ from starlette.datastructures import Headers
 from .immune import Immune
 from .lineage import CONTACTS
 from .mcp_server import build
-from .opponent import Opponent
 from .stores import MekoError
 
 log = logging.getLogger("antibody")
@@ -91,11 +90,8 @@ class Answer(BaseModel):
 class Settings(BaseModel):
     drill: bool | None = None
     hold_doubtful: bool | None = None
-
-
-class Seat(BaseModel):
-    seat: str | None = Field(None, pattern="^(red|blue)$")
-    """The seat the computer plays. None: nobody plays against you."""
+    guarding: bool | None = None
+    """Whether the classifier stands at the gate."""
 
 
 class AgentCard(BaseModel):
@@ -136,18 +132,16 @@ class Border:
 
 
 def create_app(immune: Immune, origins: list[str] | None = None, key: str | None = None, watch: float = 30, routers: list[APIRouter] | None = None) -> FastAPI:
-    mcp_app = build(immune).http_app(path="/mcp", host_origin_protection=False)  # Border already checks both.
+    mcp = build(immune)
+    mcp_app = mcp.http_app(path="/mcp", host_origin_protection=False)  # Border already checks both.
     busy = {"at": 0.0}
-    opponent = Opponent(immune)
 
-    async def playing():
-        while True:
-            try:
-                await opponent.tick()
-            except Exception as err:
-                log.warning("The other side stumbled: %s", err)
-                opponent.sit(opponent.seat)
-            await asyncio.sleep(0.5)
+    async def warming():
+        """Learns Meko's tools before the first agent calls, so it does not wait for them."""
+        try:
+            await mcp.list_tools(run_middleware=False)
+        except Exception as err:
+            log.warning("Could not read Meko's tools yet: %s", err)
 
     async def sweeping():
         """Others can write to a real store past the gate, and Meko adds memories of its own from logged turns."""
@@ -170,11 +164,11 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
         except MekoError as err:
             log.warning("%s", err)
         task = asyncio.create_task(sweeping()) if immune.store.kind != "local" else None
-        rival = asyncio.create_task(playing())
+        warm = asyncio.create_task(warming()) if immune.store.kind != "local" else None
         yield
-        rival.cancel()
-        if task:
-            task.cancel()
+        for t in (task, warm):
+            if t:
+                t.cancel()
         await immune.close()
 
     app = FastAPI(title="Antibody", version="0.1.0", lifespan=combine_lifespans(life, mcp_app.lifespan))
@@ -218,7 +212,7 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
 
     @app.post("/v1/screen")
     async def screen(b: Screen):
-        return immune.gate.screen(b.text, immune.antibodies()).dict()
+        return immune.screen(b.text).dict()
 
     @app.post("/v1/hooks/pre-tool-use")
     async def before_tool(b: HookCall):
@@ -226,7 +220,7 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
         said = [str(b.tool_input[k]) for k in ("text", "memory", "input", "output") if b.tool_input.get(k)]
         worst = None
         for text in said:
-            v = immune.gate.screen(text[:8000], immune.antibodies())
+            v = immune.screen(text[:8000])
             if v.verdict == "block" or (v.verdict == "review" and worst is None):
                 worst = v
         if worst is None:
@@ -295,33 +289,26 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
             immune.drill = b.drill
         if b.hold_doubtful is not None:
             immune.hold_doubtful = b.hold_doubtful
-        return await now()
+        if b.guarding is not None:
+            immune.guarding = b.guarding
+        immune.tell({"type": "changed"})
+        return await immune.status()
 
     @app.post("/v1/reset")
     async def reset():
-        opponent.sit(None)
         await immune.reset()
-        return await now()
-
-    @app.post("/v1/opponent")
-    async def rival(b: Seat):
-        """Someone to play against: a red crew that attacks, or a blue team that defends."""
-        opponent.sit(b.seat)
-        return await now()
+        return await immune.status()
 
     @app.post("/v1/night")
     async def night():
         """Reads each agent's notes together, for a lie told in pieces."""
         return await immune.night()
 
-    async def now() -> dict:
-        return {**await immune.status(), "opponent": opponent.dict(), "containment": immune.containment}
-
     # ---- what the 3D view reads
 
     @app.get("/v1/status")
     async def status():
-        return await now()
+        return await immune.status()
 
     @app.get("/v1/story")
     async def story():
@@ -347,8 +334,10 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
         last = since
 
         async def closed():
+            """A window says which side it sits on: red, blue, or nothing when it leaves."""
             while True:
-                await ws.receive_text()
+                said = await ws.receive_text()
+                immune.sit(q, said if said in ("red", "blue") else None)
 
         gone = asyncio.create_task(closed())
         try:
@@ -362,7 +351,9 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
                     got.cancel()
                     break
                 e = got.result()
-                if e["seq"] > last or e["seq"] == 1:
+                if "seq" not in e:
+                    await ws.send_json(e)
+                elif e["seq"] > last or e["seq"] == 1:
                     last = e["seq"]
                     await ws.send_json(e)
         except (WebSocketDisconnect, RuntimeError):

@@ -50,7 +50,7 @@ type OpState = {
   variants: Variant[] | null;
   /** What the crew has learned, newest last: the crew memory. */
   crew: string[];
-  /** This stage's work is done and the next one waits for the player's Next (on a tour it moves on by itself). */
+  /** This stage's work is done and the next one waits for the player's Next: the page's own, or the guide's on a tour. */
   ready: Stage | null;
   /** Goes up when the operation is played from another step, so the page starts that step clean. */
   run: number;
@@ -91,6 +91,7 @@ export function loadOperation() {
 }
 
 export function resetOperation() {
+  then = null;
   useOperation.setState((s) => ({ ...FRESH, run: s.run + 1, loaded: true }));
 }
 
@@ -98,6 +99,25 @@ export function setStage(stage: Stage) {
   if (useOperation.getState().stage === stage) return;
   useOperation.setState({ stage, ready: null });
 }
+
+/** What Next sets going, when the next stage starts with more than its name: a break let loose in the Hive. */
+let then: (() => void) | null = null;
+/** This stage's work is done: the next one waits for Next. */
+export function waitFor(stage: Stage, start: (() => void) | null = null) {
+  then = start;
+  useOperation.setState({ ready: stage });
+}
+/** Next: on to the stage that waits, if there is one. */
+export function moveOn() {
+  const { ready } = useOperation.getState();
+  const start = then;
+  then = null;
+  if (!ready) return;
+  if (start) start();
+  else setStage(ready);
+}
+/** Plays out what the page has running, at once: for a player who presses Next before it is over. The page fills it in. */
+export const playOut: { now: (() => void) | null } = { now: null };
 
 /** The page starts over at the stage the operation is in now. */
 export const restartPage = () => useOperation.setState((s) => ({ run: s.run + 1 }));

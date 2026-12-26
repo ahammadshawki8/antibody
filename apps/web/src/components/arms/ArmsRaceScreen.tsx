@@ -13,7 +13,7 @@ import { field } from "@/lib/field";
 import { count } from "@/lib/plural";
 import { useShift } from "@/lib/shift";
 import { turningRound } from "@/lib/sketch";
-import { emit } from "@/lib/tourBus";
+import { emit, toEnd } from "@/lib/tourBus";
 import { ArenaView } from "./ArenaView";
 import { Forecast } from "./Forecast";
 import { CrossoverChart, Lanes, Ledger, RoundScrubber } from "./charts";
@@ -91,6 +91,16 @@ export function ArmsRaceScreen() {
     setPlaying(true);
     setAgain((a) => a + 1);
   };
+  // A guide on the line can take the race to its last round.
+  useEffect(() => {
+    if (!replay) return;
+    toEnd.arms = () => {
+      setPlaying(false);
+      setRound(n);
+      setOver(true);
+    };
+    return () => void (toEnd.arms = null);
+  }, [replay, n]);
   /** The last round has been played out: the race is over, and the only way on is to run it again. */
   const done = over && round >= n && !playing;
   const pick = (r: number) => {

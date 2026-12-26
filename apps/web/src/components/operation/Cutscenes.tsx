@@ -10,7 +10,8 @@ import { attackFamily } from "@antibody/contracts/mock";
 import { MainMove, Move } from "@/components/shell/NextMoves";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { reducedMotion } from "@/lib/go";
-import { beginExploring, setExploring, switchSides } from "@/lib/journey";
+import { beginExploring, restartJourney, setExploring, switchSides } from "@/lib/journey";
+import { openConnect } from "@/lib/system";
 import { secs, useOperation, type OpTimes } from "@/lib/operation";
 import { usePlayback } from "@/lib/store";
 import { endTour, useTour } from "@/lib/tour";
@@ -134,6 +135,11 @@ export function WarRecord() {
   /** The red tour's end: exploring starts the story over, and the blue side's door is its tour. */
   const toured = useTour((s) => s.tour?.side === "red");
   const blueDone = useTour((s) => s.finished.blue === true);
+  const toOwn = () => {
+    restartJourney();
+    openConnect("own");
+    router.push("/");
+  };
   const toRange = () => {
     endTour();
     setExploring(true);
@@ -209,7 +215,7 @@ export function WarRecord() {
               <Move side="blue" glyph="switch" title="Switch sides" spec="Live" line="Play blue, from the beginning" onPress={() => switchSides(false)} />
             )}
             <Move side="red" glyph="range" title="Open range" spec="Free play" line="Anything goes against their guard" onPress={toRange} />
-            <Move side="red" glyph="plug" title="Your agents" spec="Real" line="Connect your own system" onPress={() => router.push("/live")} />
+            <Move side="red" glyph="plug" title="Your agents" spec="Real" line="Connect your own system" onPress={toOwn} />
           </div>
         </nav>
       )}

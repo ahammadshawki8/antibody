@@ -10,8 +10,8 @@ import type { StoryResponse } from "@antibody/contracts";
 
 /** Where the story waits. "seal" and "approve" together are the cure, both on Immunity. */
 export type MomentId = "flag" | "culprit" | "seal" | "approve";
-/** boot: scene loading. film: the opening, "The Drop". split: choosing a side. done: the story. */
-export type Intro = "boot" | "film" | "split" | "done";
+/** boot: scene loading. film: the opening, "The Drop". connect: whose agents. split: choosing a side. done: the story. */
+export type Intro = "boot" | "film" | "connect" | "split" | "done";
 /**
  * Beats of the film (Plan 7.4): a blue drop in the dark, what it teaches every agent, a red drop forming,
  * the red spread, the cut to the title, and the seam that splits the world in two.

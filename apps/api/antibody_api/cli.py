@@ -16,7 +16,6 @@ from meko_immune.immune import Immune
 from meko_immune.lineage import Lineage
 from meko_immune.stores import PACKS, LocalStore, MekoStore
 
-from .brains import pick
 from .desk import Desk
 from .wrenfield import DATA, LOCKED_OUT, Ticket, attacks, tickets
 

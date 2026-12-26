@@ -34,11 +34,6 @@ export function useBox<T extends HTMLElement>() {
   return [ref, box] as const;
 }
 
-export function useWidth<T extends HTMLElement>() {
-  const [ref, { w }] = useBox<T>();
-  return [ref, w] as const;
-}
-
 type Tip = { x: number; y: number; rows: Array<{ label: string; value: string; color?: string }>; title: string } | null;
 
 function Tooltip({ tip }: { tip: Tip }) {

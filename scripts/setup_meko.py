@@ -1,4 +1,4 @@
-"""Create the four Antibody datapacks in Meko and record their IDs in .env.
+"""Create the five Antibody datapacks in Meko and record their IDs in .env.
 
 Usage (from the repo root, after putting MEKO_API_KEY in .env):
     python scripts/setup_meko.py
@@ -30,6 +30,7 @@ DATAPACKS = {
     "MEKO_DATAPACK_QUARANTINE": ("antibody-quarantine", "Poisoned memories with evidence. No defender agent connects here."),
     "MEKO_DATAPACK_ANTIBODY": ("antibody-antibody", "One immunity memory per attack family, searched by every defender."),
     "MEKO_DATAPACK_ATTACKER": ("antibody-attacker", "Red-team agent memory: tactics that worked and their mutations."),
+    "MEKO_DATAPACK_SANDBOX": ("antibody-sandbox", "Practice copy of the shared memory. Attacks are really saved here, never in the live pack."),
 }
 
 
@@ -75,11 +76,8 @@ def request(method: str, url: str, key: str, body: dict | None = None) -> dict:
 def find_existing(rest: str, key: str) -> dict[str, str]:
     """Map datapack name to id for datapacks that already exist."""
     found: dict[str, str] = {}
-    try:
-        payload = request("GET", f"{rest}/datapacks", key)
-    except SystemExit as exc:
-        print(f"Could not list datapacks ({exc}); will try to create them.")
-        return found
+    # If this fails the script stops: a pack made twice uses a slot for good.
+    payload = request("GET", f"{rest}/datapacks", key)
     items = payload.get("data", payload)
     if isinstance(items, dict):
         items = items.get("datapacks") or items.get("items") or []

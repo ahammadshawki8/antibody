@@ -27,6 +27,7 @@ plugins/antibody-desktop/  Claude Desktop extension
 ml/                    dataset generation, training, evaluation, export
 data/                  synthetic knowledge base, tickets and attack taxonomy
 experiments/           scripts that produce every published number
+examples/team/         a team of six agents to connect, with a page of its own
 scripts/               setup helpers
 docs/                  documentation and diagrams
 ```
@@ -37,7 +38,7 @@ Two commands put Antibody between your agents and their shared memory, on Meko o
 uv run --project packages/meko-immune antibody serve
 claude mcp add --transport http antibody http://localhost:8787/mcp
 ```
-Then open `http://localhost:3000/live` and play both sides with them. Python, HTTP and the Claude Code plugin are covered in [packages/meko-immune](packages/meko-immune/README.md).
+Then open `http://localhost:3000`, choose **Your system** and press Connect. Open it in a second window and two people can play at once, one attacking and one defending. Python, HTTP and the Claude Code plugin are covered in [packages/meko-immune](packages/meko-immune/README.md).
 
 In Claude Code, the plugin installs with:
 ```
@@ -62,7 +63,7 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 uv run --project apps/api antibody-api serve --shift                 # the Wrenfield desk at work, on a local memory
 uv run --project apps/api antibody-api serve --shift --store meko    # the same desk on Meko
 ```
-Open `/live` to watch it. To have the red campaign and the charts use this backend too, put these in `apps/web/.env.local`:
+Choose **Your system** in the web app to watch it. To have the red campaign and the charts use this backend too, put these in `apps/web/.env.local`:
 ```
 NEXT_PUBLIC_DATA_SOURCE=api
 NEXT_PUBLIC_API_URL=http://localhost:8787

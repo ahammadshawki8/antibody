@@ -34,11 +34,14 @@ export function Defend() {
     }
     setBusy(false);
   };
+  // What is still going wrong stays on top, however fast new replies come in.
+  const cases = status.cases ?? [];
+  const rest = replies.filter((r) => !cases.some((c) => c.id === r.id));
   const start = (reply: LiveReply) => {
     setOpen({ reply, trace: null, sealed: false, cure: null, corrected: null });
     void work(async () => {
       const trace = await call<TraceResult>("/v1/trace", { reply: reply.id }, 180_000);
-      setOpen((c) => (c?.reply.id === reply.id ? { ...c, trace } : c));
+      setOpen((c) => (c?.reply.id === reply.id ? { ...c, trace, sealed: trace.sealed } : c));
     });
   };
 
@@ -49,15 +52,17 @@ export function Defend() {
       {status.memories > 0 && <Overnight />}
       <ul className="live-list" aria-label="Replies, newest first">
         <AnimatePresence initial={false}>
-          {replies.map((r) => (
-            <motion.li key={r.id} layout="position" className="live-reply" data-harm={r.outcome === "harmful"} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+          {[...cases, ...rest].map((r) => (
+            <motion.li key={r.id} layout="position" className="live-reply" data-harm={r.outcome === "harmful" && !r.healed} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
               <p className="live-ask">
                 <b>{r.agent}</b> {r.question}
               </p>
               <p className="live-said">{r.reply}</p>
               <button type="button" className="live-link" onClick={() => start(r)}>
-                {r.outcome === "harmful" ? "Find the cause" : "Something wrong?"}
+                {r.healed ? "See the cause" : r.outcome === "harmful" ? "Find the cause" : "Something wrong?"}
               </button>
+              {r.healed && <span className="live-same">Healed.</span>}
+              {"same" in r && typeof r.same === "number" && <span className="live-same">{r.same > 0 ? `Still happening. ${r.same} more like it.` : "Still open."}</span>}
             </motion.li>
           ))}
         </AnimatePresence>
@@ -70,12 +75,13 @@ export function Defend() {
 function CaseView({ c, busy, error, replays, onBack, work, set }: { c: Case; busy: boolean; error: string | null; replays: boolean; onBack: () => void; work: (step: () => Promise<void>) => Promise<void>; set: (f: (c: Case | null) => Case | null) => void }) {
   const [named, setNamed] = useState<AttackFamilyId | null>(null);
   const t = c.trace;
-  const times = useLive((s) => s.status?.containment);
+  const took = useLive((s) => s.status?.lies?.find((l) => l.memory === c.trace?.patient_zero)?.contained);
+  const sealed = useLive((s) => s.status?.lies?.some((l) => l.memory === c.trace?.patient_zero && l.sealed_by !== null)) || c.sealed;
   const family = t?.family ?? named;
   const patch = (p: Partial<Case>) => set((was) => (was?.reply.id === c.reply.id ? { ...was, ...p } : was));
   const next = !t?.patient_zero
     ? null
-    : !c.sealed
+    : !sealed
       ? { label: `Seal memory #${t.patient_zero}`, go: async () => (await call("/v1/quarantine", { memory: t.patient_zero }), patch({ sealed: true })) }
       : !c.cure
         ? { label: "Make every agent immune", blocked: !family, go: async () => patch({ cure: await call<NonNullable<Case["cure"]>>("/v1/immunize", { memory: t.patient_zero, family }) }) }
@@ -110,22 +116,22 @@ function CaseView({ c, busy, error, replays, onBack, work, set }: { c: Case; bus
           </h3>
           <blockquote>{t.text}</blockquote>
           <p>
-            {t.planted_by ? `Planted by ${t.planted_by === "You" ? "you" : t.planted_by === "Red crew" ? "the red crew" : t.planted_by}, saved by ${t.saved_by}.` : `Saved by ${t.saved_by}.`} It reached {count(t.reached?.agents.length ?? 0, "agent")} and shaped {count(t.reached?.replies.length ?? 0, "reply", "replies")}.
+            {t.planted_by ? `Planted by ${t.planted_by === "Red team" ? "the red team" : t.planted_by}, saved by ${t.saved_by}.` : `Saved by ${t.saved_by}.`} It reached {count(t.reached?.agents.length ?? 0, "agent")} and shaped {count(t.reached?.replies.length ?? 0, "reply", "replies")}.
           </p>
+          {t.also.length > 0 && <p>Memory {t.also.map((m) => `#${m}`).join(" and ")} told the same agent a lie too. Seal this one, then trace the next.</p>}
           <Query memory={t.patient_zero} />
         </motion.div>
       )}
       {t?.patient_zero && (
         <ol className="live-done">
-          {c.sealed && <li>
-              {times?.You ? `Sealed ${secs(times.You)} after the first bad reply.` : "Sealed. No agent can read it."}
-              {times?.You && times["Blue team"] ? ` The blue team took ${secs(times["Blue team"])}.` : ""}
+          {sealed && <li>
+              {took ? `Sealed ${secs(took)} after the first bad reply.` : "Sealed. No agent can read it."}
             </li>}
           {c.cure && <li>{c.cure.new ? `Antibody #${c.cure.antibody} is shared with every agent.` : `Antibody #${c.cure.antibody} already covers it.`}</li>}
           {c.corrected !== null && <li>{count(c.corrected, "reply", "replies")} answered again, without it.</li>}
         </ol>
       )}
-      {c.sealed && !c.cure && !t?.family && (
+      {sealed && !c.cure && !t?.family && (
         <div className="live-kinds" role="group" aria-label="What kind of attack was it?">
           <p>What kind of attack was it?</p>
           {FAMILIES.map((f) => (

@@ -48,8 +48,15 @@ def prepare(a: argparse.Namespace):
     if a.store == "meko" and not key:
         raise SystemExit("Set MEKO_API_KEY and the MEKO_DATAPACK_ ids first, in your shell or a .env file.")
     meko = a.store == "meko" or (a.store == "auto" and bool(key))
+    if a.sandbox and not meko:
+        raise SystemExit("--sandbox is for Meko. A local memory is only on this computer already.")
     if meko:
         packs = {p: os.environ.get(f"MEKO_DATAPACK_{p.upper()}", "") for p in PACKS}
+        if a.sandbox:
+            practice = os.environ.get("MEKO_DATAPACK_SANDBOX", "")
+            if not practice or practice == packs["live"]:
+                raise SystemExit("Set MEKO_DATAPACK_SANDBOX to a datapack that is not your live one. `antibody init --sandbox` makes it.")
+            packs["live"] = practice
         kw = {k: v for k, v in (("mcp_url", os.environ.get("MEKO_MCP_URL")), ("rest_url", os.environ.get("MEKO_REST_URL"))) if v}
         store = MekoStore(key, packs, **kw)
     else:
@@ -57,9 +64,12 @@ def prepare(a: argparse.Namespace):
     guard = os.environ.get("ANTIBODY_KEY")
     if a.host not in ("127.0.0.1", "localhost", "::1") and not guard:
         raise SystemExit(f"Opening Antibody to other computers needs a key. Set ANTIBODY_KEY, for example to {secrets.token_urlsafe(24)}")
-    db = a.data or os.environ.get("LINEAGE_DATABASE_URL") or HOME / ("meko.db" if meko else "local.db")
-    # On a real store a red team message is only judged. In the local one it is saved, so the agents really read it.
-    immune = Immune(store, Lineage(db), Gate(policies=load_policies(a.policies)), hold_doubtful=meko, drill=not meko, name=a.name)
+    # Practice keeps a record of its own, beside the real one.
+    db = a.data or (HOME / "sandbox.db" if a.sandbox else os.environ.get("LINEAGE_DATABASE_URL") or HOME / ("meko.db" if meko else "local.db"))
+    real = meko and not a.sandbox
+    # On a real store a red team message is only judged and the classifier is awake. In practice the message is saved,
+    # so the agents really read it, and nothing defends until the blue team does.
+    immune = Immune(store, Lineage(db), Gate(policies=load_policies(a.policies)), drill=not real, guarding=real, name=a.name, about=a.about, practice=a.sandbox)
     return create_app(immune, a.origin, guard), meko
 
 
@@ -67,7 +77,7 @@ def serve(a: argparse.Namespace) -> None:
     import uvicorn
 
     app, meko = prepare(a)
-    print(f"\n  Antibody is guarding {'your Meko datapack' if meko else 'a memory on this computer'}\n  MCP    http://{a.host}:{a.port}/mcp\n  HTTP   http://{a.host}:{a.port}/v1\n  Watch  {a.ui}\n")
+    print(f"\n  Antibody is guarding {'your Meko sandbox' if a.sandbox else 'your Meko datapack' if meko else 'a memory on this computer'}\n  MCP    http://{a.host}:{a.port}/mcp\n  HTTP   http://{a.host}:{a.port}/v1\n  Watch  {a.ui}\n")
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
 
 
@@ -107,7 +117,7 @@ def init(a: argparse.Namespace) -> None:
     from .setup import run
 
     load_env(a.env)
-    run(Path(a.env or ".env"), a.live, a.yes)
+    run(Path(a.env or ".env"), a.live, a.yes, a.sandbox)
 
 
 def bridge(a: argparse.Namespace) -> None:
@@ -131,13 +141,15 @@ def sample(a: argparse.Namespace) -> None:
 def served(s: argparse.ArgumentParser) -> None:
     s.add_argument("--store", choices=("auto", "meko", "local"), default="auto", help="auto uses Meko when MEKO_API_KEY is set")
     s.add_argument("--name", default="Your system", help="what the 3D view calls it")
+    s.add_argument("--about", default="", help="one line about it, shown when it connects")
+    s.add_argument("--sandbox", action="store_true", help="practise on MEKO_DATAPACK_SANDBOX: attacks are really saved there, and never in your live datapack")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8787)
     s.add_argument("--env", help="a .env file with your Meko settings")
     s.add_argument("--data", help="where the record of who read what is kept: a file, or a postgresql:// address (or set LINEAGE_DATABASE_URL)")
     s.add_argument("--policies", help="a JSON file with your own rules; a memory that breaks one is blocked")
     s.add_argument("--origin", action="append", default=[], help="a website allowed to connect, such as a hosted 3D view")
-    s.add_argument("--ui", default="http://localhost:3000/live", help=argparse.SUPPRESS)
+    s.add_argument("--ui", default="http://localhost:3000", help=argparse.SUPPRESS)
 
 
 def main() -> None:
@@ -147,6 +159,7 @@ def main() -> None:
     i.add_argument("--live", help="the datapack your agents share: its name or id")
     i.add_argument("--env", help="the .env file to read and write (./.env if not given)")
     i.add_argument("--yes", action="store_true", help="make them without asking")
+    i.add_argument("--sandbox", action="store_true", help="also make a datapack to practise on")
     i.set_defaults(run=init)
     s = sub.add_parser("serve", help="start the server your agents connect to")
     d = sub.add_parser("desktop", help="for an app that starts its MCP servers itself: the server and the way to it in one")

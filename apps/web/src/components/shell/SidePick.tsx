@@ -1,24 +1,23 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight } from "lucide-react";
 import { SHIFT_START, TITLE_UNTIL } from "@/lib/case";
 import { canDraw, diveTo, reducedMotion } from "@/lib/go";
 import { agentPosition } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
-import { SEAM_DEG, SIDES, chooseSide, splitView, useSide, type Side } from "@/lib/side";
+import { OWN_SIDES, SEAM_DEG, SIDES, chooseSide, leaveSide, splitView, useSide, type Side } from "@/lib/side";
 import { beginPlannedEntry, planEntry } from "@/lib/journey";
 import { TOURS_READY, beginPlannedTour, planTour, useTour } from "@/lib/tour";
 import { BLUE_TOUR } from "@/lib/tours/blue";
 import { RED_TOUR } from "@/lib/tours/red";
 import { usePlayback } from "@/lib/store";
+import { useLive } from "@/lib/live";
+import { openConnect, useSystem } from "@/lib/system";
 import { About } from "./About";
 import { FrontLine } from "./FrontLine";
 import { SideKey } from "./SideKey";
 
-/** The tours are the next pieces of work (Plan 7.5, 7.6). Until one exists, its side goes straight in. */
 /** How far the seam slides toward the other side when a half leans forward. */
 const LEAN = 0.1;
 
@@ -151,10 +150,19 @@ function arrowAsks(root: HTMLElement) {
 
 /** Into the chosen side's home, once the flood covers the screen (or at once, with reduced motion). */
 export function enterSide(side: Side) {
+  if (useSystem.getState().kind === "own") return enterOwn(side);
   if (side === "blue") enterBlue();
   else enterRed();
   beginPlannedEntry();
   beginPlannedTour();
+}
+
+/** The visitor's own system has one screen for both seats. */
+function enterOwn(side: Side) {
+  useSystem.setState({ seat: side });
+  leaveSide(side);
+  useShift.setState({ intro: "done" });
+  diveTo("/live", side === "blue" ? [0, 0, 0] : agentPosition("attacker-2"));
 }
 
 /** The Blue team goes into the Hive itself: the shift starts from the calm. */
@@ -183,6 +191,8 @@ function enterRed() {
 export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (side: Side) => void }) {
   const [entry] = useState(() => (fromFilm ? "film" : "direct"));
   const last = useSide((s) => s.last);
+  const own = useSystem((s) => s.kind === "own");
+  const system = useLive((s) => s.status?.name);
   /** The half leaning forward: whichever the pointer or the keyboard reached last. */
   const [leaning, setLeaning] = useState<Side | null>(null);
   const focused = useRef<Side | null>(null);
@@ -201,7 +211,7 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
   const lean = chosen ?? leaning ?? (entry === "direct" ? last : null);
   // A side whose tour was finished in this visit goes straight in after a restart; the others start with the tour.
   const finished = useTour((s) => s.finished);
-  const toured = (side: Side) => finished[side] === true || !TOURS_READY[side];
+  const toured = (side: Side) => own || finished[side] === true || !TOURS_READY[side];
 
   // One loop eases the seam, the lean and the grade, for the page and the scene's post pass alike.
   const want = useRef({ seam: 0.5, lean: 0 });
@@ -282,9 +292,11 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
   const pick = (side: Side, how: "start" | "explore") => {
     if (chosen) return;
     setChosen(side);
-    chooseSide(side);
-    planEntry(side, how);
-    planTour(side === "blue" ? BLUE_TOUR : RED_TOUR, side, how === "explore" ? "none" : "offer");
+    if (!own) {
+      chooseSide(side);
+      planEntry(side, how);
+      planTour(side === "blue" ? BLUE_TOUR : RED_TOUR, side, how === "explore" ? "none" : "offer");
+    }
     if (reducedMotion()) enterSide(side);
     else onPick(side);
   };
@@ -347,9 +359,9 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
         ))}
       </div>
       {(["blue", "red"] as const).map((side) => {
-        const s = SIDES[side];
+        const s = (own ? OWN_SIDES : SIDES)[side];
         const more = `split-more-${side}`;
-        const done = TOURS_READY[side] && finished[side] === true;
+        const done = !own && TOURS_READY[side] && finished[side] === true;
         return (
           <section
             key={side}
@@ -381,7 +393,7 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
                     </li>
                   ))}
                 </ol>
-                <dl className="plate-spec">
+                {s.spec.length > 0 && <dl className="plate-spec">
                   {s.spec.map((x) => (
                     <div key={x.unit}>
                       <dt>{x.unit}</dt>
@@ -391,7 +403,7 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
                       </dd>
                     </div>
                   ))}
-                </dl>
+                </dl>}
                 {s.note && <p className="plate-note">{s.note}</p>}
               </div>
             </div>
@@ -431,10 +443,11 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
       })}
       {ready && !chosen && (
         <div className="split-foot">
-          <Link href="/live" className="split-own">
-            Or connect your own agents
-            <ArrowRight size={15} aria-hidden />
-          </Link>
+          <button type="button" className="split-own" title="Change system" onClick={() => openConnect()}>
+            <span>
+              {own ? system : "Wrenfield"} is connected. <u>Change</u>
+            </span>
+          </button>
           <button type="button" className="split-own" onClick={() => setAbout(true)}>
             About
           </button>

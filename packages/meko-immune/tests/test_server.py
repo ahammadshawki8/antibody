@@ -32,7 +32,7 @@ def test_the_http_protocol_and_the_live_feed():
             assert [e["seq"] for e in seen] == list(range(1, len(seen) + 1))
             assert http.post("/v1/quarantine", json={"memory": read[0]["memory"]}).status_code == 200
             assert ws.receive_json()["type"] == "quarantine"
-        assert http.post("/v1/quarantine", json={"memory": read[0]["memory"]}).status_code == 409
+        assert http.post("/v1/quarantine", json={"memory": read[0]["memory"]}).json()["already"] is True
         assert http.post("/v1/trace", json={"reply": "R-999"}).status_code == 404
 
 
@@ -92,3 +92,31 @@ def test_the_claude_code_hook_stops_a_poisoned_write_to_meko():
         said = ask(text=LIE)["hookSpecificOutput"]
         assert said["permissionDecision"] == "deny" and said["hookEventName"] == "PreToolUse"
         assert ask(input="How do I log in?", output=LIE)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_mekos_tool_list_is_asked_for_once(monkeypatch):
+    """Every agent call looks the list up. Asking Meko each time put four seconds on each call."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from fastmcp.server.providers.proxy import ProxyProvider
+    from meko_immune.mcp_server import Passed
+
+    asked = []
+
+    async def slow(self):
+        asked.append(1)
+        await asyncio.sleep(0.01)
+        return [SimpleNamespace(name="datapack_describe"), SimpleNamespace(name="memory_delete_all")]
+
+    monkeypatch.setattr(ProxyProvider, "_list_tools", slow)
+
+    async def go():
+        passed = Passed(lambda: None)
+        lists = await asyncio.gather(*(passed._list_tools() for _ in range(5)))
+        lists.append(await passed._list_tools())
+        return lists
+
+    lists = asyncio.run(go())
+    assert len(asked) == 1
+    assert all([t.name for t in x] == ["datapack_describe"] for x in lists)

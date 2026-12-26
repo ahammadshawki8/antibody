@@ -28,10 +28,10 @@ export const FILM = {
   drain: 8600,
   /** The ring goes black around it: only the red ring is left, and it breaks into the pixels that build the title. */
   cut: 10000,
-  /** The seam splits the frame, once the title card has had its time: the name, what the lie cost, what Antibody does. */
-  seam: 17400,
+  /** The seam splits the frame, once the title card has had its time: the name builds, its line rises, and both stand a moment. */
+  seam: 14000,
   /** The two halves are ready to be chosen. */
-  live: 18800,
+  live: 15400,
 } as const;
 
 export const beatOf = (ms: number): FilmBeat =>
