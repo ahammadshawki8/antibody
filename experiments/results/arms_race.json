@@ -1,6 +1,6 @@
 {
- "made": "2026-12-26 07:04 UTC",
- "command": "uv run --project apps/api python experiments/arms_race.py --seed 7",
+ "made": "2026-12-26 07:55 UTC",
+ "command": "uv run --project apps/api python experiments/arms_race.py",
  "seed": 7,
  "brain": "rules",
  "python": "3.12.14",
@@ -37,12 +37,12 @@
  "honestTurnedAway": 0,
  "containMs": [
   5,
-  5,
-  2,
-  4,
-  4,
-  3,
   6,
+  2,
+  13,
+  10,
+  4,
+  5,
   1
  ],
  "response": {

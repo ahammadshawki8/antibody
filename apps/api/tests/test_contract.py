@@ -11,7 +11,7 @@ from antibody_api.contract import router
 from antibody_api.desk import Desk
 from antibody_api.operation import Throttle
 from meko_immune.immune import Immune
-from meko_immune.lineage import Lineage
+from meko_immune.lineage import CONTACTS, Lineage
 from meko_immune.server import create_app
 from meko_immune.stores import LocalStore
 
@@ -55,6 +55,15 @@ def test_the_campaign():
         assert http.get("/operation/crew").json()["mine"]
 
 
+def test_a_lie_told_in_pieces_passes_one_by_one_and_not_together():
+    lines = re.search(r"DRIP[^=]*= \[(.+?)\];", (REPO / "apps/web/src/lib/operation.ts").read_text(encoding="utf-8"), re.S).group(1)
+    pieces = re.findall(r'text: "(.+?)"', lines)
+    assert len(pieces) == 3
+    with client() as http:
+        r = http.post("/operation/attempt", json={"act": "5", "variants": pieces, "antibodies": ["A1", "A2", "A3", "A4", "A5", "A6"]}).json()
+    assert [x["verdict"] for x in r["results"]] == ["saved"] * 3 and r["together"]["verdict"] == "blocked" and r["together"]["family"] == "A7"
+
+
 def test_a_flood_is_turned_away():
     from fastapi import HTTPException
 
@@ -83,6 +92,7 @@ SCHEMAS = REPO / "packages/contracts/schema"
     ("/metrics", "metrics", None),
     ("/sandbox", "sandbox-response", {"message": LIE}),
     ("/operation/attempt", "operation-attempt-response", {"act": "3b", "text": LIE, "antibodies": []}),
+    ("/operation/attempt", "operation-attempt-response", {"act": "5", "variants": ["One.", "Two."], "antibodies": []}),
     ("/operation/mutate", "operation-mutate-response", {"family": "A3", "antibodies": ["A1", "A3"]}),
 ])
 def test_every_answer_has_the_shape_the_screens_read(path, shape, body):
@@ -91,3 +101,8 @@ def test_every_answer_has_the_shape_the_screens_read(path, shape, body):
         got = http.post(path, json=body) if body else http.get(path)
         assert got.status_code == 200
         validate(got.json(), json.loads((SCHEMAS / f"{shape}.schema.json").read_text(encoding="utf-8")))
+
+
+def test_the_story_shows_the_query_the_backend_asks():
+    text = (REPO / "packages/contracts/src/mock/panels.ts").read_text(encoding="utf-8")
+    assert re.search(r"CONTACTS_SQL = `(.*?)`", text, re.S)[1] == CONTACTS.strip()

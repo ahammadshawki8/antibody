@@ -49,6 +49,9 @@ export const Memory = z.object({
   issueFamily: IssueFamilyId.nullable(),
   /** Milliseconds since story start (mock) or epoch ms (live). */
   createdAt: z.number(),
+  /** "human" when a person told the agent this, with their name or side in `authorLabel` ("You", "Red crew"). */
+  authorKind: z.enum(["agent", "human"]).optional(),
+  authorLabel: z.string().nullable().optional(),
 });
 
 export const Ticket = z.object({

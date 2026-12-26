@@ -12,7 +12,7 @@ from pathlib import Path
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS agent(id TEXT PRIMARY KEY, name TEXT, role TEXT, side TEXT, n INTEGER);
-CREATE TABLE IF NOT EXISTS memory(num INTEGER PRIMARY KEY, ref TEXT UNIQUE, pack TEXT, agent TEXT, conversation TEXT, text TEXT, status TEXT, score DOUBLE PRECISION, family TEXT, drill INTEGER DEFAULT 0, at DOUBLE PRECISION);
+CREATE TABLE IF NOT EXISTS memory(num INTEGER PRIMARY KEY, ref TEXT UNIQUE, pack TEXT, agent TEXT, conversation TEXT, text TEXT, status TEXT, score DOUBLE PRECISION, family TEXT, drill INTEGER DEFAULT 0, at DOUBLE PRECISION, author TEXT);
 CREATE TABLE IF NOT EXISTS retrieval(memory INTEGER, agent TEXT, conversation TEXT, rank INTEGER, score DOUBLE PRECISION, at DOUBLE PRECISION);
 CREATE TABLE IF NOT EXISTS decision(id TEXT PRIMARY KEY, agent TEXT, conversation TEXT, customer TEXT, question TEXT, reply TEXT, outcome TEXT, harm TEXT, flagged INTEGER DEFAULT 0, at DOUBLE PRECISION);
 CREATE TABLE IF NOT EXISTS influence(decision TEXT, memory INTEGER, rank INTEGER, PRIMARY KEY(decision, memory));
@@ -48,6 +48,8 @@ class Sqlite:
         self.db.executescript("PRAGMA journal_mode=WAL;" + SCHEMA)
         if "n" not in [r["name"] for r in self.query("PRAGMA table_info(agent)", ())]:
             self.db.executescript("ALTER TABLE agent ADD COLUMN n INTEGER; UPDATE agent SET n = rowid;")
+        if "author" not in [r["name"] for r in self.query("PRAGMA table_info(memory)", ())]:
+            self.db.executescript("ALTER TABLE memory ADD COLUMN author TEXT")
 
     def query(self, sql: str, args: tuple) -> list[dict]:
         return [dict(r) for r in self.db.execute(sql, args).fetchall()]
@@ -77,6 +79,7 @@ class Postgres:
         for statement in SCHEMA.split(";"):
             if statement.strip():
                 self.db.execute(statement)
+        self.db.execute("ALTER TABLE memory ADD COLUMN IF NOT EXISTS author TEXT")
 
     def query(self, sql: str, args: tuple) -> list[dict]:
         sql = sql.replace("%", "%%").replace("?", "%s")

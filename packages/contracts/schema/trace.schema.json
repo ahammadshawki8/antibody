@@ -250,6 +250,19 @@
             },
             "createdAt": {
               "type": "number"
+            },
+            "authorKind": {
+              "type": "string",
+              "enum": [
+                "agent",
+                "human"
+              ]
+            },
+            "authorLabel": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -388,6 +401,34 @@
         "tokens",
         "steps",
         "latencyMs"
+      ],
+      "additionalProperties": false
+    },
+    "proven": {
+      "type": "boolean"
+    },
+    "lineageSql": {
+      "type": "string"
+    },
+    "mekoLinks": {
+      "type": "object",
+      "properties": {
+        "conversation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "artifact": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "conversation",
+        "artifact"
       ],
       "additionalProperties": false
     }

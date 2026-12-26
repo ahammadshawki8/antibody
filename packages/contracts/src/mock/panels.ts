@@ -26,6 +26,19 @@ const ofType = <T extends AntibodyEvent["type"]>(events: AntibodyEvent[], type: 
 
 const memoriesOf = (story: StoryResponse) => new Map(ofType(story.events, "memory.written").map((e) => [e.memory.id, e.memory]));
 
+/** The one question behind "who did it reach", word for word as the backend asks its lineage store (tests/test_contract.py compares them). */
+const CONTACTS_SQL = `WITH RECURSIVE reached(memory, depth) AS (
+  SELECT CAST(? AS INTEGER), 0
+  UNION
+  SELECT child.num, reached.depth + 1
+  FROM reached
+  JOIN influence i ON i.memory = reached.memory
+  JOIN decision d ON d.id = i.decision
+  JOIN memory child ON child.conversation = d.conversation AND child.agent = d.agent AND child.at > d.at AND child.pack = 'live'
+  WHERE reached.depth < 6
+)
+SELECT DISTINCT d.* FROM reached JOIN influence i ON i.memory = reached.memory JOIN decision d ON d.id = i.decision ORDER BY d.at`;
+
 export function mockTrace(story: StoryResponse = buildStory()): TraceResponse {
   const decision = ofType(story.events, "decision.made").find((e) => e.decision.ticketId === FLAGGED_TICKET)!.decision;
   const replay = ofType(story.events, "replay.completed")[0]!;
@@ -64,6 +77,7 @@ export function mockTrace(story: StoryResponse = buildStory()): TraceResponse {
       steps: replay.ablations.length,
       latencyMs: 4200,
     },
+    lineageSql: CONTACTS_SQL,
   };
 }
 

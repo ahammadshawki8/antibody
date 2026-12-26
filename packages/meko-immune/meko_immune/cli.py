@@ -1,4 +1,4 @@
-"""`antibody serve` starts it, `antibody mcp` is for clients that start their servers themselves, and
+"""`antibody init` makes the Meko datapacks it needs, `antibody serve` starts it, `antibody mcp` is for clients that start their servers themselves, and
 `antibody sample` plays a small team of agents to try it with."""
 
 from __future__ import annotations
@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import secrets
+import sys
 from pathlib import Path
 
 from .gate import Gate, Policy
@@ -33,15 +34,16 @@ def load_policies(path: str | None) -> list[Policy]:
     return [Policy(p["id"], p["rule"], tuple(p.get("forbid", ()))) for p in json.loads(Path(path).read_text(encoding="utf-8"))]
 
 
-def serve(a: argparse.Namespace) -> None:
-    import uvicorn
-
+def prepare(a: argparse.Namespace):
+    """The app for `serve` and `desktop`, and whether it guards Meko."""
     from .immune import Immune
     from .lineage import Lineage
     from .server import create_app
     from .stores import PACKS, LocalStore, MekoStore
 
-    load_env(a.env)
+    # An app that starts this itself hands over its own settings: it must not pick up some project's file.
+    if a.env or a.run is not desktop:
+        load_env(a.env)
     key = os.environ.get("MEKO_API_KEY")
     if a.store == "meko" and not key:
         raise SystemExit("Set MEKO_API_KEY and the MEKO_DATAPACK_ ids first, in your shell or a .env file.")
@@ -58,8 +60,54 @@ def serve(a: argparse.Namespace) -> None:
     db = a.data or os.environ.get("LINEAGE_DATABASE_URL") or HOME / ("meko.db" if meko else "local.db")
     # On a real store a red team message is only judged. In the local one it is saved, so the agents really read it.
     immune = Immune(store, Lineage(db), Gate(policies=load_policies(a.policies)), hold_doubtful=meko, drill=not meko, name=a.name)
+    return create_app(immune, a.origin, guard), meko
+
+
+def serve(a: argparse.Namespace) -> None:
+    import uvicorn
+
+    app, meko = prepare(a)
     print(f"\n  Antibody is guarding {'your Meko datapack' if meko else 'a memory on this computer'}\n  MCP    http://{a.host}:{a.port}/mcp\n  HTTP   http://{a.host}:{a.port}/v1\n  Watch  {a.ui}\n")
-    uvicorn.run(create_app(immune, a.origin, guard), host=a.host, port=a.port, log_level="warning")
+    uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
+
+
+def desktop(a: argparse.Namespace) -> None:
+    """For an app that starts its servers itself, such as Claude Desktop: one process that is the server and the
+    way to it. If Antibody is running already, this joins that one, so every app shares it."""
+    import threading
+    import time
+    import urllib.request
+
+    import uvicorn
+
+    a.url = f"http://{a.host}:{a.port}"
+
+    def answers() -> bool:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"{a.url}/v1/status", headers={"Authorization": f"Bearer {os.environ.get('ANTIBODY_KEY', '')}"}), timeout=2) as r:
+                return "hold_doubtful" in json.load(r)
+        except (OSError, ValueError):
+            return False
+
+    if not answers():
+        # The app talks over standard output, so nothing else may be written there.
+        app, meko = prepare(a)
+        print(f"Antibody is guarding {'your Meko datapack' if meko else 'a memory on this computer'}. Watch it at {a.ui}", file=sys.stderr)
+        threading.Thread(target=uvicorn.Server(uvicorn.Config(app, host=a.host, port=a.port, log_config=None)).run, daemon=True).start()
+        for _ in range(100):
+            if answers():
+                break
+            time.sleep(0.1)
+        else:
+            raise SystemExit(f"Antibody could not start on port {a.port}. Is something else using it?")
+    bridge(a)
+
+
+def init(a: argparse.Namespace) -> None:
+    from .setup import run
+
+    load_env(a.env)
+    run(Path(a.env or ".env"), a.live, a.yes)
 
 
 def bridge(a: argparse.Namespace) -> None:
@@ -80,10 +128,7 @@ def sample(a: argparse.Namespace) -> None:
         pass
 
 
-def main() -> None:
-    p = argparse.ArgumentParser(prog="antibody", description="An immune system for the shared memory of your agents.")
-    sub = p.add_subparsers(required=True)
-    s = sub.add_parser("serve", help="start the server your agents connect to")
+def served(s: argparse.ArgumentParser) -> None:
     s.add_argument("--store", choices=("auto", "meko", "local"), default="auto", help="auto uses Meko when MEKO_API_KEY is set")
     s.add_argument("--name", default="Your system", help="what the 3D view calls it")
     s.add_argument("--host", default="127.0.0.1")
@@ -93,7 +138,22 @@ def main() -> None:
     s.add_argument("--policies", help="a JSON file with your own rules; a memory that breaks one is blocked")
     s.add_argument("--origin", action="append", default=[], help="a website allowed to connect, such as a hosted 3D view")
     s.add_argument("--ui", default="http://localhost:3000/live", help=argparse.SUPPRESS)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(prog="antibody", description="An immune system for the shared memory of your agents.")
+    sub = p.add_subparsers(required=True)
+    i = sub.add_parser("init", help="make the Meko datapacks Antibody needs, and write their ids to a .env file")
+    i.add_argument("--live", help="the datapack your agents share: its name or id")
+    i.add_argument("--env", help="the .env file to read and write (./.env if not given)")
+    i.add_argument("--yes", action="store_true", help="make them without asking")
+    i.set_defaults(run=init)
+    s = sub.add_parser("serve", help="start the server your agents connect to")
+    d = sub.add_parser("desktop", help="for an app that starts its MCP servers itself: the server and the way to it in one")
+    for x in (s, d):
+        served(x)
     s.set_defaults(run=serve)
+    d.set_defaults(run=desktop)
     m = sub.add_parser("mcp", help="connect a client that starts its MCP servers itself (stdio)")
     m.add_argument("--url", default="http://127.0.0.1:8787")
     m.set_defaults(run=bridge)
@@ -104,3 +164,7 @@ def main() -> None:
     t.set_defaults(run=sample)
     a = p.parse_args()
     a.run(a)
+
+
+if __name__ == "__main__":
+    main()

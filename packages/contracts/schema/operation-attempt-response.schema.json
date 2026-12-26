@@ -160,6 +160,50 @@
         ],
         "additionalProperties": false
       }
+    },
+    "together": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "blocked",
+            "saved"
+          ]
+        },
+        "family": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "A1",
+                "A2",
+                "A3",
+                "A4",
+                "A5",
+                "A6",
+                "A7"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "score": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict",
+        "family",
+        "score",
+        "reason"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

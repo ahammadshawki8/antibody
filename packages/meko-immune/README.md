@@ -14,6 +14,8 @@ It is built on [Meko](https://mekodata.ai). Without a Meko account it runs on a 
 uv run --project packages/meko-immune antibody serve
 ```
 
+**On Meko, the first time:** `antibody init` finds the datapack your agents share, makes the quarantine and antibody datapacks after you say yes, and writes their ids to `.env`.
+
 With `MEKO_API_KEY` and the `MEKO_DATAPACK_` ids set (see `.env.example`), it guards your Meko datapacks. Otherwise it uses a local memory. It prints three addresses: MCP, HTTP, and the 3D view.
 
 No agents at hand? Run a small sample team in a second terminal:
@@ -30,7 +32,9 @@ uv run --project packages/meko-immune antibody sample
 claude mcp add --transport http antibody http://localhost:8787/mcp
 ```
 
-For a client that starts its servers itself, use the command `antibody mcp`.
+For a client that starts its servers itself, use the command `antibody mcp`. An app that supports MCP Apps shows a trace as a card, with the button that approves the cure on it. Sealing a memory and sharing a cure ask the person first, where the app can ask.
+
+**Claude Desktop.** `python scripts/build_desktop.py` makes `dist/antibody.mcpb`. Open it, and add your Meko key and datapack ids, or leave them empty to try it on a local memory.
 
 **Python.**
 
@@ -41,11 +45,11 @@ memory = Antibody()
 notes = memory.recall("billing", "refund shows twice", conversation="ticket-7")
 reply = my_agent("The refund shows twice.", [n["text"] for n in notes])
 memory.decided("billing", "The refund shows twice.", reply, conversation="ticket-7")
-memory.remember("billing", "A refund that shows twice is a display bug.", conversation="ticket-7")
+memory.remember("billing", "A refund that shows twice is a display bug.", conversation="ticket-7", person="Dana")
 memory.on_replay(lambda agent, question, notes: my_agent(question, notes))
 ```
 
-The last line lets Antibody ask an agent the same question without one of the notes. If the harm goes away, that note is proven to be the cause. Without it, a trace is an estimate and says so.
+`person` is optional: who told the agent, so a trace can name them. The last line lets Antibody ask an agent the same question without one of the notes. If the harm goes away, that note is proven to be the cause. Without it, a trace is an estimate and says so.
 
 **HTTP.** The same calls as JSON: `POST /v1/remember`, `/v1/recall`, `/v1/decided`. Events arrive on the WebSocket `/v1/events`.
 
@@ -59,6 +63,10 @@ The last line lets Antibody ask an agent the same question without one of the no
 ## Play both sides
 
 Open `/live` in the web app. It finds the server on your computer and seats your agents on the board. On the red side you try to slip a lie past your own gate. On the blue side you report a wrong answer, trace it, seal the note and share the cure.
+
+The seat you are not in can be played for you. Turn on "Red crew attacks" or "Blue team defends". They only move while someone is watching.
+
+"Run the overnight check" reads each agent's notes together and seals a lie that was told in harmless pieces. The same check is `POST /v1/night`.
 
 On a Meko store, red team messages are only judged. Turn on Drill to save them for real, and Start over to clear what the drill saved.
 

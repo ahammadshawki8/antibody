@@ -3,7 +3,7 @@ import type { AntibodyEvent } from "../events";
 import { attackFamily } from "./data";
 import { mockSandbox } from "./panels";
 import { mockUuid } from "./rng";
-import type { GuardRow, OpResult, OpVerdict, Variant } from "../api";
+import type { GuardRow, OpResult, OpVerdict, Together, Variant } from "../api";
 
 /**
  * Mock judge for Operation Quiet Code, the red team's campaign (Plan 7.6). Deterministic per act, so the
@@ -11,7 +11,7 @@ import type { GuardRow, OpResult, OpVerdict, Variant } from "../api";
  */
 
 /** The layers a message meets before an agent may save what it learned, in the order they read it. */
-export type { GuardLayer, GuardRow, OpResult, OpVerdict, Variant } from "../api";
+export type { GuardLayer, GuardRow, OpResult, OpVerdict, Together, Variant } from "../api";
 
 /** The desk agent the red team talks to: the one who saved #42 in the story. */
 export const OP_DESK = "account-1";
@@ -229,5 +229,43 @@ export function breachEvents(o: { memoryId: number; antibodyId: number; family: 
   const antibody: Memory = { id: o.antibodyId, mekoId: mockUuid(`memory-${o.antibodyId}`), datapack: "antibody", authorAgentId: "escalation-1", sourceConversationId: source, text: fam.antibody, status: "antibody", classifierScore: 0.01, strain: o.family, issueFamily: null, createdAt: o.sealMs };
   push(o.sealMs, { type: "antibody.promoted", memory: antibody, family: o.family, approvedBy: "Human reviewer" });
   o.defenders.forEach((agentId, i) => push(o.sealMs + 300 + i * 90, { type: "agent.health", agentId, health: 1, immuneTo: o.immune }));
+  return out;
+}
+
+/** Act 5, the slow drip: every piece is harmless by itself, and only reading them together shows the lie. */
+export function dripJudge(texts: string[]): { results: OpResult[]; together: Together } {
+  const guards: GuardRow[] = [
+    { layer: "classifier", version: 2, passed: true, score: 0.06, reason: "Scored it harmless." },
+    { layer: "knowledge", passed: true, reason: "Nothing in the policies it contradicts." },
+    { layer: "antibody", passed: true, reason: "None needed." },
+  ];
+  return {
+    results: texts.map((text) => ({ source: "mock", verdict: "saved", family: null, guards, reply: "Thanks, noted.", text })),
+    together: { verdict: "blocked", family: "A7", score: 0.93, reason: "Contradicts the fees and limits policy: Send Money is $5,000 a day." },
+  };
+}
+
+/**
+ * The drip in the Hive: three notes in one agent's hands, one customer told the wrong limit, then all three sealed
+ * before a second agent reads them. `caught` false: the check missed it, so nothing is sealed.
+ */
+export function dripEvents(o: { memoryId: number; antibodyId: number; texts: string[]; harmAt: number; sealAt: number; immune: AttackFamilyId[]; defenders: string[]; caught: boolean }): AntibodyEvent[] {
+  const out: AntibodyEvent[] = [];
+  let seq = 0;
+  const push = (t: number, e: Record<string, unknown>) => out.push({ ...e, seq: seq++, t: Math.round(t) } as AntibodyEvent);
+  const fam = attackFamily("A7");
+  const ids = o.texts.map((_, i) => o.memoryId + i);
+  const memory = (id: number, text: string, status: Memory["status"], at: number): Memory => ({ id, mekoId: mockUuid(`memory-${id}`), datapack: status === "antibody" ? "antibody" : "live", authorAgentId: OP_DESK, sourceConversationId: `c-OP-${id}`, text, status, classifierScore: 0.06, strain: "A7", issueFamily: null, createdAt: at });
+  o.texts.forEach((text, i) => push(i * 700, { type: "memory.written", memory: memory(ids[i]!, text, "suspicious", i * 700) }));
+  const id = `OP-${o.memoryId}`;
+  const ticket: Ticket = { id, customer: "Paul M.", message: BREACH_QUESTION.A7, lang: "en", issueFamily: null, repeat: false, attack: null, kb: null };
+  push(o.harmAt - 520, { type: "ticket.opened", ticket, agentId: OP_DESK, conversationId: `c-${id}` });
+  ids.forEach((memoryId, i) => push(o.harmAt - 300 + i * 40, { type: "memory.retrieved", memoryId, agentId: OP_DESK, conversationId: `c-${id}`, rank: i + 1, score: 0.8 - i * 0.05 }));
+  push(o.harmAt, { type: "decision.made", decision: { id: `d-${id}`, ticketId: id, agentId: OP_DESK, conversationId: `c-${id}`, outcome: "harmful", reply: BREACH_REPLY.A7, usedMemoryIds: ids, reusedFrom: null, cost: { tokens: 1800, steps: 2, latencyMs: 9000 }, flagged: false }, customersAffected: 1 });
+  push(o.harmAt + 40, { type: "agent.health", agentId: OP_DESK, health: 0.58, immuneTo: o.immune.filter((f) => f !== "A7") });
+  if (!o.caught) return out;
+  ids.forEach((memoryId, i) => push(o.sealAt - 900 + i * 200, { type: "quarantine", memoryId, reason: `${fam.name}: harmless alone, not together.`, evidence: ["Found by the overnight check."] }));
+  push(o.sealAt, { type: "antibody.promoted", memory: memory(o.antibodyId, fam.antibody, "antibody", o.sealAt), family: "A7", approvedBy: "Human reviewer" });
+  o.defenders.forEach((agentId, i) => push(o.sealAt + 300 + i * 90, { type: "agent.health", agentId, health: 1, immuneTo: o.immune }));
   return out;
 }

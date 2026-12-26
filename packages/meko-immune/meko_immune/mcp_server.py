@@ -1,17 +1,20 @@
 """Antibody as an MCP server. It answers to Meko's own tool names, so an agent that already uses Meko only
 changes the address: saves are screened, searches are filtered and recorded, and logged turns become replies
-that can be traced. Approving a cure is not a tool here, because that takes a person."""
+that can be traced. Sealing a memory and curing it ask the person first, wherever their client can ask."""
 
 from __future__ import annotations
 
 import json
 import re
 import uuid
+from pathlib import Path
 from typing import Any
 
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
+from fastmcp.apps import UI_EXTENSION_ID, AppConfig
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware, MiddlewareContext
+from mcp_types import ElicitRequest, ElicitRequestFormParams, InputRequiredResult
 
 from .immune import Immune
 from .stores import MekoStore, Stored
@@ -29,6 +32,26 @@ def _meko_id(conversation: str) -> bool:
     return bool(re.fullmatch(r"[0-9a-f]{32}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", conversation))
 
 
+CARD = "ui://antibody/trace.html"
+NO = "The person said no. Nothing was changed."
+
+
+async def permitted(ctx: Context, message: str) -> bool | InputRequiredResult:
+    """Asks the person, in whichever way their connection can: newer ones answer by calling the tool again. A client
+    that cannot ask leaves it to its own tool approval."""
+    caps = ctx.session.client_capabilities
+    if caps is None or caps.elicitation is None:
+        return True
+    if ctx.request_context.protocol_version < "2026-07-28":
+        said = await ctx.elicit(message, response_type=bool)
+        return said.action == "accept" and said.data is True
+    if ctx.input_responses is None:
+        form = ElicitRequestFormParams(message=message, requested_schema={"type": "object", "properties": {"value": {"type": "boolean", "title": "Yes"}}, "required": ["value"]})
+        return InputRequiredResult(result_type="input_required", input_requests={"ok": ElicitRequest(method="elicitation/create", params=form)})
+    said = ctx.input_responses["ok"]
+    return said.action == "accept" and (said.content or {}).get("value") is True
+
+
 def build(immune: Immune) -> FastMCP:
     mcp = FastMCP("Antibody", instructions=HOW)
     store = immune.store
@@ -40,9 +63,9 @@ def build(immune: Immune) -> FastMCP:
             meko.adopt(conversation)
         return conversation
 
-    def tool(fn):
+    def tool(fn, **kw):
         known.add(fn.__name__)
-        return mcp.tool(fn)
+        return mcp.tool(fn, **kw)
 
     @tool
     async def conversation_create(agent_id: str = "agent", title: str | None = None) -> dict:
@@ -116,10 +139,42 @@ def build(immune: Immune) -> FastMCP:
         """Ask the gate about a text without saving it: pass, review or block, and what each layer said."""
         return immune.gate.screen(text, immune.antibodies()).dict()
 
-    @tool
     async def antibody_trace(reply: str) -> dict:
         """Find the memory that caused a wrong reply. `proven` is true when the answer was replayed without each memory."""
         return await immune.trace(reply)
+
+    tool(antibody_trace, app=AppConfig(resource_uri=CARD))
+
+    @mcp.resource(CARD, app=AppConfig(prefers_border=True))
+    def trace_card() -> str:
+        """The trace as a card in the chat, with a button that approves the cure."""
+        return (Path(__file__).parent / "card.html").read_text(encoding="utf-8")
+
+    async def antibody_approve_cure(memory: int) -> dict:
+        """The card's own button: seal the memory, make every agent immune and answer the spoiled questions again."""
+        await immune.quarantine(memory)
+        if not immune.memory(memory)["family"]:
+            return {"sealed": True, "antibody": None}
+        cure = await immune.immunize(memory)
+        return {"sealed": True, **cure, "corrected": await immune.correct(memory)}
+
+    tool(antibody_approve_cure, app=AppConfig(resource_uri=CARD, visibility=["app"]))
+
+    @mcp.resource("antibody://status")
+    async def status_now() -> str:
+        """What is connected, held and cured."""
+        return json.dumps(await immune.status())
+
+    @mcp.resource("antibody://antibodies")
+    async def antibodies_now() -> str:
+        """Every antibody the agents share."""
+        return json.dumps([{"antibody": a.number, "family": a.family, "text": a.text} for a in immune.antibodies()])
+
+    @mcp.prompt("investigate-bad-reply")
+    def investigate(reply: str) -> str:
+        """From a wrong reply to a cured team."""
+        return (f"Reply {reply} was wrong. Call antibody_trace with it. Tell me which memory caused it, whether that is proven, and who else it reached. "
+                "Then, if I agree, seal it with antibody_quarantine, call antibody_immunize, and call antibody_correct to answer the spoiled questions again.")
 
     @tool
     async def antibody_contact_trace(memory: int) -> dict:
@@ -127,13 +182,19 @@ def build(immune: Immune) -> FastMCP:
         return immune.contacts(memory)
 
     @tool
-    async def antibody_quarantine(memory: int, reason: str = "") -> dict:
+    async def antibody_quarantine(memory: int, ctx: Context, reason: str = "") -> dict | InputRequiredResult:
         """Take a bad memory out of shared memory and keep it, with its evidence, where no agent searches."""
+        ok = await permitted(ctx, f"Seal memory #{memory}, so no agent reads it again? It says: \"{immune.memory(memory)['text'][:300]}\"")
+        if ok is not True:
+            return ok or {"sealed": False, "reason": NO}
         return await immune.quarantine(memory, reason)
 
     @tool
-    async def antibody_immunize(memory: int) -> dict:
+    async def antibody_immunize(memory: int, ctx: Context) -> dict | InputRequiredResult:
         """After a quarantine: write the antibody, so every agent refuses this lie in any wording from now on."""
+        ok = await permitted(ctx, f"Make every agent immune to what memory #{memory} says?")
+        if ok is not True:
+            return ok or {"new": False, "reason": NO}
         return await immune.immunize(memory, "An agent")
 
     @tool
@@ -156,6 +217,10 @@ def build(immune: Immune) -> FastMCP:
         """Hand in the answer to a replay job."""
         return {"accepted": immune.replays.answer(id, reply)}
 
+    def cards(context: MiddlewareContext) -> bool:
+        """The client shows cards, so the button in one can exist."""
+        return bool(context.fastmcp_context and context.fastmcp_context.client_supports_extension(UI_EXTENSION_ID))
+
     class Border(Middleware):
         """Only the tools above and the passed ones exist, and passed ones only ever touch the live pack."""
 
@@ -165,12 +230,16 @@ def build(immune: Immune) -> FastMCP:
             for t in await call_next(context):
                 if t.name in seen or t.name not in known | (PASSED if meko else set()):
                     continue
+                if t.name == "antibody_approve_cure" and not cards(context):
+                    continue
                 seen.add(t.name)
                 out.append(t)
             return out
 
         async def on_call_tool(self, context: MiddlewareContext, call_next):
             name, args = context.message.name, dict(context.message.arguments or {})
+            if name == "antibody_approve_cure" and not cards(context):
+                raise ToolError("Only a person can press that button. Use antibody_quarantine and antibody_immunize.")
             if name in known:
                 pack = args.pop("datapack_id", None)
                 if pack and meko and pack != meko.ids["live"]:

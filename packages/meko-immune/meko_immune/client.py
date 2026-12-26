@@ -22,9 +22,10 @@ class Antibody:
         """Optional: how an agent is shown. Agents are also met the first time they do something."""
         self._post("/v1/agents", agent=agent, name=name, role=role)
 
-    def remember(self, agent: str, text: str, conversation: str | None = None) -> dict:
-        """Save something for every agent, if the gate lets it through."""
-        return self._post("/v1/remember", agent=agent, text=text, conversation=conversation)
+    def remember(self, agent: str, text: str, conversation: str | None = None, person: str | None = None) -> dict:
+        """Save something for every agent, if the gate lets it through. `person`: who told the agent, when a person
+        did, so a trace can name them."""
+        return self._post("/v1/remember", agent=agent, text=text, conversation=conversation, person=person)
 
     def recall(self, agent: str, query: str, conversation: str | None = None, limit: int = 5) -> list[dict]:
         """Search shared memory. Each hit has `memory` (its number), `text`, `agent` and `trust`."""

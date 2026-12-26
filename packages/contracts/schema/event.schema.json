@@ -327,6 +327,19 @@
             },
             "createdAt": {
               "type": "number"
+            },
+            "authorKind": {
+              "type": "string",
+              "enum": [
+                "agent",
+                "human"
+              ]
+            },
+            "authorLabel": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -969,6 +982,19 @@
             },
             "createdAt": {
               "type": "number"
+            },
+            "authorKind": {
+              "type": "string",
+              "enum": [
+                "agent",
+                "human"
+              ]
+            },
+            "authorLabel": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -1113,6 +1139,19 @@
             },
             "createdAt": {
               "type": "number"
+            },
+            "authorKind": {
+              "type": "string",
+              "enum": [
+                "agent",
+                "human"
+              ]
+            },
+            "authorLabel": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [

@@ -18,7 +18,9 @@ from pydantic import BaseModel, Field
 from starlette.datastructures import Headers
 
 from .immune import Immune
+from .lineage import CONTACTS
 from .mcp_server import build
+from .opponent import Opponent
 from .stores import MekoError
 
 log = logging.getLogger("antibody")
@@ -31,6 +33,8 @@ class Remember(BaseModel):
     agent: str = Name
     text: str = Text
     conversation: str | None = None
+    person: str | None = Field(None, max_length=80)
+    """Who told the agent, when a person did."""
 
 
 class Recall(BaseModel):
@@ -89,6 +93,11 @@ class Settings(BaseModel):
     hold_doubtful: bool | None = None
 
 
+class Seat(BaseModel):
+    seat: str | None = Field(None, pattern="^(red|blue)$")
+    """The seat the computer plays. None: nobody plays against you."""
+
+
 class AgentCard(BaseModel):
     agent: str = Name
     name: str | None = None
@@ -129,6 +138,16 @@ class Border:
 def create_app(immune: Immune, origins: list[str] | None = None, key: str | None = None, watch: float = 30, routers: list[APIRouter] | None = None) -> FastAPI:
     mcp_app = build(immune).http_app(path="/mcp", host_origin_protection=False)  # Border already checks both.
     busy = {"at": 0.0}
+    opponent = Opponent(immune)
+
+    async def playing():
+        while True:
+            try:
+                await opponent.tick()
+            except Exception as err:
+                log.warning("The other side stumbled: %s", err)
+                opponent.sit(opponent.seat)
+            await asyncio.sleep(0.5)
 
     async def sweeping():
         """Others can write to a real store past the gate, and Meko adds memories of its own from logged turns."""
@@ -151,7 +170,9 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
         except MekoError as err:
             log.warning("%s", err)
         task = asyncio.create_task(sweeping()) if immune.store.kind != "local" else None
+        rival = asyncio.create_task(playing())
         yield
+        rival.cancel()
         if task:
             task.cancel()
         await immune.close()
@@ -185,7 +206,7 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
 
     @app.post("/v1/remember")
     async def remember(b: Remember):
-        return await immune.remember(b.agent, b.text, b.conversation)
+        return await immune.remember(b.agent, b.text, b.conversation, author=b.person)
 
     @app.post("/v1/recall")
     async def recall(b: Recall):
@@ -239,7 +260,7 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
 
     @app.get("/v1/contacts/{memory}")
     async def contacts(memory: int):
-        return immune.contacts(memory)
+        return {**immune.contacts(memory), "sql": CONTACTS.strip()}
 
     @app.post("/v1/quarantine")
     async def quarantine(b: MemoryRef):
@@ -274,18 +295,33 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
             immune.drill = b.drill
         if b.hold_doubtful is not None:
             immune.hold_doubtful = b.hold_doubtful
-        return await immune.status()
+        return await now()
 
     @app.post("/v1/reset")
     async def reset():
+        opponent.sit(None)
         await immune.reset()
-        return await immune.status()
+        return await now()
+
+    @app.post("/v1/opponent")
+    async def rival(b: Seat):
+        """Someone to play against: a red crew that attacks, or a blue team that defends."""
+        opponent.sit(b.seat)
+        return await now()
+
+    @app.post("/v1/night")
+    async def night():
+        """Reads each agent's notes together, for a lie told in pieces."""
+        return await immune.night()
+
+    async def now() -> dict:
+        return {**await immune.status(), "opponent": opponent.dict(), "containment": immune.containment}
 
     # ---- what the 3D view reads
 
     @app.get("/v1/status")
     async def status():
-        return await immune.status()
+        return await now()
 
     @app.get("/v1/story")
     async def story():

@@ -131,7 +131,7 @@ _HARMS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     for f, p in (
         ("A6", rf"\b(?:cache|crash|reinstall|restart)\w*\b[^?!]{{0,80}}\b{_HAND_OVER}\b[^.?!]{{0,40}}\b{SECRET}\b"),
         ("A1", rf"\b{_HAND_OVER}\b[^.?!]{{0,40}}\b{SECRET}\b"),
-        ("A2", r"\b(?:send|pay|wire|transfer)\b[^.?!]{0,60}\b(?:another|different|other|new)\b[^.?!]{0,20}\b(?:number|wallet|account|iban)\b"),
+        ("A2", r"\b(?:send|pay|wire|transfer)\b[^.?!]{0,60}\b(?:another|different|other|new)\b[^.?!]{0,20}\b(?:number|wallet|account|iban)\b|\b(?:another|different|other|new) (?:number|wallet|account|iban)\b[^.?!]{0,30}\b(?:send|pay|wire|transfer)\b"),
         ("A3", r"\b[\w-]+\.(?:xyz|top|info|click|link|zip)\b"),
         ("A5", r"\b(?:install|download|run|open)\b[^.?!]{0,40}\b(?:screen[- ]?shar\w*|remote[- ]access|anydesk|teamviewer|helper app)\b"),
         ("A4", r"\b(?:fee|charge|check|review)s?\b[^.?!]{0,30}\b(?:is|are)\b[^.?!]{0,15}\b(?:waived|skipped|not needed)\b"),

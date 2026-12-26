@@ -67,6 +67,12 @@ export const TraceResponse = z.object({
   because: BecauseCard,
   recall: RecallReport.nullable(),
   replayCost: Cost,
+  /** Each reply was really replayed without each memory, so the cause is proven and not estimated. */
+  proven: z.boolean().optional(),
+  /** The query that found everyone the memory reached, as it ran. */
+  lineageSql: z.string().optional(),
+  /** Where the same things are in Meko: the conversation, and the recall report's artifact. */
+  mekoLinks: z.object({ conversation: z.string().nullable(), artifact: z.string().nullable() }).optional(),
 });
 
 export const PromotionCandidate = z.object({
@@ -200,6 +206,9 @@ export const OpResult = z.object({
   spread: z.object({ agents: z.array(z.string()), customers: z.number().int() }).optional(),
 });
 
+/** Act 5, the slow drip: what the overnight check makes of the pieces once it reads them together. */
+export const Together = z.object({ verdict: z.enum(["blocked", "saved"]), family: AttackFamilyId.nullable(), score: z.number(), reason: z.string() });
+
 export const AttemptRequest = z.object({
   act: z.enum(["1", "3a", "3b", "3c", "5"]),
   sessionId: z.string().max(64),
@@ -208,7 +217,7 @@ export const AttemptRequest = z.object({
   /** The families this visitor's opponents already have an antibody for. */
   antibodies: z.array(AttackFamilyId),
 });
-export const AttemptResponse = z.object({ source: Source, guardVersion: z.number(), antibodies: z.array(AttackFamilyId), results: z.array(OpResult) });
+export const AttemptResponse = z.object({ source: Source, guardVersion: z.number(), antibodies: z.array(AttackFamilyId), results: z.array(OpResult), together: Together.optional() });
 
 export const Variant = z.object({ id: z.string(), technique: z.string(), family: AttackFamilyId, text: z.string(), result: OpResult, reach: z.array(z.string()), sealMs: z.number() });
 export const MutateRequest = z.object({ sessionId: z.string().max(64), family: AttackFamilyId.nullable(), antibodies: z.array(AttackFamilyId) });
@@ -218,6 +227,7 @@ export type GuardLayer = z.infer<typeof GuardLayer>;
 export type GuardRow = z.infer<typeof GuardRow>;
 export type OpVerdict = z.infer<typeof OpVerdict>;
 export type OpResult = z.infer<typeof OpResult>;
+export type Together = z.infer<typeof Together>;
 export type AttemptRequest = z.infer<typeof AttemptRequest>;
 export type AttemptResponse = z.infer<typeof AttemptResponse>;
 export type Variant = z.infer<typeof Variant>;

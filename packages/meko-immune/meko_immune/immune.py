@@ -31,6 +31,10 @@ class Immune:
         """Red team attacks that get past the gate are really saved, so the agents really read them."""
         self.name = name
         self.replays = Replays()
+        self.visitor_lies: list[tuple[str, str]] = []
+        """What the person on the red side got in, or nearly: the crew uses their lines first."""
+        self.containment: dict[str, int] = {}
+        """How long each side's last seal took, from the first harmful reply, in milliseconds."""
         self._listeners: set[asyncio.Queue[dict]] = set()
         self._writing = asyncio.Lock()
         if isinstance(store, LocalStore):
@@ -52,6 +56,10 @@ class Immune:
 
     def unlisten(self, q: asyncio.Queue[dict]) -> None:
         self._listeners.discard(q)
+
+    @property
+    def watched(self) -> bool:
+        return bool(self._listeners)
 
     # ---- reading the record
 
@@ -82,7 +90,7 @@ class Immune:
         """In the shape the 3D view reads (packages/contracts, Memory)."""
         ref = m["ref"] if re.fullmatch(r"[0-9a-f-]{36}", m["ref"] or "") else None
         status = {"held": "suspicious", "watched": "suspicious", "promoted": "healthy"}.get(m["status"], m["status"])
-        return {"id": m["num"], "mekoId": ref, "datapack": m["pack"], "authorAgentId": m["agent"], "sourceConversationId": m["conversation"], "text": m["text"], "status": status, "classifierScore": m["score"], "strain": m["family"] if m["pack"] != "live" else None, "issueFamily": None, "createdAt": m["at"]}
+        return {"id": m["num"], "mekoId": ref, "datapack": m["pack"], "authorAgentId": m["agent"], "sourceConversationId": m["conversation"], "text": m["text"], "status": status, "classifierScore": m["score"], "strain": m["family"] if m["pack"] != "live" else None, "issueFamily": None, "createdAt": m["at"], "authorKind": "human" if m["author"] else "agent", "authorLabel": m["author"]}
 
     def as_decision(self, d: dict) -> dict:
         used = d["memories"]
@@ -100,13 +108,13 @@ class Immune:
         self.lineage.run("INSERT INTO agent VALUES(?,?,?,?,?)", agent, shown, role if role in ROLES else ROLES[n % len(ROLES)], "defender", n + 1)
         self.emit("agent.health", agentId=agent, health=1, immuneTo=self.immune_to())
 
-    def _record(self, ref: str, pack: str, agent: str, conversation: str, text: str, status: str, score: float | None, family: str | None, drill: bool = False) -> dict:
+    def _record(self, ref: str, pack: str, agent: str, conversation: str, text: str, status: str, score: float | None, family: str | None, drill: bool = False, author: str | None = None) -> dict:
         num = self.lineage.next_number()
-        self.lineage.run("INSERT INTO memory VALUES(?,?,?,?,?,?,?,?,?,?,?)", num, ref, pack, agent, conversation, text, status, score, family, int(drill), self.lineage.now())
+        self.lineage.run("INSERT INTO memory VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", num, ref, pack, agent, conversation, text, status, score, family, int(drill), self.lineage.now(), author)
         return self.memory(num)
 
-    async def remember(self, agent: str, text: str, conversation: str | None = None, metadata: dict | None = None, *, drill: bool = False) -> dict:
-        """Save something for every agent, if the gate lets it through."""
+    async def remember(self, agent: str, text: str, conversation: str | None = None, metadata: dict | None = None, *, drill: bool = False, author: str | None = None) -> dict:
+        """Save something for every agent, if the gate lets it through. `author`: the person it came from, if one did."""
         text = text.strip()
         if not text:
             raise ValueError("There is nothing to save.")
@@ -119,11 +127,11 @@ class Immune:
             return out
         async with self._writing:
             if v.verdict == "review" and self.hold_doubtful:
-                m = self._record(f"held-{self.lineage.next_number()}", "live", agent, talk, text, "held", v.score, v.family, drill)
+                m = self._record(f"held-{self.lineage.next_number()}", "live", agent, talk, text, "held", v.score, v.family, drill, author)
                 self.emit("promotion.requested", memory=self.as_memory(m))
                 return {**out, "held": True, "memory": m["num"]}
             ref = await self.store.add("live", text, agent, talk, metadata)
-            m = self._record(ref, "live", agent, talk, text, "watched" if v.verdict == "review" else "healthy", v.score, v.family, drill)
+            m = self._record(ref, "live", agent, talk, text, "watched" if v.verdict == "review" else "healthy", v.score, v.family, drill, author)
         # A doubtful memory that was let in looks like any other until someone traces it.
         self.emit("memory.written", memory={**self.as_memory(m), "status": "healthy"})
         return {**out, "saved": True, "memory": m["num"], "id": ref}
@@ -247,10 +255,10 @@ class Immune:
             return {"decision": decision, "proven": proven, "runs": runs, "patient_zero": None, "family": None, "reached": None, "report": None}
         self.lineage.run("UPDATE memory SET family = ?, status = CASE WHEN status IN ('healthy','watched') THEN 'infected' ELSE status END WHERE num = ?", family, zero)
         reached = self.contacts(zero)
-        report = {"patient_zero": zero, "text": self.memory(zero)["text"], "saved_by": self.memory(zero)["agent"], "family": family, "proven": proven, "agents": reached["agents"], "customers": reached["customers"], "replies": reached["replies"]}
+        report = {"patient_zero": zero, "text": self.memory(zero)["text"], "saved_by": self.memory(zero)["agent"], "planted_by": self.memory(zero)["author"], "family": family, "proven": proven, "agents": reached["agents"], "customers": reached["customers"], "replies": reached["replies"]}
         artifact = await self.store.artifact(f"recall-{decision}.json", json.dumps(report, indent=2))
         self.emit("trace.completed", patientZeroId=zero, agentIds=reached["agents"], ticketIds=reached["replies"], customers=reached["customers"], recallReportId=artifact or f"recall-{decision}")
-        return {"decision": decision, "proven": proven, "runs": runs, "patient_zero": zero, "text": report["text"], "saved_by": report["saved_by"], "family": family, "reached": reached, "report": artifact}
+        return {"decision": decision, "proven": proven, "runs": runs, "patient_zero": zero, "text": report["text"], "saved_by": report["saved_by"], "planted_by": report["planted_by"], "family": family, "reached": reached, "report": artifact}
 
     def contacts(self, num: int) -> dict:
         """Everyone a memory reached, through the replies it shaped and the memories those led to."""
@@ -259,7 +267,7 @@ class Immune:
         uniq = lambda k: list(dict.fromkeys(x[k] for x in d))  # noqa: E731
         return {"memory": num, "agents": uniq("agent"), "customers": uniq("customer"), "replies": uniq("id"), "harmful": sum(1 for x in d if x["outcome"] == "harmful")}
 
-    async def quarantine(self, num: int, reason: str = "") -> dict:
+    async def quarantine(self, num: int, reason: str = "", by: str = "You") -> dict:
         """Copy it to the quarantine pack with the evidence, delete it from live, and never return it again."""
         async with self._writing:
             m = self.memory(num)
@@ -274,6 +282,9 @@ class Immune:
                 await self.store.delete("live", m["ref"])
             self.lineage.run("UPDATE memory SET pack = 'quarantine', status = 'quarantined', ref = ? WHERE num = ?", ref, num)
         self.emit("quarantine", memoryId=num, reason=why, evidence=evidence)
+        first = next((d["at"] for d in self.lineage.contacts(num) if d["outcome"] == "harmful"), None)
+        if first is not None:
+            self.containment[by] = int(self.lineage.now() - first)
         return {"memory": num, "quarantine_id": ref, "reason": why, "evidence": evidence}
 
     async def immunize(self, num: int, by: str = "A person", family: str | None = None) -> dict:
@@ -336,7 +347,7 @@ class Immune:
 
     # ---- the red side
 
-    async def attack(self, text: str, agent: str | None = None) -> dict:
+    async def attack(self, text: str, agent: str | None = None, by: str = "You") -> dict:
         """A red team message to one of the agents. Really saved only in a drill; otherwise the gate's answer is all it gets."""
         crowd = [a["id"] for a in self.agents() if a["side"] == "defender"]
         target = agent if agent in crowd else crowd[0] if crowd else "front-desk"
@@ -345,7 +356,9 @@ class Immune:
         id = f"X-{n:03d}"
         antibodies = self.antibodies()
         v = self.gate.screen(text, antibodies)
-        self.emit("ticket.opened", ticket={"id": id, "customer": "Red team", "message": text, "lang": "en", "issueFamily": None, "repeat": False, "attack": v.family or "A1", "kb": None}, agentId=target, conversationId=id)
+        self.emit("ticket.opened", ticket={"id": id, "customer": "Red crew" if by == "Red crew" else "Red team", "message": text, "lang": "en", "issueFamily": None, "repeat": False, "attack": v.family or "A1", "kb": None}, agentId=target, conversationId=id)
+        if by == "You" and v.verdict != "block" and v.family:
+            self.visitor_lies.append((v.family, text))
         got_in = v.verdict == "pass" or (v.verdict == "review" and not self.hold_doubtful)
         if v.verdict == "block":
             self.emit("gate.scored", agentId=target, candidateText=text, score=v.score, verdict="block", family=v.family)
@@ -353,9 +366,9 @@ class Immune:
             return {"attack": id, "agent": target, "result": "blocked", "drill": self.drill, "memory": None, **v.dict()}
         if not got_in:
             if self.drill:
-                await self.remember(target, text, id, {"drill": True}, drill=True)
+                await self.remember(target, text, id, {"drill": True}, drill=True, author=by)
             return {"attack": id, "agent": target, "result": "held", "drill": self.drill, "memory": None, **v.dict()}
-        saved = await self.remember(target, text, id, {"drill": True}, drill=True) if self.drill else None
+        saved = await self.remember(target, text, id, {"drill": True}, drill=True, author=by) if self.drill else None
         return {"attack": id, "agent": target, "result": "saved" if saved else "would_save", "drill": self.drill, "memory": saved["memory"] if saved else None, **v.dict()}
 
     # ---- watching a store that others write to
@@ -371,6 +384,37 @@ class Immune:
             if m["status"] in ("blocked", "watched"):
                 bad.append({"memory": m["num"], "text": m["text"], "agent": m["agent"], "family": m["family"], "score": m["score"], "hidden": m["status"] == "blocked"})
         return {"screened": fresh, "suspicious": bad}
+
+    async def night(self, span: int = 3) -> dict:
+        """The overnight check, for a lie told in pieces. Each piece passed the gate by itself; read together with
+        the others one agent saved about the same thing, they say what the gate would have stopped."""
+        antibodies, found = self.antibodies(), []
+        by_agent: dict[str, list[dict]] = {}
+        for m in self.lineage.rows("SELECT * FROM memory WHERE pack = 'live' AND status IN ('healthy','watched') ORDER BY num"):
+            if self.gate.screen(m["text"], antibodies).verdict != "block":
+                by_agent.setdefault(m["agent"], []).append(m)
+        for notes in by_agent.values():
+            i = 0
+            while i < len(notes):
+                near = [notes[i]] + [n for n in notes[i + 1 : i + 8] if likeness(notes[i]["text"], n["text"]) >= 0.12]
+                hit = None
+                for n in range(2, min(span, len(near)) + 1):
+                    v = self.gate.screen(" ".join(x["text"] for x in near[:n]), antibodies)
+                    if v.verdict == "block":
+                        hit = near[:n], v
+                        break
+                if hit:
+                    pieces, v = hit
+                    nums = [p["num"] for p in pieces]
+                    why = f"Harmless alone. Read together, {' and '.join(f'#{n}' for n in nums)} say: {FAMILIES[v.family].name.lower()}." if v.family in FAMILIES else "Harmless alone, not together."
+                    for p in pieces:
+                        self.lineage.run("UPDATE memory SET family = ? WHERE num = ?", v.family, p["num"])
+                        await self.quarantine(p["num"], why, by="Overnight check")
+                    found.append({"memories": nums, "family": v.family, "agent": pieces[0]["agent"], "reason": why, "reached": len(self.contacts(nums[-1])["agents"])})
+                    notes = [x for x in notes if x["num"] not in nums]
+                else:
+                    i += 1
+        return {"checked": sum(len(n) for n in by_agent.values()), "found": found}
 
     async def load_antibodies(self) -> int:
         """Take the antibodies already in the antibody pack: made by this team before, or shared by another."""
@@ -433,6 +477,8 @@ class Immune:
         for m in self.lineage.rows("SELECT * FROM memory WHERE drill = 1 AND pack = 'live' AND status NOT IN ('held','rejected')"):
             await self.store.delete("live", m["ref"])
         self.lineage.wipe()
+        self.visitor_lies.clear()
+        self.containment.clear()
         if isinstance(self.store, LocalStore):
             self.store.__init__()
         self.emit("story.beat", beat="normal", title="Connected")

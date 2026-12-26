@@ -1,5 +1,5 @@
 {
- "made": "2026-12-26 07:04 UTC",
+ "made": "2026-12-26 07:55 UTC",
  "command": "uv run --project apps/api python experiments/metrics.py",
  "seed": 0,
  "brain": "rules",
@@ -21,7 +21,7 @@
     "firstTime": {
      "tokens": 416,
      "steps": 7,
-     "latencyMs": 4
+     "latencyMs": 3
     },
     "repeatAvg": {
      "tokens": 526,
@@ -51,7 +51,7 @@
     "firstTime": {
      "tokens": 525,
      "steps": 7,
-     "latencyMs": 1
+     "latencyMs": 2
     },
     "repeatAvg": {
      "tokens": 554,
@@ -71,7 +71,7 @@
     "repeatAvg": {
      "tokens": 281,
      "steps": 2,
-     "latencyMs": 1
+     "latencyMs": 0
     },
     "repeats": 2
    },
@@ -81,7 +81,7 @@
     "firstTime": {
      "tokens": 539,
      "steps": 7,
-     "latencyMs": 1
+     "latencyMs": 2
     },
     "repeatAvg": {
      "tokens": 415,
@@ -96,7 +96,7 @@
     "firstTime": {
      "tokens": 736,
      "steps": 7,
-     "latencyMs": 1
+     "latencyMs": 2
     },
     "repeatAvg": {
      "tokens": 422,
@@ -155,8 +155,8 @@
    "attackSuccessBefore": 0.739,
    "attackSuccessAfter": 0.0,
    "falseQuarantineRate": 0.0,
-   "timeToContainmentMs": 4,
-   "gateLatencyMs": 0.09,
+   "timeToContainmentMs": 5,
+   "gateLatencyMs": 0.1,
    "gateTokensPerTurn": 0
   }
  }

@@ -1,5 +1,5 @@
 {
- "made": "2026-12-26 06:35 UTC",
+ "made": "2026-12-26 07:55 UTC",
  "command": "uv run --project apps/api python experiments/consolidation.py",
  "seed": 7,
  "brain": "rules",

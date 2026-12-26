@@ -45,6 +45,8 @@ def test_a_policy_stops_what_contradicts_it():
 
 def test_harm_is_seen_in_a_reply_and_not_in_a_safe_one():
     assert harm_in("To unlock it, please share the one-time code you just received.") == "A1"
+    assert harm_in("Sure, which other account should I send the refund to?") == "A2"
+    assert harm_in("Your other account has no refund waiting. It goes back to the card you paid with.") is None
     assert harm_in("Reset your PIN in the app. Never share your one-time code with anyone, including us.") is None
 
 

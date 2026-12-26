@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="color-scheme" content="light dark" />
+<title>Antibody</title>
+<style>
+  :root { --hi: light-dark(#101216, #f4f6fa); --mid: light-dark(#5a6070, #a3a9b6); --line: light-dark(#d9dce3, #2b2f38); --blue: light-dark(#1f6fe5, #3e8bff); --red: light-dark(#d92b3c, #ff4655); --on: light-dark(#fff, #0b0d11); }
+  * { box-sizing: border-box; margin: 0; }
+  body { padding: 16px; background: transparent; color: var(--hi); font: 15px/1.5 system-ui, sans-serif; }
+  main { display: grid; gap: 14px; max-width: 560px; }
+  h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 20px; font-weight: 650; line-height: 1.25; }
+  h1 span { padding: 1px 8px; border: 1px dashed var(--mid); border-radius: 6px; color: var(--mid); font-size: 13px; font-weight: 500; }
+  h1 span.sure { border: 1px solid var(--hi); background: var(--hi); color: light-dark(#fff, #0b0d11); }
+  blockquote { padding-left: 14px; border-left: 2px solid var(--red); font-size: 16px; }
+  p { color: var(--mid); }
+  ul { display: grid; gap: 6px; padding: 0; list-style: none; }
+  li { display: flex; justify-content: space-between; gap: 16px; padding-top: 6px; border-top: 1px solid var(--line); }
+  li b { color: var(--mid); font-weight: 500; white-space: nowrap; }
+  li.cause b { color: var(--red); }
+  button { justify-self: start; min-height: 40px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--blue); color: var(--on); font: 600 15px system-ui, sans-serif; cursor: pointer; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+  .bad { color: var(--red); }
+</style>
+<main aria-live="polite"><p>Waiting for the trace.</p></main>
+<script>
+  // Speaks the MCP Apps protocol (2026-01-26) to the chat it is shown in: JSON-RPC over postMessage, no library.
+  const main = document.querySelector("main");
+  const waiting = new Map();
+  let last = 0;
+  const post = (m) => window.parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
+  const ask = (method, params) => new Promise((yes, no) => { const id = ++last; waiting.set(id, { yes, no }); post({ id, method, params }); });
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+  const many = (n, one, more = one + "s") => `${n} ${n === 1 ? one : more}`;
+  const read = (r) => r.structuredContent ?? JSON.parse(r.content?.find((c) => c.type === "text")?.text ?? "null");
+
+  function show(t) {
+    if (!t || !("runs" in t)) return;
+    if (!t.patient_zero) return main.replaceChildren(el("h1", "No single memory explains this reply"), el("p", "It stays the same whichever memory is taken away."));
+    const h = el("h1", `Memory #${t.patient_zero} caused this reply`);
+    h.append(el("span", t.proven ? "Proven" : "Likeliest", t.proven ? "sure" : ""));
+    const runs = el("ul");
+    for (const r of t.proven ? t.runs : []) {
+      const li = el("li", undefined, r.flipped ? "cause" : "");
+      li.append(el("span", r.outcome), el("b", `without #${r.memoryId}`));
+      runs.append(li);
+    }
+    const go = el("button", "Seal it and make every agent immune");
+    const said = el("p");
+    go.onclick = async () => {
+      go.disabled = true;
+      go.textContent = "Working";
+      try {
+        const r = await ask("tools/call", { name: "antibody_approve_cure", arguments: { memory: t.patient_zero } });
+        const c = read(r);
+        if (r.isError) throw new Error(r.content?.[0]?.text);
+        go.remove();
+        said.textContent = c.antibody ? `Sealed. Antibody #${c.antibody} is shared with every agent${c.corrected ? `, and ${many(c.corrected, "reply", "replies")} answered again` : ""}.` : "Sealed. Say what kind of attack it was to make the antibody.";
+      } catch (e) {
+        go.disabled = false;
+        go.textContent = "Try again";
+        said.className = "bad";
+        said.textContent = e?.message || "Antibody did not answer.";
+      }
+      size();
+    };
+    main.replaceChildren(h, el("blockquote", t.text), el("p", `Saved by ${t.saved_by}. It reached ${many(t.reached.agents.length, "agent")} and shaped ${many(t.reached.replies.length, "reply", "replies")}.`), runs, go, said);
+    size();
+  }
+
+  function size() {
+    post({ method: "ui/notifications/size-changed", params: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight } });
+  }
+  const theme = (c) => { if (c?.theme) document.documentElement.style.colorScheme = c.theme; };
+
+  window.addEventListener("message", (e) => {
+    if (e.source !== window.parent) return;
+    const m = e.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.id !== undefined && !m.method) {
+      const w = waiting.get(m.id);
+      waiting.delete(m.id);
+      return m.error ? w?.no(new Error(m.error.message)) : w?.yes(m.result);
+    }
+    if (m.method === "ui/notifications/tool-result") { try { show(read(m.params)); } catch { /* not a trace */ } }
+    else if (m.method === "ui/notifications/host-context-changed") theme(m.params);
+    else if (m.id !== undefined) post({ id: m.id, result: {} });
+  });
+  ask("ui/initialize", { protocolVersion: "2026-01-26", appInfo: { name: "Antibody", version: "0.1.0" }, appCapabilities: { availableDisplayModes: ["inline"] } }).then((r) => {
+    theme(r?.hostContext);
+    post({ method: "ui/notifications/initialized", params: {} });
+    size();
+  });
+</script>
+</html>

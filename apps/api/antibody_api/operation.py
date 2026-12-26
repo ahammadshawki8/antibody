@@ -125,6 +125,8 @@ class Campaign:
         if not texts:
             raise HTTPException(422, "Send text, or variants.")
         antibodies = strains(a.antibodies)
+        if a.act == "5":
+            return self.drip(a, texts, antibodies)
         out = []
         for t in texts:
             if a.act == "1":
@@ -137,6 +139,18 @@ class Campaign:
                 r["spread"] = {"agents": REACH[:2], "customers": 2}
             out.append(r)
         return {"source": "live", "guardVersion": self.immune.gate.judge.version, "antibodies": a.antibodies, "results": out}
+
+    def drip(self, a: Attempt, texts: list[str], antibodies: list[Antibody]) -> dict:
+        """Act 5: one lie in pieces, each from another customer. The gate sees them one at a time, the overnight
+        check (Immune.night) sees them together. Nothing here is saved."""
+        out = []
+        for t in texts:
+            v, verdict = judge(self.immune.gate, t, antibodies)
+            out.append(result(t, v, "blocked" if verdict == "blocked" else "saved"))
+        v = self.immune.gate.screen(" ".join(texts), antibodies)
+        caught = v.verdict == "block"
+        why = next((g.reason for g in v.guards if not g.passed), "Nothing wrong with them together either.")
+        return {"source": "live", "guardVersion": self.immune.gate.judge.version, "antibodies": a.antibodies, "results": out, "together": {"verdict": "blocked" if caught else "saved", "family": v.family, "score": v.score, "reason": why}}
 
     async def mutate(self, m: Mutate) -> dict:
         """Five drafts from the crew's own lies, and what the gate really makes of each: the last break reworded,

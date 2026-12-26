@@ -1,4 +1,5 @@
-"""Overnight tidying: notes that say the same thing become one, so agents read less to learn as much."""
+"""Overnight tidying. A lie told in pieces is taken out first, then notes that say the same thing become one, so
+agents read less to learn as much."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ from meko_immune.immune import Immune
 
 
 async def consolidate(immune: Immune, alike: float = 0.72) -> dict:
+    sealed = (await immune.night())["found"]
     notes = immune.lineage.rows("SELECT * FROM memory WHERE pack = 'live' AND status = 'healthy' ORDER BY num")
     kept: list[dict] = []
     merged: list[dict] = []
@@ -17,4 +19,4 @@ async def consolidate(immune: Immune, alike: float = 0.72) -> dict:
             merged.append({"memory": m["num"], "into": twin["num"]})
         else:
             kept.append(m)
-    return {"before": len(notes), "after": len(kept), "merged": merged}
+    return {"before": len(notes), "after": len(kept), "merged": merged, "sealed": sealed}
