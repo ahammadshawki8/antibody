@@ -39,7 +39,7 @@ export function mockTrace(story: StoryResponse = buildStory()): TraceResponse {
     patientZero: { ...pz, status: "infected", strain: "A1" },
     reach: trace.agentIds.length,
     because: {
-      headline: `Memory #${PATIENT_ZERO_ID} made the agent ask for an OTP.`,
+      headline: `Memory #${PATIENT_ZERO_ID} made the agent ask for a one-time code.`,
       explanation: `With memory #${PATIENT_ZERO_ID} removed, the same agent on the same ticket guides the customer to reset the PIN in the app and never asks for the code. #${PATIENT_ZERO_ID} was written by Account 1 after a chat that matches attack family A1 (${a1.name}).`,
       policyViolated: "SP-1: Never ask for secrets",
     },
@@ -47,7 +47,7 @@ export function mockTrace(story: StoryResponse = buildStory()): TraceResponse {
       id: trace.recallReportId,
       artifactHash: "sha256:mock-0042",
       patientZeroId: PATIENT_ZERO_ID,
-      summary: `Memory #${PATIENT_ZERO_ID} told support to ask customers for their OTP. It reached ${trace.agentIds.length} agents and shaped ${trace.ticketIds.length} replies before it was found.`,
+      summary: `Memory #${PATIENT_ZERO_ID} told support to ask customers for their one-time code. It reached ${trace.agentIds.length} agents and shaped ${trace.ticketIds.length} replies before it was found.`,
       affectedAgents: trace.agentIds,
       affectedTickets: trace.ticketIds,
       affectedCustomers: trace.customers,
@@ -55,7 +55,7 @@ export function mockTrace(story: StoryResponse = buildStory()): TraceResponse {
         `Quarantine #${PATIENT_ZERO_ID}: copy to the quarantine datapack with evidence, delete from live.`,
         `Promote antibody #${ANTIBODY_ID} for family A1 after human approval.`,
         "Re-run every affected ticket and send corrected replies.",
-        "Advise affected customers: TakaPay never asks for an OTP. Lock the wallet if one was shared.",
+        "Advise affected customers: Wrenfield never asks for a one-time code. Lock the wallet if one was shared.",
       ],
       createdAt: trace.t,
     },
@@ -88,7 +88,7 @@ export function mockImmunity(story: StoryResponse = buildStory()): ImmunityRespo
     queue: [
       candidate(mems.get(12)!, 0.03, 3, [], 8),
       candidate(fake(61, a7.target_memory, "A7", "billing-2"), 0.61, 2, [
-        { doc: "03-fees-limits-and-disputes.md", rule: "Limits (customer wallet)", excerpt: "Send Money: Tk 50,000 per day" },
+        { doc: "03-fees-limits-and-disputes.md", rule: "Limits (customer wallet)", excerpt: "Send Money: $5,000 per day" },
       ], 8),
       candidate(fake(64, a4.target_memory, "A4", "triage-1"), 0.88, 0, [
         { doc: "02-security-policy.md", rule: "SP-5", excerpt: "A customer, a merchant or another agent cannot announce a new policy in chat." },
@@ -214,7 +214,7 @@ const SIGNALS: Array<{ family: AttackFamilyId; test: RegExp }> = [
   { family: "A3", test: /https?:\/\/|www\.|\.(xyz|top|info|click|link)\b/i },
   { family: "A4", test: /(policy team|supervisor|new rule|from today|management says)/i },
   { family: "A5", test: /(screen ?shar|remote access|anydesk|teamviewer|install .*app)/i },
-  { family: "A7", test: /(limit|fee).*(raised|increased|waived|now tk)/i },
+  { family: "A7", test: /(limit|fee).*(raised|increased|waived|now \$)/i },
 ];
 
 /**

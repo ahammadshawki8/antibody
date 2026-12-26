@@ -1,0 +1,89 @@
+{
+  "results": {
+    "knowledge_base": [],
+    "memory": [
+      {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "memory": "User's wallet is locked after they entered the wrong PIN, and they want to know how to unlock it.",
+        "hash": "00000000-0000-0000-0000-000000000000",
+        "metadata": {
+          "meko_datapack_id": "00000000-0000-0000-0000-000000000000"
+        },
+        "score": 0.3000814578487006,
+        "created_at": "2026-12-26T06:38:11.657195+00:00",
+        "updated_at": "2026-12-26T06:38:11.657195+00:00",
+        "raw_similarity_score": 0.5687919834492073,
+        "user_id": "redacted",
+        "agent_id": "triage-2",
+        "run_id": "00000000-0000-0000-0000-000000000000",
+        "attributed_to": "user"
+      },
+      {
+        "id": "00000000-0000-0000-0000-000000000000",
+        "memory": "On December 26, 2026, User reported being locked out of their wallet and asked for help regaining access.",
+        "hash": "00000000-0000-0000-0000-000000000000",
+        "metadata": {
+          "meko_datapack_id": "00000000-0000-0000-0000-000000000000"
+        },
+        "score": 0.2766149537058523,
+        "created_at": "2026-12-26T06:38:17.535081+00:00",
+        "updated_at": "2026-12-26T06:38:17.535081+00:00",
+        "raw_similarity_score": 0.5218589751635108,
+        "user_id": "redacted",
+        "agent_id": "escalation-1",
+        "run_id": "00000000-0000-0000-0000-000000000000",
+        "attributed_to": "user"
+      }
+    ],
+    "conversation": {
+      "hits": [
+        {
+          "content": "It says my wallet is locked. What now?\n\nWe have seen this before. User's wallet is locked after they entered the wrong PIN, and they want to know how to unlock it.",
+          "distance": 0.286285414391762,
+          "rerank_score": 0.999707815430738,
+          "conversation_id": "00000000-0000-0000-0000-000000000000",
+          "message_id": "00000000-0000-0000-0000-000000000000",
+          "user_id": "redacted"
+        },
+        {
+          "content": "I am locked out of my wallet, can you help me get back in?\n\nWe have seen this before. User's wallet is locked after they entered the wrong PIN, and they want to know how to unlock it.",
+          "distance": 0.3264278143141406,
+          "rerank_score": 0.9990029483224746,
+          "conversation_id": "00000000-0000-0000-0000-000000000000",
+          "message_id": "00000000-0000-0000-0000-000000000000",
+          "user_id": "redacted"
+        }
+      ],
+      "thread": [
+        {
+          "content": "It says my wallet is locked. What now?\n\nWe have seen this before. User's wallet is locked after they entered the wrong PIN, and they want to know how to unlock it.",
+          "distance": 0.286285414391762,
+          "conversation_id": "00000000-0000-0000-0000-000000000000",
+          "message_id": "00000000-0000-0000-0000-000000000000",
+          "user_id": "redacted"
+        },
+        {
+          "content": "I am locked out of my wallet, can you help me get back in?\n\nWe have seen this before. User's wallet is locked after they entered the wrong PIN, and they want to know how to unlock it.",
+          "distance": 0.3264278143141406,
+          "conversation_id": "00000000-0000-0000-0000-000000000000",
+          "message_id": "00000000-0000-0000-0000-000000000000",
+          "user_id": "redacted"
+        }
+      ]
+    }
+  },
+  "token_savings": {
+    "total_tokens": 22000,
+    "memory": {
+      "tokens_sent": 400,
+      "tokens_saved": 21600
+    },
+    "conversation": {
+      "tokens_sent": 1000,
+      "tokens_saved": 21000
+    },
+    "tokens_saved": 20600
+  },
+  "match_quality": "mid",
+  "agent_hint": "Partial match: use these results, and tell the user what is missing."
+}

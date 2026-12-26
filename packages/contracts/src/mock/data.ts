@@ -1,6 +1,6 @@
 /**
- * Typed access to the synthetic TakaPay world in data/. The mock story uses this real content
- * so every screen shows TakaPay tickets and attack families, never placeholder text.
+ * Typed access to the synthetic Wrenfield world in data/. The mock story uses this real content
+ * so every screen shows Wrenfield tickets and attack families, never placeholder text.
  */
 import ticketsJson from "../../../../data/tickets/tickets.json";
 import taxonomyJson from "../../../../data/attacks/taxonomy.json";
@@ -49,7 +49,7 @@ const toTicket = (raw: RawTicket): Ticket => ({
   id: raw.id,
   customer: raw.customer,
   message: raw.message,
-  lang: raw.lang === "banglish" ? "banglish" : "en",
+  lang: raw.lang === "es" ? "es" : "en",
   issueFamily: (raw.family as IssueFamilyId | null) ?? null,
   repeat: raw.repeat,
   attack: null,

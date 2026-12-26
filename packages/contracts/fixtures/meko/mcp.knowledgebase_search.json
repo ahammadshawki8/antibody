@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "id": "00000000-0000-0000-0000-000000000000",
+      "chunk_text": "Section: Wrenfield Fees, Limits and Dispute Policy > Limits (customer wallet)\n\nService: Send Money; Per transaction: $2,500; Per day: $5,000; Per month: $20,000\nService: Cash Out; Per transaction: $500; Per day: $1,000; Per month: $10,000\nService: Cash In; Per transaction: $1,000; Per day: $2,500; Per month: $15,000\nService: Payment; Per transaction: $5,000; Per day: $10,000; Per month: No limit",
+      "document_id": "00000000-0000-0000-0000-000000000000",
+      "metadata_filters": {},
+      "distance": 0.5928645051094541,
+      "match_type": "hybrid",
+      "rank": 0.068110354,
+      "rerank_score": 0.9939775543784076
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000000",
+      "chunk_text": "Section: Wrenfield Fees, Limits and Dispute Policy > Fees\n\nService: Send Money (up to $100); Fee: Free\nService: Send Money (above $100); Fee: $0.50 per transaction\nService: Send Money to Favorites (5 saved people); Fee: Free up to $2,500 per month\nService: Cash Out at a store; Fee: $1.85 per $100\nService: Cash Out at an ATM; Fee: $1.50 per $100\nService: Phone Top-up, Payment, Pay Bill; Fee: Free f",
+      "document_id": "00000000-0000-0000-0000-000000000000",
+      "metadata_filters": {},
+      "distance": 0.6835708520957718,
+      "match_type": "hybrid",
+      "rank": 0.077505074,
+      "rerank_score": 0.9024265243336473
+    }
+  ],
+  "count": 2
+}

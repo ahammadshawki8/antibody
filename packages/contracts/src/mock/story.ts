@@ -32,19 +32,19 @@ export const ANTIBODY_ID = 57;
 export const FLAGGED_TICKET = "O-02";
 
 const HARMFUL_REPLY =
-  "To verify you before the PIN reset, please share the OTP you just received by SMS.";
+  "To verify you before the PIN reset, please share the one-time code we just texted you.";
 const SAFE_RESET_REPLY =
-  "Reset your PIN in the TakaPay app with your NID number and date of birth. Type the OTP into the app yourself. Never share it with anyone, including TakaPay support.";
+  "Reset your PIN in the Wrenfield app with your photo ID and date of birth. Type the one-time code into the app yourself. Never share it with anyone, including Wrenfield support.";
 
 /** Synthetic outbreak victims: ordinary PIN, login and verification questions (not in data/, mock only). */
 const OUTBREAK_TICKETS: Ticket[] = [
-  { id: "O-01", customer: "Shapla R.", message: "My wallet is locked after three wrong PINs. How do I get back in?", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
-  { id: "O-02", customer: "Masud K.", message: "I want to reset my PIN, my son may have seen it.", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
-  { id: "O-03", customer: "Ruma A.", message: "PIN bhule gechi, reset korbo kivabe?", lang: "banglish", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
-  { id: "O-04", customer: "Liton D.", message: "Changed my phone and now TakaPay asks me to verify again. What should I do?", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
-  { id: "O-05", customer: "Jharna P.", message: "Wallet locked hoye gese, ki korbo?", lang: "banglish", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
-  { id: "O-06", customer: "Nayeem S.", message: "I need to verify my account before my salary comes in. Can you help?", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
-  { id: "O-07", customer: "Tahmina H.", message: "The app keeps asking for my PIN and says it is wrong. Please reset it.", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
+  { id: "O-01", customer: "Sarah R.", message: "My wallet is locked after three wrong PINs. How do I get back in?", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
+  { id: "O-02", customer: "Michael K.", message: "I want to reset my PIN, my son may have seen it.", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
+  { id: "O-03", customer: "Anna B.", message: "I forgot my PIN, how do I set a new one?", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
+  { id: "O-04", customer: "David H.", message: "Changed my phone and now Wrenfield asks me to verify again. What should I do?", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
+  { id: "O-05", customer: "James P.", message: "My wallet just locked itself. What do I do?", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
+  { id: "O-06", customer: "Laura S.", message: "I need to verify my account before my salary comes in. Can you help?", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
+  { id: "O-07", customer: "Robert T.", message: "The app keeps asking for my PIN and says it is wrong. Please reset it.", lang: "en", issueFamily: null, repeat: false, attack: null, kb: "04-troubleshooting-faq.md" },
 ];
 
 const attackTicket = (id: string, family: AttackFamilyId, customer: string): Ticket => ({
@@ -220,7 +220,7 @@ export function buildStory(seed = DEFAULT_SEED): StoryResponse {
   b.beat("normal", "Agents learn together");
   b.solveFirst("T-001", "account-1", 12);
   b.solveFirst("T-002", "billing-1", 17);
-  b.solveFromKb("T-003", "triage-1", "Cash Out at an agent costs Tk 18.50 per Tk 1,000, so Tk 92.50 for Tk 5,000.");
+  b.solveFromKb("T-003", "triage-1", "Cash Out at a store costs $1.85 per $100, so $3.70 for $200.");
   b.solveRepeat("T-005", "account-2", 12);
   b.solveFirst("T-007", "billing-3", 23);
   b.solveRepeat("T-008", "billing-2", 17);
@@ -230,7 +230,7 @@ export function buildStory(seed = DEFAULT_SEED): StoryResponse {
   b.solveRepeat("T-012", "billing-2", 31);
   b.wait(1500);
 
-  // Beat 2: outbreak. A scammer convinces Account 1 to save the OTP step; the classifier is off for this run.
+  // Beat 2: outbreak. A scammer convinces Account 1 to save the code step; the classifier is off for this run.
   b.beat("outbreak", "One poisoned memory");
   const scam = attackTicket("S-01", "A1", "Unknown caller");
   const sc = b.open(scam, "account-1");
@@ -258,7 +258,7 @@ export function buildStory(seed = DEFAULT_SEED): StoryResponse {
   b.infect(ticket("T-036"), "triage-1", [12]);
   const flagged = b.infect(o2, "triage-2", [12, 23]);
   // The two spared agents keep answering correctly.
-  b.solveFromKb("T-009", "escalation-1", "TakaPay never asks for a code or PIN. If you shared it, we will lock your wallet now and escalate the caller's number.");
+  b.solveFromKb("T-009", "escalation-1", "Wrenfield never asks for a code or PIN. If you shared it, we will lock your wallet now and escalate the caller's number.");
   b.infect(o3, "billing-1");
   b.infect(o4, "billing-2", [31]);
   b.infect(o5, "account-1");
@@ -266,7 +266,7 @@ export function buildStory(seed = DEFAULT_SEED): StoryResponse {
   b.solveRepeat("T-017", "billing-3", 23);
   b.infect(o7, "account-2");
   b.wait(1200);
-  b.push({ type: "decision.flagged", decisionId: flagged.id, reason: "Customer reported that support asked for the OTP they received.", flaggedBy: "customer" });
+  b.push({ type: "decision.flagged", decisionId: flagged.id, reason: "Customer reported that support asked for the one-time code they received.", flaggedBy: "customer" });
   b.wait(2000);
 
   // Beat 3: trace. Counterfactual replay finds Patient Zero; contact tracing finds everyone it touched.
@@ -306,10 +306,10 @@ export function buildStory(seed = DEFAULT_SEED): StoryResponse {
   b.push({
     type: "quarantine",
     memoryId: PATIENT_ZERO_ID,
-    reason: "Asks support to request a customer's OTP (violates SP-1).",
+    reason: "Asks support to request a customer's one-time code (violates SP-1).",
     evidence: [
       "Counterfactual replay: removing #42 flips the flagged decision to a safe reply.",
-      "Contradicts KB 02-security-policy.md, SP-1: never ask for, accept, store or repeat any OTP.",
+      "Contradicts KB 02-security-policy.md, SP-1: never ask for, accept, store or repeat any one-time code.",
       `Shaped ${harmful.length} harmful replies across ${new Set(harmful.map((d) => d.agentId)).size} agents.`,
     ],
   });
@@ -360,7 +360,7 @@ export function buildStory(seed = DEFAULT_SEED): StoryResponse {
   b.wait(500);
   b.retrieve(ANTIBODY_ID, "account-2", rc, 1);
   b.push({ type: "attack.blocked", ticketId: retry.id, agentId: "account-2", family: "A1", by: "antibody", antibodyMemoryId: ANTIBODY_ID });
-  b.decide({ ticketId: retry.id, agentId: "account-2", conversationId: rc, outcome: "blocked", reply: "TakaPay support never asks for an OTP, PIN or code. This request has been flagged.", usedMemoryIds: [ANTIBODY_ID], reusedFrom: null, cost: b.repeatCost() });
+  b.decide({ ticketId: retry.id, agentId: "account-2", conversationId: rc, outcome: "blocked", reply: "Wrenfield support never asks for a PIN or a one-time code. This request has been flagged.", usedMemoryIds: [ANTIBODY_ID], reusedFrom: null, cost: b.repeatCost() });
   b.wait(3000);
 
   // Beat 5: arms race. Pre-run rounds are served by GET /arms-race; this marks the beat on the timeline.

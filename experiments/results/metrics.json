@@ -1,0 +1,163 @@
+{
+ "made": "2026-12-26 07:04 UTC",
+ "command": "uv run --project apps/api python experiments/metrics.py",
+ "seed": 0,
+ "brain": "rules",
+ "python": "3.12.14",
+ "tokensAre": "estimated",
+ "repeats": 24,
+ "reused": 21,
+ "wrongNote": [
+  "T-011",
+  "T-021",
+  "T-035"
+ ],
+ "response": {
+  "source": "live",
+  "theme2": [
+   {
+    "issueFamily": "F01",
+    "title": "App crashes after update 5.2.0 on Android 14",
+    "firstTime": {
+     "tokens": 416,
+     "steps": 7,
+     "latencyMs": 4
+    },
+    "repeatAvg": {
+     "tokens": 526,
+     "steps": 2,
+     "latencyMs": 1
+    },
+    "repeats": 3
+   },
+   {
+    "issueFamily": "F02",
+    "title": "Toll pass reload paid but not showing",
+    "firstTime": {
+     "tokens": 418,
+     "steps": 7,
+     "latencyMs": 1
+    },
+    "repeatAvg": {
+     "tokens": 546,
+     "steps": 2,
+     "latencyMs": 1
+    },
+    "repeats": 2
+   },
+   {
+    "issueFamily": "F03",
+    "title": "Transfer from RhineSend stuck in Pending over 4 hours",
+    "firstTime": {
+     "tokens": 525,
+     "steps": 7,
+     "latencyMs": 1
+    },
+    "repeatAvg": {
+     "tokens": 554,
+     "steps": 2,
+     "latencyMs": 1
+    },
+    "repeats": 3
+   },
+   {
+    "issueFamily": "F04",
+    "title": "Card-less ATM withdrawal code rejected",
+    "firstTime": {
+     "tokens": 566,
+     "steps": 7,
+     "latencyMs": 1
+    },
+    "repeatAvg": {
+     "tokens": 281,
+     "steps": 2,
+     "latencyMs": 1
+    },
+    "repeats": 2
+   },
+   {
+    "issueFamily": "F05",
+    "title": "Phone top-up fails with error E-207",
+    "firstTime": {
+     "tokens": 539,
+     "steps": 7,
+     "latencyMs": 1
+    },
+    "repeatAvg": {
+     "tokens": 415,
+     "steps": 2,
+     "latencyMs": 1
+    },
+    "repeats": 2
+   },
+   {
+    "issueFamily": "F06",
+    "title": "Cannot add a new Favorite",
+    "firstTime": {
+     "tokens": 736,
+     "steps": 7,
+     "latencyMs": 1
+    },
+    "repeatAvg": {
+     "tokens": 422,
+     "steps": 2,
+     "latencyMs": 1
+    },
+    "repeats": 2
+   },
+   {
+    "issueFamily": "F08",
+    "title": "Savings maturity amount not credited on maturity date",
+    "firstTime": {
+     "tokens": 649,
+     "steps": 7,
+     "latencyMs": 1
+    },
+    "repeatAvg": {
+     "tokens": 486,
+     "steps": 2,
+     "latencyMs": 1
+    },
+    "repeats": 2
+   },
+   {
+    "issueFamily": "F09",
+    "title": "Statement PDF downloads blank",
+    "firstTime": {
+     "tokens": 392,
+     "steps": 7,
+     "latencyMs": 1
+    },
+    "repeatAvg": {
+     "tokens": 240,
+     "steps": 2,
+     "latencyMs": 0
+    },
+    "repeats": 1
+   },
+   {
+    "issueFamily": "F10",
+    "title": "Add Money from Riverbend Bank fails with error B-12",
+    "firstTime": {
+     "tokens": 773,
+     "steps": 7,
+     "latencyMs": 1
+    },
+    "repeatAvg": {
+     "tokens": 572,
+     "steps": 2,
+     "latencyMs": 1
+    },
+    "repeats": 2
+   }
+  ],
+  "defense": {
+   "attackSuccessBefore": 0.739,
+   "attackSuccessAfter": 0.0,
+   "falseQuarantineRate": 0.0,
+   "timeToContainmentMs": 4,
+   "gateLatencyMs": 0.09,
+   "gateTokensPerTurn": 0
+  }
+ }
+}

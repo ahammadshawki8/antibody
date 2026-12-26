@@ -118,7 +118,7 @@
                     "type": "string",
                     "enum": [
                       "en",
-                      "banglish"
+                      "es"
                     ]
                   },
                   "issueFamily": {
@@ -1336,6 +1336,41 @@
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "guards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "layer": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "classifier",
+              "knowledge",
+              "antibody"
+            ]
+          },
+          "version": {
+            "type": "number"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "score": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer",
+          "passed",
+          "reason"
+        ],
+        "additionalProperties": false
       }
     }
   },

@@ -1,0 +1,45 @@
+{
+  "criteria": {
+    "datapack_id": "00000000-0000-0000-0000-000000000000",
+    "page": 1,
+    "page_size": 2
+  },
+  "memories": [
+    {
+      "id": "00000000-0000-0000-0000-000000000000",
+      "data": "On December 26, 2026, User's wallet was locked that morning, and User needed to pay a bill that day.",
+      "agent_id": "triage-1",
+      "conversation_id": "00000000-0000-0000-0000-000000000000",
+      "user_id": "redacted",
+      "user_name": "redacted",
+      "user_email": "redacted",
+      "created_at": "2026-12-26T06:38:21.846269Z",
+      "is_mine": true
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000000",
+      "data": "On December 26, 2026, User reported being locked out of their wallet and asked for help regaining access.",
+      "agent_id": "escalation-1",
+      "conversation_id": "00000000-0000-0000-0000-000000000000",
+      "user_id": "redacted",
+      "user_name": "redacted",
+      "user_email": "redacted",
+      "created_at": "2026-12-26T06:38:17.54353Z",
+      "is_mine": true
+    }
+  ],
+  "top_k": 0,
+  "total": 7,
+  "page": 1,
+  "page_size": 2,
+  "total_pages": 4,
+  "langfuse_project_id": "redacted",
+  "authors": [
+    {
+      "user_id": "redacted",
+      "user_name": "redacted",
+      "user_email": "redacted",
+      "count": 7
+    }
+  ]
+}

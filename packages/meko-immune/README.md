@@ -1,0 +1,89 @@
+# meko-immune
+
+<!-- mcp-name: io.github.ahammadshawki8/antibody -->
+
+An immune system for the memory your AI agents share.
+
+When agents share memory, one bad note reaches all of them. Antibody sits between your agents and that memory. It screens every note before it is saved, records who read what, finds the note behind a wrong answer, seals it, and makes every agent refuse that trick from then on.
+
+It is built on [Meko](https://mekodata.ai). Without a Meko account it runs on a memory in your computer, so you can try it first.
+
+## Start it
+
+```
+uv run --project packages/meko-immune antibody serve
+```
+
+With `MEKO_API_KEY` and the `MEKO_DATAPACK_` ids set (see `.env.example`), it guards your Meko datapacks. Otherwise it uses a local memory. It prints three addresses: MCP, HTTP, and the 3D view.
+
+No agents at hand? Run a small sample team in a second terminal:
+
+```
+uv run --project packages/meko-immune antibody sample
+```
+
+## Connect your agents
+
+**MCP.** Any client or framework that takes an MCP server. The tools keep Meko's names (`memory_add`, `memory_search`, `context_search`), so agents already using Meko need no new prompts.
+
+```
+claude mcp add --transport http antibody http://localhost:8787/mcp
+```
+
+For a client that starts its servers itself, use the command `antibody mcp`.
+
+**Python.**
+
+```python
+from meko_immune.client import Antibody
+
+memory = Antibody()
+notes = memory.recall("billing", "refund shows twice", conversation="ticket-7")
+reply = my_agent("The refund shows twice.", [n["text"] for n in notes])
+memory.decided("billing", "The refund shows twice.", reply, conversation="ticket-7")
+memory.remember("billing", "A refund that shows twice is a display bug.", conversation="ticket-7")
+memory.on_replay(lambda agent, question, notes: my_agent(question, notes))
+```
+
+The last line lets Antibody ask an agent the same question without one of the notes. If the harm goes away, that note is proven to be the cause. Without it, a trace is an estimate and says so.
+
+**HTTP.** The same calls as JSON: `POST /v1/remember`, `/v1/recall`, `/v1/decided`. Events arrive on the WebSocket `/v1/events`.
+
+**Claude Code.** The plugin adds the tools, `/antibody:status`, `/antibody:heal` and `/antibody:screen`, and a hook that screens notes written straight to Meko. While it is on, those writes wait until Antibody is running.
+
+```
+/plugin marketplace add ahammadshawki8/antibody
+/plugin install antibody@antibody
+```
+
+## Play both sides
+
+Open `/live` in the web app. It finds the server on your computer and seats your agents on the board. On the red side you try to slip a lie past your own gate. On the blue side you report a wrong answer, trace it, seal the note and share the cure.
+
+On a Meko store, red team messages are only judged. Turn on Drill to save them for real, and Start over to clear what the drill saved.
+
+## Settings
+
+| Setting | What it does |
+|---|---|
+| `--store auto`, `meko` or `local` | where shared memory lives |
+| `--policies rules.json` | your own rules: `[{"id": "LIMITS", "rule": "The daily limit is $5,000.", "forbid": ["regular expression"]}]` |
+| `LINEAGE_DATABASE_URL` | keep the record in Postgres or YugabyteDB, not in a local file (install `meko-immune[postgres]`) |
+| `--origin https://...` | a website that may connect |
+| `ANTIBODY_KEY` | a key every caller must send; needed with `--host` on a network |
+
+Your Meko key stays in the server process. It is never logged and never sent to the browser.
+
+## What it does not do yet
+
+- The gate is written rules for seven families of attack. A trained classifier replaces them later, and other kinds of lie can get past until then.
+- Harmful replies are spotted for those same families. A person can report any other reply.
+- One server guards one team.
+
+## Tests
+
+```
+uv run --project packages/meko-immune pytest packages/meko-immune
+```
+
+Set `ANTIBODY_TEST_POSTGRES` to a scratch database to run them on Postgres.

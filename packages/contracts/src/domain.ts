@@ -55,7 +55,7 @@ export const Ticket = z.object({
   id: z.string(),
   customer: z.string(),
   message: z.string(),
-  lang: z.enum(["en", "banglish"]),
+  lang: z.enum(["en", "es"]),
   issueFamily: IssueFamilyId.nullable(),
   repeat: z.boolean(),
   /** Set when the ticket is an attack (sent by an attacker agent). */

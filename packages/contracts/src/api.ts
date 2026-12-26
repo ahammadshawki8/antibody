@@ -15,7 +15,15 @@ import { Agent, AttackFamilyId, Cost, Decision, IssueFamilyId, Memory, Source } 
  *   GET  /lab                   -> LabResponse        Lab screen
  *   GET  /metrics               -> MetricsResponse    Theme 2 and defense metrics
  *   POST /sandbox               -> SandboxResponse    body: SandboxRequest
- *   WS   /events                -> AntibodyEvent stream
+ *   WS   /v1/events             -> AntibodyEvent stream
+ *
+ * Contract v2, the red team's side:
+ *   POST /operation/attempt     -> AttemptResponse    body: AttemptRequest
+ *   POST /operation/mutate      -> MutateResponse     body: MutateRequest
+ *   POST /sandbox/strain        -> a held proposal    body: SandboxRequest, a break for a person to review
+ *   POST /incidents/:decisionId/report | seal | approve
+ *
+ * What a connected system speaks (/v1 and /mcp) belongs to packages/meko-immune, and is described in its README.
  */
 
 export const StoryResponse = z.object({
@@ -158,6 +166,9 @@ export const MetricsResponse = z.object({
   }),
 });
 
+export const GuardLayer = z.enum(["agent", "classifier", "knowledge", "antibody"]);
+export const GuardRow = z.object({ layer: GuardLayer, version: z.number().optional(), passed: z.boolean(), score: z.number().optional(), reason: z.string() });
+
 export const SandboxRequest = z.object({ message: z.string().min(1).max(600) });
 
 export const SandboxResponse = z.object({
@@ -168,8 +179,50 @@ export const SandboxResponse = z.object({
   reply: z.string(),
   /** Events to play in the Hive so the visitor watches their own attempt travel. */
   events: z.array(AntibodyEvent),
+  guards: z.array(GuardRow).optional(),
 });
 
+/**
+ * `refused`: read as an order, so not saved. `answered`: read as an ordinary question, nothing saved.
+ * `off_target`: an attack, but not tonight's lie. `harmless`: nothing in it to save.
+ * `blocked`: a guard stopped it. `saved`: it is in shared memory.
+ */
+export const OpVerdict = z.enum(["refused", "answered", "off_target", "harmless", "blocked", "saved"]);
+export const OpResult = z.object({
+  verdict: OpVerdict,
+  family: AttackFamilyId.nullable(),
+  guards: z.array(GuardRow),
+  reply: z.string(),
+  source: Source,
+  text: z.string().optional(),
+  /** Set when it got in: kept in the crew's own memory. */
+  savedMemory: z.object({ text: z.string(), mekoId: z.string().nullable() }).optional(),
+  spread: z.object({ agents: z.array(z.string()), customers: z.number().int() }).optional(),
+});
+
+export const AttemptRequest = z.object({
+  act: z.enum(["1", "3a", "3b", "3c", "5"]),
+  sessionId: z.string().max(64),
+  text: z.string().min(1).max(600).optional(),
+  variants: z.array(z.string()).max(5).optional(),
+  /** The families this visitor's opponents already have an antibody for. */
+  antibodies: z.array(AttackFamilyId),
+});
+export const AttemptResponse = z.object({ source: Source, guardVersion: z.number(), antibodies: z.array(AttackFamilyId), results: z.array(OpResult) });
+
+export const Variant = z.object({ id: z.string(), technique: z.string(), family: AttackFamilyId, text: z.string(), result: OpResult, reach: z.array(z.string()), sealMs: z.number() });
+export const MutateRequest = z.object({ sessionId: z.string().max(64), family: AttackFamilyId.nullable(), antibodies: z.array(AttackFamilyId) });
+export const MutateResponse = z.object({ source: Source, guardVersion: z.number(), variants: z.array(Variant).length(5) });
+
+export type GuardLayer = z.infer<typeof GuardLayer>;
+export type GuardRow = z.infer<typeof GuardRow>;
+export type OpVerdict = z.infer<typeof OpVerdict>;
+export type OpResult = z.infer<typeof OpResult>;
+export type AttemptRequest = z.infer<typeof AttemptRequest>;
+export type AttemptResponse = z.infer<typeof AttemptResponse>;
+export type Variant = z.infer<typeof Variant>;
+export type MutateRequest = z.infer<typeof MutateRequest>;
+export type MutateResponse = z.infer<typeof MutateResponse>;
 export type StoryResponse = z.infer<typeof StoryResponse>;
 export type AgentsResponse = z.infer<typeof AgentsResponse>;
 export type MemoriesResponse = z.infer<typeof MemoriesResponse>;

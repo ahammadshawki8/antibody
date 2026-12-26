@@ -1,0 +1,17 @@
+{
+  "name": "antibody",
+  "displayName": "Antibody",
+  "version": "0.1.0",
+  "description": "Screens what your agents save to shared memory, and heals it when a lie gets in. Built on Meko.",
+  "author": {
+    "name": "Team antibody"
+  },
+  "repository": "https://github.com/ahammadshawki8/antibody",
+  "license": "MIT",
+  "keywords": [
+    "meko",
+    "memory",
+    "security",
+    "multi-agent"
+  ]
+}

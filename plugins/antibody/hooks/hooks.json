@@ -1,0 +1,24 @@
+{
+  "description": "Asks Antibody before anything is written straight to Meko. If Antibody is not running, the write waits.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*[Mm]eko.*__(memory_add|conversation_add_message)",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:8787/v1/hooks/pre-tool-use",
+            "timeout": 10,
+            "onFailure": "block",
+            "headers": {
+              "Authorization": "Bearer $ANTIBODY_KEY"
+            },
+            "allowedEnvVars": [
+              "ANTIBODY_KEY"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

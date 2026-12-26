@@ -1,0 +1,14 @@
+{
+  "name": "antibody",
+  "owner": {
+    "name": "Team antibody"
+  },
+  "description": "Shared memory that heals itself.",
+  "plugins": [
+    {
+      "name": "antibody",
+      "source": "./plugins/antibody",
+      "description": "Screens what your agents save to shared memory, and heals it when a lie gets in."
+    }
+  ]
+}

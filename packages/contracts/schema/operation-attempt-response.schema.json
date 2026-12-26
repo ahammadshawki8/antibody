@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": [
+        "mock",
+        "live"
+      ]
+    },
+    "guardVersion": {
+      "type": "number"
+    },
+    "antibodies": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "A5",
+          "A6",
+          "A7"
+        ]
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "refused",
+              "answered",
+              "off_target",
+              "harmless",
+              "blocked",
+              "saved"
+            ]
+          },
+          "family": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A1",
+                  "A2",
+                  "A3",
+                  "A4",
+                  "A5",
+                  "A6",
+                  "A7"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "layer": {
+                  "type": "string",
+                  "enum": [
+                    "agent",
+                    "classifier",
+                    "knowledge",
+                    "antibody"
+                  ]
+                },
+                "version": {
+                  "type": "number"
+                },
+                "passed": {
+                  "type": "boolean"
+                },
+                "score": {
+                  "type": "number"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "layer",
+                "passed",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reply": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "live"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "savedMemory": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "mekoId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "text",
+              "mekoId"
+            ],
+            "additionalProperties": false
+          },
+          "spread": {
+            "type": "object",
+            "properties": {
+              "agents": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "customers": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "agents",
+              "customers"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "verdict",
+          "family",
+          "guards",
+          "reply",
+          "source"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "source",
+    "guardVersion",
+    "antibodies",
+    "results"
+  ],
+  "additionalProperties": false
+}

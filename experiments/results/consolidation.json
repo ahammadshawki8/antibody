@@ -1,0 +1,17 @@
+{
+ "made": "2026-12-26 06:35 UTC",
+ "command": "uv run --project apps/api python experiments/consolidation.py",
+ "seed": 7,
+ "brain": "rules",
+ "python": "3.12.14",
+ "response": {
+  "source": "live",
+  "notesBefore": 30,
+  "notesAfter": 10,
+  "rightBefore": 19,
+  "rightAfter": 19,
+  "tokensBefore": 10469,
+  "tokensAfter": 8427,
+  "asked": 24
+ }
+}

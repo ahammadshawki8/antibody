@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sessionId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "family": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "A1",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "A7"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "antibodies": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "A5",
+          "A6",
+          "A7"
+        ]
+      }
+    }
+  },
+  "required": [
+    "sessionId",
+    "family",
+    "antibodies"
+  ],
+  "additionalProperties": false
+}

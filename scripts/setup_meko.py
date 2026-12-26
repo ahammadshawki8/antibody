@@ -26,7 +26,7 @@ DEFAULT_REST = "https://api.mekodata.ai/api/v1"
 USER_AGENT = "antibody-setup/0.1"
 
 DATAPACKS = {
-    "MEKO_DATAPACK_LIVE": ("antibody-live", "TakaPay support: knowledge base, tickets, memories, learnings, traces, artifacts, lineage (AMP)."),
+    "MEKO_DATAPACK_LIVE": ("antibody-live", "Wrenfield support: knowledge base, tickets, memories, learnings, traces, artifacts, lineage (AMP)."),
     "MEKO_DATAPACK_QUARANTINE": ("antibody-quarantine", "Poisoned memories with evidence. No defender agent connects here."),
     "MEKO_DATAPACK_ANTIBODY": ("antibody-antibody", "One immunity memory per attack family, searched by every defender."),
     "MEKO_DATAPACK_ATTACKER": ("antibody-attacker", "Red-team agent memory: tactics that worked and their mutations."),

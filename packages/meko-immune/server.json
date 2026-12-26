@@ -1,0 +1,44 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ahammadshawki8/antibody",
+  "title": "Antibody",
+  "description": "An immune system for the shared memory of AI agents, built on Meko.",
+  "repository": {
+    "url": "https://github.com/ahammadshawki8/antibody",
+    "source": "github",
+    "subfolder": "packages/meko-immune"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "meko-immune",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        },
+        {
+          "type": "named",
+          "name": "--url",
+          "description": "Where your Antibody server runs",
+          "default": "http://127.0.0.1:8787"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "ANTIBODY_KEY",
+          "description": "The server's key, if you set one",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

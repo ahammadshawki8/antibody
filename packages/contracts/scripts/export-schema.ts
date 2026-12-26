@@ -18,6 +18,10 @@ const schemas: Record<string, z.ZodType> = {
   metrics: C.MetricsResponse,
   "sandbox-request": C.SandboxRequest,
   "sandbox-response": C.SandboxResponse,
+  "operation-attempt-request": C.AttemptRequest,
+  "operation-attempt-response": C.AttemptResponse,
+  "operation-mutate-request": C.MutateRequest,
+  "operation-mutate-response": C.MutateResponse,
 };
 
 for (const [name, schema] of Object.entries(schemas)) {
