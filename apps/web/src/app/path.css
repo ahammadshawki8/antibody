@@ -998,6 +998,5 @@
 }
 /* The three pieces are read in full: what each one says is the trick. */
 .op-drafts[data-full="true"] li span {
-  overflow: visible;
-  white-space: normal;
+  display: block;
 }
