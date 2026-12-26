@@ -4,37 +4,24 @@ import { create } from "zustand";
 
 /**
  * Which side the visitor plays (Plan 7.4): the Blue team keeps shared memory clean, the Red team tries to
- * teach it one bad habit. Chosen at the split, remembered for the next visit with the call sign they got.
+ * teach it one bad habit. Chosen at the split, kept until they leave it.
  */
 export type Side = "blue" | "red";
-
-/** Words for call signs. No colours (the sides own those) and nothing that reads as a real name. */
-const FIRST = ["Quiet", "Hollow", "Static", "Paper", "Velvet", "Iron", "Patient", "Nimble", "Polar", "Midnight", "Rapid", "Lone", "Glass", "Signal", "Dusk", "Lucky", "Little", "Cold", "Stray", "Feral"];
-const SECOND = ["Fox", "Heron", "Lynx", "Otter", "Wren", "Moth", "Hare", "Raven", "Badger", "Kestrel", "Marten", "Ibis", "Gecko", "Orca", "Puffin", "Stoat", "Finch", "Crane", "Viper", "Mole"];
-
-const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
-export function newCallSign(not?: string): string {
-  for (;;) {
-    const sign = `${pick(FIRST)} ${pick(SECOND)}`;
-    if (sign !== not) return sign;
-  }
-}
 
 type SideState = {
   side: Side | null;
   /** The side the visitor played last time, lit when the split opens again. */
   last: Side | null;
-  callSign: string;
   /** Loaded from this browser. Until then nothing is saved over what was there. */
   loaded: boolean;
 };
 
-export const useSide = create<SideState>(() => ({ side: null, last: null, callSign: "", loaded: false }));
+export const useSide = create<SideState>(() => ({ side: null, last: null, loaded: false }));
 
-/** Deals this visit's call sign. Nothing is kept from an earlier visit: every load starts from zero. Client only, once. */
+/** Nothing is kept from an earlier visit: every load starts from zero. Client only, once. */
 export function loadSide() {
   if (useSide.getState().loaded) return;
-  useSide.setState({ last: null, callSign: newCallSign(), loaded: true });
+  useSide.setState({ last: null, loaded: true });
 }
 
 export function chooseSide(side: Side) {
@@ -46,14 +33,9 @@ export function leaveSide(next?: Side) {
   useSide.setState((s) => ({ side: null, last: next ?? s.side ?? s.last }));
 }
 
-export function rerollCallSign() {
-  useSide.setState((s) => ({ callSign: newCallSign(s.callSign) }));
-}
-
 /** Each side's words at the split (Plan 7.4). */
 type SideCopy = {
   team: string;
-  role: string;
   title: string;
   line: string;
   youWill: string[];
@@ -66,7 +48,6 @@ type SideCopy = {
 export const SIDES: Record<Side, SideCopy> = {
   blue: {
     team: "Blue team",
-    role: "Security engineer",
     title: "Keep the memory clean",
     line: "One poisoned memory is fooling all eight agents.",
     youWill: ["Catch the scam reply", "Trace it to one memory", "Make every agent immune"],
@@ -78,12 +59,11 @@ export const SIDES: Record<Side, SideCopy> = {
   },
   red: {
     team: "Red team",
-    role: "Attacker",
     title: "Teach them one bad habit",
     line: "Fool one memory and you fool all eight agents.",
     youWill: ["Plant one lie", "Watch it spread", "Outrun the cure"],
     spec: [
-      { value: 3, unit: "acts" },
+      { value: 7, unit: "steps" },
       { value: 5, unit: "min", about: true },
     ],
     cta: "Attack",

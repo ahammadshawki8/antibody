@@ -7,9 +7,7 @@ import { PATIENT_ZERO_ID } from "@antibody/contracts/mock";
 import { gist } from "@/lib/gist";
 import { agentPosition } from "@/lib/hive";
 import { palette } from "@/lib/palette";
-import { filmScreen } from "@/lib/film";
 import { useShift } from "@/lib/shift";
-import { panAt, play } from "@/lib/sound";
 import { getWorld, usePlayback } from "@/lib/store";
 import { orbPositions } from "./Orbs";
 
@@ -172,14 +170,14 @@ function Ribbons() {
           uTime: { value: 0 },
           uSeed: { value: i * 1.9 },
           uColor: { value: new THREE.Color(palette.infected) },
-          uHot: { value: new THREE.Color(palette.redText).multiplyScalar(1.35) },
+          uHot: { value: new THREE.Color(palette.infected) },
         },
       });
       return { at: r.at, agentId: r.agentId, geometry, material, speaks, dir, agent, end, age: -1 };
     });
     return { streams, sheet, sentence };
   }, [story]);
-  const clock = useMemo(() => ({ back: 0, heard: false }), []);
+  const clock = useMemo(() => ({ back: 0 }), []);
 
   useEffect(() => {
     let live = true;
@@ -210,11 +208,6 @@ function Ribbons() {
     const left = 1 - easeIn(clock.back / IMPLODE_MS);
     for (const s of streams) {
       if (!leaving && beat === "red" && w.t >= s.at) {
-        // The first reply to leave sets the whole swarm whooshing out across the room.
-        if (s.age < 0 && !clock.heard) {
-          clock.heard = true;
-          play("swarm", { amount: streams.length, pan: panAt(filmScreen.agents[s.agentId]?.[0] ?? window.innerWidth / 2) });
-        }
         // As it leaves, its words are set to read left to right from where the camera is now.
         if (s.age < 0) {
           const a = s.agent.clone().project(state.camera);

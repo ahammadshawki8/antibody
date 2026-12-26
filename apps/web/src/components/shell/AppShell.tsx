@@ -3,18 +3,18 @@
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { startClock } from "@/lib/case";
 import { DIVE_MS, reducedMotion } from "@/lib/go";
 import { IDENTITY, screenOf } from "@/lib/screens";
 import { useShift } from "@/lib/shift";
-import { ON_STAGE } from "@/lib/stage";
+import { catchUp, STEPS, visit } from "@/lib/steps";
 import { useHeld, usePlayback } from "@/lib/store";
 import { TopBar } from "./TopBar";
-import { Timeline } from "./Timeline";
+import { Handoff } from "./Handoff";
+import { NextStep } from "./NextStep";
 import { PulseField } from "./PulseField";
 import { Intro } from "./Intro";
-import { StorySound } from "./StorySound";
 import { Guide } from "@/components/tour/Guide";
 import { Alarm } from "./Alarm";
 import { JourneyLayer } from "./Journey";
@@ -23,7 +23,8 @@ import { Intel } from "@/components/operation/Intel";
 // The Hive lives in the root layout so it persists behind every screen and never reloads.
 const HiveCanvas = dynamic(() => import("@/scene/HiveCanvas"), { ssr: false });
 
-const EASE = [0.16, 1, 0.3, 1] as const;
+const SHADES = ["hive", "stage", "op"] as const;
+const stepAt = (path: string) => STEPS.findIndex((s) => s.href === path);
 
 export function AppShell({ children }: { children: ReactNode }) {
   // Screens other than the Hive sit on a dark scrim; the Hive keeps playing, dimmed, behind them.
@@ -32,28 +33,25 @@ export function AppShell({ children }: { children: ReactNode }) {
   const id = screenOf(pathname);
   const home = pathname === "/";
   const { sig, texture } = IDENTITY[id];
-  const over = home ? "false" : id === "operation" || id === "sandbox" ? "op" : ON_STAGE.has(id) ? "stage" : "true";
+  const over: (typeof SHADES)[number] = home || id === "live" ? "hive" : id === "operation" || id === "sandbox" ? "op" : "stage";
   const intro = useShift((s) => (home ? s.intro : "done"));
   const dive = useShift((s) => s.dive);
   const ready = useShift((s) => s.ready);
   const held = useHeld();
-  /** The screen the camera flew into: it opens out of that point instead of printing in from the top. */
-  const [arrived, setArrived] = useState<string | null>(null);
 
   // Runs before any screen's own effects, so a screen can then point the Hive at its own moment.
   useLayoutEffect(() => {
     document.documentElement.dataset.screen = id;
     usePlayback.getState().setScreen(id);
     useShift.setState({ dive: null });
-  }, [id]);
+    visit(pathname);
+    catchUp(pathname);
+  }, [id, pathname]);
 
   useEffect(() => {
     if (!dive) return;
     router.prefetch(dive.href);
-    const go = setTimeout(() => {
-      setArrived(dive.href);
-      router.push(dive.href);
-    }, reducedMotion() ? 0 : DIVE_MS);
+    const go = setTimeout(() => router.push(dive.href), reducedMotion() ? 0 : DIVE_MS);
     return () => clearTimeout(go);
   }, [dive, router]);
 
@@ -74,11 +72,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     h.focus({ preventScroll: true });
   }, [pathname]);
 
-  // Arms Race and the Lab hold the same shield: it crosses over, so the page must not wipe it away.
-  const [trail, setTrail] = useState({ now: id, before: id });
-  if (trail.now !== id) setTrail({ now: id, before: trail.now });
-  const carried = [trail.before, trail.now].sort().join() === "arms,lab";
-  const opens = arrived === pathname;
+  // Which way the path is being walked: on to a later step, or back to an earlier one.
+  const [trail, setTrail] = useState<{ now: string; dir: 1 | -1 }>({ now: pathname, dir: 1 });
+  if (trail.now !== pathname) {
+    setTrail({ now: pathname, dir: stepAt(pathname) >= 0 && stepAt(pathname) < stepAt(trail.now) ? -1 : 1 });
+  }
   return (
     <div className="shell" data-intro={intro} data-ready={!home || ready} data-dive={dive !== null}>
       <div className="stage" aria-hidden>
@@ -86,38 +84,34 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <TopBar />
       <main className="screen" data-over={over} data-screen={id}>
-        {texture && <PulseField key={id} kind={texture} color={sig} />}
-        {/* Entrance: printed in from the top behind a scan line, or opened out of the place you clicked. */}
-        <motion.div
-          key={pathname}
-          className="screen-page"
-          initial={{ clipPath: carried ? "inset(0% 0% 0% 0%)" : opens ? "circle(0% at 55% 48%)" : "inset(0% 0% 100% 0%)" }}
-          animate={{ clipPath: opens ? "circle(120% at 55% 48%)" : "inset(0% 0% 0% 0%)", transitionEnd: { clipPath: "none" } }}
-          transition={{ duration: opens ? 0.95 : 0.75, ease: EASE }}
-        >
+        {/* The shade each kind of screen lays over the Hive. All are always here, so one fades into the next. */}
+        {SHADES.map((shade) => (
+          <i key={shade} className="shade" data-for={shade} aria-hidden />
+        ))}
+        <AnimatePresence initial={false}>
+          {texture && (
+            <motion.div key={id} className="field-fade" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7 }}>
+              <PulseField kind={texture} color={sig} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <Handoff path={pathname} dir={trail.dir}>
           {children}
-        </motion.div>
-        {!opens && !carried && (
-          <motion.i
-            key={`scan-${pathname}`}
-            className="screen-scan"
-            aria-hidden
-            initial={{ top: "0%", opacity: 1 }}
-            animate={{ top: "100%", opacity: 0 }}
-            transition={{ top: { duration: 0.75, ease: EASE }, opacity: { duration: 0.3, delay: 0.55 } }}
-          />
-        )}
+        </Handoff>
         <Intro home={home} />
       </main>
-      {/* The operation and its Open range are one stage, not a story to scrub: the red team has no timeline. */}
-      {id !== "operation" && id !== "sandbox" && <Timeline />}
-      <Guide />
-      <Intel />
+      {/* The story's own guides stay out of a connected system. */}
+      {id !== "live" && (
+        <>
+          <NextStep />
+          <Guide />
+          <Intel />
+        </>
+      )}
       <JourneyLayer />
       <Alarm />
-      <StorySound />
       {/* Moving film grain over the reading screens; the Hive has its own grain in post. */}
-      <div className="grain" data-on={!home} aria-hidden />
+      <div className="grain" data-on={!home && id !== "live"} aria-hidden />
     </div>
   );
 }

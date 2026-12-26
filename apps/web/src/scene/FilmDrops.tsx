@@ -13,26 +13,10 @@ const RING_POINTS = 72;
 const SPLASH_MS = 750;
 const p = new THREE.Vector3();
 
-/** A soft round light, drawn once, for the halo around each drop. */
-function haloTexture() {
-  const size = 128;
-  const c = document.createElement("canvas");
-  c.width = c.height = size;
-  const g = c.getContext("2d")!;
-  const r = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  r.addColorStop(0, "rgba(255,255,255,1)");
-  r.addColorStop(0.18, "rgba(255,255,255,0.55)");
-  r.addColorStop(0.5, "rgba(255,255,255,0.12)");
-  r.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = r;
-  g.fillRect(0, 0, size, size);
-  return new THREE.CanvasTexture(c);
-}
-
 const easeIn = (x: number) => x * x * x;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-type Drop = { core: THREE.Mesh; halo: THREE.Sprite; splash: THREE.Mesh };
+type Drop = { core: THREE.Mesh; splash: THREE.Mesh };
 
 /**
  * The film's two drops (Plan 7.4). A blue one hangs in the dark and falls into the shared memory ring;
@@ -41,19 +25,17 @@ type Drop = { core: THREE.Mesh; halo: THREE.Sprite; splash: THREE.Mesh };
  * memory ring are on screen.
  */
 export function FilmDrops() {
-  const halo = useMemo(() => (typeof document === "undefined" ? null : haloTexture()), []);
   const blue = useRef<Drop>(null);
   const red = useRef<Drop>(null);
   const group = useRef<THREE.Group>(null);
   const mats = useMemo(() => {
-    const make = (hex: string, k: number) => ({
-      core: new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), toneMapped: false }),
-      halo: new THREE.SpriteMaterial({ map: halo, color: new THREE.Color(hex).multiplyScalar(1.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }),
-      splash: new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide, toneMapped: false }),
+    const make = (hex: string) => ({
+      core: new THREE.MeshBasicMaterial({ color: new THREE.Color(hex), toneMapped: false }),
+      splash: new THREE.MeshBasicMaterial({ color: new THREE.Color(hex), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide, toneMapped: false }),
     });
-    return { blue: make(palette.antibody, 3.2), red: make(palette.infected, 3) };
-  }, [halo]);
-  const geo = useMemo(() => ({ core: new THREE.SphereGeometry(0.13, 24, 16), splash: new THREE.RingGeometry(0.92, 1, 72) }), []);
+    return { blue: make(palette.healthy), red: make(palette.infected) };
+  }, []);
+  const geo = useMemo(() => ({ core: new THREE.SphereGeometry(0.2, 24, 16), splash: new THREE.RingGeometry(0.92, 1, 72) }), []);
 
   useFrame(({ camera, size }) => {
     const { intro } = useShift.getState();
@@ -124,11 +106,10 @@ export function FilmDrops() {
     <group
       ref={(el) => {
         if (!el) return;
-        ref.current = { core: el.children[0] as THREE.Mesh, halo: el.children[1] as THREE.Sprite, splash: el.children[2] as THREE.Mesh };
+        ref.current = { core: el.children[0] as THREE.Mesh, splash: el.children[1] as THREE.Mesh };
       }}
     >
       <mesh geometry={geo.core} material={m.core} />
-      <sprite material={m.halo} scale={1.5} />
       <mesh geometry={geo.splash} material={m.splash} rotation={[-Math.PI / 2, 0, 0]} />
     </group>
   );
@@ -143,26 +124,22 @@ export function FilmDrops() {
 
 function place(
   d: Drop | null,
-  m: { core: THREE.MeshBasicMaterial; halo: THREE.SpriteMaterial; splash: THREE.MeshBasicMaterial },
+  m: { core: THREE.MeshBasicMaterial; splash: THREE.MeshBasicMaterial },
   o: { at: readonly [number, number, number]; grow: number; fall: number; landed: boolean; since: number; t: number; wobble?: number },
 ) {
   if (!d) return;
   const [x, y, z] = o.at;
   const height = DROP_HEIGHT * (1 - easeIn(o.fall));
   const falling = o.fall > 0 && !o.landed;
-  // Pulled long while it falls, the way a fast light smears.
+  // Pulled long while it falls, the way a fast thing smears.
   const stretch = falling ? 1 + 2.2 * o.fall : 1;
   const breathe = 1 + 0.08 * Math.sin(o.t * 3.1);
-  const s = o.grow * (o.landed ? 0 : 1);
+  const s = o.grow * (o.landed ? 0 : breathe);
   const shake = (o.wobble ?? 0) * 0.08 * Math.sin(o.t * 23);
   d.core.position.set(x + shake * 0.3, y + height, z);
   d.core.scale.set(s * (1 + shake), s * stretch, s * (1 - shake));
   d.core.visible = s > 0.001;
-  d.halo.position.copy(d.core.position);
-  d.halo.scale.set(1.5 * s * breathe, 1.5 * s * breathe * (falling ? 1.6 : 1), 1);
-  d.halo.visible = d.core.visible;
-  m.halo.opacity = 0.9;
-  // The splash: a thin ring of light spreading on the memory ring where it went in.
+  // The splash: a thin ring spreading on the memory ring where it went in.
   const k = o.landed ? o.since / SPLASH_MS : -1;
   d.splash.visible = k >= 0 && k < 1;
   if (d.splash.visible) {

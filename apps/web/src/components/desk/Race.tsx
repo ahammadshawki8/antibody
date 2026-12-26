@@ -8,7 +8,6 @@ import { agentName, useMetrics, useStoryIndex } from "@/lib/data";
 import { useDesk } from "@/lib/desk";
 import { reducedMotion } from "@/lib/go";
 import { count } from "@/lib/plural";
-import { play } from "@/lib/sound";
 
 /** The slower run takes this long on screen; the faster one is in true proportion to it. */
 const RACE_MS = 7000;
@@ -129,7 +128,6 @@ function useRace(key: string, span: number) {
       if (v < span) raf = requestAnimationFrame(frame);
       else if (!beat.current) {
         beat.current = true;
-        play("reuse");
       }
     };
     raf = requestAnimationFrame(frame);

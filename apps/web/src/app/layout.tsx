@@ -3,10 +3,12 @@ import { Funnel_Display, Geist, Martian_Mono } from "next/font/google";
 import { AppShell } from "@/components/shell/AppShell";
 import { DEV_GUARD } from "@/lib/devGuard";
 import "./globals.css";
+import "./path.css";
+import "./live.css";
 
 /*
  * Type system: Funnel Display for titles, Geist for reading and UI text,
- * Martian Mono for identifiers, labels and measured values, Departure Mono (globals.css) for big numerals.
+ * Martian Mono for identifiers and measured values. Big numerals are Geist too (.pixel in globals.css).
  * All self-hosted by next/font at build time: no runtime font requests.
  */
 const display = Funnel_Display({

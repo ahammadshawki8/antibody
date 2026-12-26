@@ -141,7 +141,7 @@ export function FilmMotes() {
         uDrainMs: { value: FILM.cut - FILM.drain },
         uRing: { value: MEMORY_RING },
         // Kept under 1, so the tone mapping and the bloom cannot shift their hue.
-        uBlue: { value: new THREE.Color(palette.blue).lerp(new THREE.Color(palette.blueText), 0.3) },
+        uBlue: { value: new THREE.Color(palette.blue) },
         uRed: { value: new THREE.Color(palette.red).multiplyScalar(0.9) },
         uHot: { value: new THREE.Color(palette.ice).multiplyScalar(0.95) },
       },

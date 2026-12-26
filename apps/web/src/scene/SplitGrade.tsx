@@ -43,7 +43,7 @@ class SplitGradeEffect extends Effect {
         ["uAmount", new THREE.Uniform(0)],
         ["uLean", new THREE.Uniform(0)],
         ["uRed", new THREE.Uniform(new THREE.Color(palette.infected))],
-        ["uRedHi", new THREE.Uniform(new THREE.Color(palette.redText))],
+        ["uRedHi", new THREE.Uniform(new THREE.Color(palette.infected))],
       ]),
     });
   }

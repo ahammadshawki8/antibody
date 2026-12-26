@@ -63,7 +63,7 @@ function BlockedAttack({ event }: { event: EventOf<"attack.blocked"> }) {
       }),
     [event.family],
   );
-  const yMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.antibody).multiplyScalar(3), toneMapped: false, transparent: true }), []);
+  const yMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.antibody), toneMapped: false, transparent: true }), []);
   const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0) }), []);
   const grey = useMemo(() => new THREE.Color(palette.textLo), []);
   const hot = useMemo(() => new THREE.Color(palette.infected), []);

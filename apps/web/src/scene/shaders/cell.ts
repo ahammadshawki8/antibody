@@ -35,7 +35,7 @@ void main() {
   float ring = exp(-pow((r - uHit * 1.15) / 0.12, 2.0)) * hit;
   float hurt = 1.0 - clamp(uHurt, 0.0, 1.0);
   float tear = exp(-pow((r - uHurt * 1.3) / 0.2, 2.0)) * hurt;
-  vec3 col = uGold * uGold * pane * 1.25 + uGold * line * 0.5 * uShut;
+  vec3 col = uGold * pane * 0.6 + uGold * line * 0.5 * uShut;
   col += mix(uGuard, uGold, uShut) * (ring * 0.75 + hit * hit * (0.16 + 0.3 * rim));
   col += uGuard * line * (0.13 + 0.45 * uPoint) * (1.0 - uShut * 0.8);
   col += mix(uGuard, uGold, uShut) * uPoint * 0.1;

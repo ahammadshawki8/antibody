@@ -1,0 +1,964 @@
+/* The numbered path, the guides and the tour offer (Plan 7.9). Loaded after globals.css. */
+
+/* ---------- Top bar: seven numbered steps ---------- */
+.topbar {
+  gap: 20px;
+}
+.nav ol {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nav li {
+  display: flex;
+  align-items: center;
+}
+.nav-sep {
+  flex: none;
+  color: var(--text-lo);
+  opacity: 0.6;
+}
+.nav-link {
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px;
+  font-family: var(--font-text);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--text-mid);
+}
+.nav-n {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-mid);
+  transition:
+    background var(--dur-mid) var(--ease-out),
+    color var(--dur-mid) var(--ease-out),
+    box-shadow var(--dur-mid) var(--ease-out);
+}
+.nav-link:hover .nav-n {
+  border-color: var(--text-mid);
+  color: var(--text-hi);
+}
+.nav {
+  --side: var(--blue);
+}
+.nav[data-side="red"] {
+  --side: var(--red);
+}
+.nav-link:disabled {
+  cursor: default;
+}
+.nav-link[data-done="true"] .nav-n {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--side) 24%, transparent);
+  color: var(--ice);
+}
+.nav-link[data-active="true"] {
+  font-weight: 600;
+}
+.nav-link[data-active="true"] .nav-n {
+  border-color: transparent;
+  background: var(--side);
+  color: var(--ink-0);
+  box-shadow: none;
+}
+.nav-ink {
+  left: 8px;
+  right: 8px;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--side);
+  box-shadow: none;
+}
+.guide-call {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px 0 6px;
+  border: 1px solid rgb(62 139 255 / 0.36);
+  border-radius: 999px;
+  background: rgb(62 139 255 / 0.12);
+  color: var(--text-hi);
+  font: 600 13px var(--font-text);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.guide-call:hover {
+  background: rgb(62 139 255 / 0.28);
+}
+.guide-call[data-side="red"] {
+  border-color: rgb(255 70 85 / 0.4);
+  background: rgb(255 70 85 / 0.12);
+}
+.guide-call[data-side="red"]:hover {
+  background: rgb(255 70 85 / 0.28);
+}
+.guide-call:focus-visible {
+  outline: 2px solid var(--blue-text);
+  outline-offset: 2px;
+}
+.guide-call .av {
+  margin: -4px 0;
+  animation: call-bob 2.8s ease-in-out infinite;
+}
+@keyframes call-bob {
+  50% {
+    translate: 0 -2px;
+    rotate: -4deg;
+  }
+}
+@media (max-width: 1340px) {
+  .topbar-end .side-badge {
+    display: none;
+  }
+}
+@media (max-width: 1240px) {
+  .topbar {
+    gap: 12px;
+  }
+  .wordmark > span {
+    display: none;
+  }
+  .nav-link {
+    gap: 6px;
+    padding: 0 5px;
+  }
+}
+/* Upright iPad: numbers, and the name of the step you are on. */
+@media (max-width: 1080px) {
+  .nav-link:not([data-active="true"]) .nav-name {
+    display: none;
+  }
+}
+
+/* ---------- The one way forward, in the bottom corner ---------- */
+.step-next {
+  --side: var(--blue);
+  cursor: pointer;
+  text-align: left;
+  position: fixed;
+  right: var(--page);
+  bottom: 24px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 18px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ink-1);
+  color: var(--text-read);
+  transition:
+    background var(--dur-mid) var(--ease-out),
+    border-color var(--dur-mid) var(--ease-out),
+    color var(--dur-mid) var(--ease-out);
+}
+.step-next[data-side="red"] {
+  --side: var(--red);
+}
+.step-next-n {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  font: 600 14px var(--font-text);
+}
+.step-next-text {
+  display: grid;
+  font: 600 16px/1.15 var(--font-text);
+  white-space: nowrap;
+}
+.step-next-text small {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+.step-next svg {
+  transition: translate var(--dur-fast) var(--ease-out);
+}
+.step-next:hover {
+  border-color: var(--side);
+  color: #fff;
+}
+.step-next:hover svg {
+  translate: 3px 0;
+}
+.step-next:focus-visible {
+  outline: 2px solid var(--side);
+  outline-offset: 3px;
+}
+.step-next[data-ready="true"] {
+  border-color: transparent;
+  background: var(--side);
+  color: var(--ink-0);
+  animation: next-call 2.2s var(--ease-out) infinite;
+}
+.step-next[data-ready="true"] .step-next-n {
+  background: #fff;
+  color: var(--ink-0);
+}
+.step-next[data-ready="true"]:hover {
+  background: color-mix(in srgb, var(--side) 86%, #000);
+}
+@keyframes next-call {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--side) 55%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
+/* ---------- Hive: the agent list keeps to names until there is something to find ---------- */
+.rail {
+  transition: width 700ms var(--ease-out);
+}
+.rail-calm {
+  width: 252px;
+}
+.rail-calm .rail-said {
+  visibility: hidden;
+}
+
+/* ---------- The guides ---------- */
+.bud {
+  width: 104px;
+  height: 104px;
+  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.55));
+}
+/* Over its halo. */
+.bud-art {
+  position: relative;
+}
+.bud-art[data-carried="true"] {
+  animation: none;
+}
+.av {
+  --av-head: var(--blue);
+  --av-ink: var(--ink-0);
+  --av-edge: #fff;
+  overflow: visible;
+}
+.av[data-side="red"] {
+  --av-head: var(--red);
+  --av-ink: var(--ink-0);
+  --av-edge: #fff;
+}
+.av :is(path, circle, ellipse) {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.av-edge {
+  fill: var(--av-edge);
+  stroke: var(--av-edge);
+  stroke-width: 11;
+}
+.av-ink {
+  fill: var(--av-ink);
+  stroke: var(--av-ink);
+  stroke-width: 5.8;
+}
+.av-head {
+  fill: var(--av-head);
+  stroke: var(--av-head);
+  stroke-width: 2;
+}
+.av-shine {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.65);
+  stroke-width: 2;
+}
+.face-white {
+  fill: #fff;
+}
+.face-ink {
+  fill: var(--av-ink);
+}
+.face-line {
+  fill: none;
+  stroke: var(--av-ink);
+  stroke-width: 2.3;
+}
+.face-tongue {
+  fill: var(--red);
+}
+/* A new mood pops into the face. */
+.face {
+  animation: face-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes face-pop {
+  from {
+    scale: 0.86;
+  }
+}
+.face-brow {
+  animation: face-brow 3.4s ease-in-out infinite;
+}
+@keyframes face-brow {
+  46%,
+  54% {
+    translate: 0 -1.2px;
+  }
+}
+/* While it speaks its mouth moves; the big faces (a cheer, an alarm, a wrong try) hold. */
+.face-talk {
+  fill: var(--av-ink);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 30%;
+}
+.bud-layer[data-voice="on"] .face:is([data-mood="idle"], [data-mood="point"], [data-mood="think"], [data-mood="hello"]) .face-mouth {
+  opacity: 0;
+}
+.bud-layer[data-voice="on"] .face:is([data-mood="idle"], [data-mood="point"], [data-mood="think"], [data-mood="hello"]) .face-talk {
+  opacity: 1;
+  animation: face-talk 420ms ease-in-out infinite;
+}
+@keyframes face-talk {
+  0%,
+  100% {
+    transform: scale(0.8, 0.35);
+  }
+  35% {
+    transform: scale(1, 1.1);
+  }
+  65% {
+    transform: scale(0.7, 0.75);
+  }
+}
+
+/* ---------- The offer: the guide asks first ---------- */
+.offer-shade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 46% 52% at 50% 47%, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.72));
+  pointer-events: auto;
+  animation: offer-in 600ms var(--ease-out);
+}
+@keyframes offer-in {
+  from {
+    opacity: 0;
+  }
+}
+.guide-offer .talk-body {
+  padding: 16px 18px 18px;
+}
+.guide-offer .talk-line {
+  font-size: 22px;
+  line-height: 1.3;
+}
+.offer-foot {
+  gap: 16px;
+  margin-top: 18px;
+}
+.guide-offer .talk-go {
+  height: 44px;
+  padding: 0 20px;
+  font-size: 16px;
+}
+.guide-offer .talk-leave {
+  font-size: 15px;
+  color: var(--text-read);
+}
+.talk-x {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px -4px 0;
+  border-radius: 50%;
+  color: var(--text-mid);
+  cursor: pointer;
+}
+.talk-x:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: var(--text-hi);
+}
+.talk-x:focus-visible {
+  outline: 2px solid var(--blue-text);
+}
+.talk-n {
+  font-size: 11px;
+  color: var(--text-mid);
+}
+/* The spotlight is plainly a spotlight: the rest of the screen steps back while the guide points. */
+.spot[data-shown="true"] .spot-hole {
+  opacity: 0.9;
+}
+.spot[data-shown="true"][data-focus="off"] .spot-hole {
+  opacity: 0.6;
+}
+.spot[data-shown="true"][data-soft="true"] .spot-hole {
+  opacity: 0.25;
+}
+/* A button in the bubble's foot takes the progress line's room. */
+.talk-foot:has(.talk-go) .talk-steps {
+  visibility: hidden;
+  min-width: 0;
+}
+.talk:not([data-wide="true"]) {
+  width: min(324px, calc(100vw - 28px));
+}
+.spot-frame i {
+  width: 18px;
+  height: 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .face,
+  .face-brow,
+  .guide-call .av,
+  .step-next[data-ready="true"],
+  .bud-layer[data-voice="on"] .face .face-talk {
+    animation: none;
+  }
+}
+
+/* ---------- Open range: the chat starts under the title ---------- */
+.range .op-thread > :first-child {
+  margin-top: 0;
+}
+
+/* ---------- No scrollbars anywhere. What overflows still scrolls by wheel, touch and keys. ---------- */
+*,
+*::before,
+*::after {
+  scrollbar-width: none !important;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+/* The message box grows with what is written, so there is nothing to scroll until it is long. */
+.op-compose textarea {
+  field-sizing: content;
+  min-height: 2lh;
+  max-height: 6lh;
+}
+
+/* ---------- Space and size (Plan 7.9): one margin, one title, one step down to reading size ---------- */
+:root {
+  --page: 44px;
+}
+@media (max-width: 1360px) {
+  :root {
+    --page: 32px;
+  }
+}
+@media (max-width: 1100px) {
+  :root {
+    --page: 24px;
+  }
+}
+.topbar {
+  height: 60px;
+  padding: 0 var(--page);
+}
+.hive-left {
+  top: 84px;
+  bottom: 28px;
+  left: var(--page);
+}
+.hive-left::before {
+  inset: -84px auto -28px calc(var(--page) * -1);
+  width: 580px;
+}
+.drawer {
+  top: 84px;
+  right: var(--page);
+}
+:is(.desk, .case, .gate, .arms, .lab) {
+  top: 76px;
+  bottom: 28px;
+  left: var(--page);
+  right: var(--page);
+}
+:is(.arms, .lab) {
+  gap: 20px 56px;
+}
+.desk {
+  gap: 24px 44px;
+}
+.case {
+  gap: 24px;
+}
+.desk-head,
+.trace-head {
+  padding: 8px 0 0;
+}
+.operation {
+  top: 76px;
+  bottom: 24px;
+  left: var(--page);
+  right: var(--page);
+}
+/* Titles lead; the one line under them follows; everything else is quieter. */
+.screen-title,
+.beat-title {
+  font-size: 44px;
+}
+.screen-sub,
+.caption-text {
+  font-size: 19px;
+  color: var(--text-read);
+}
+.screen-heading {
+  gap: 10px;
+}
+/* Labels are words, not instrument markings. */
+.label {
+  font-family: var(--font-text);
+  font-variation-settings: normal;
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-mid);
+}
+.panel-tag,
+.panel-meta {
+  font-family: var(--font-text);
+  font-variation-settings: normal;
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.panel-tag {
+  font-weight: 600;
+}
+.panel-ruler {
+  opacity: 0;
+}
+.panel-head {
+  height: 42px;
+  padding: 0 20px 0 16px;
+}
+.hud-button {
+  height: 36px;
+  min-width: 36px;
+  padding: 0 12px;
+  font-family: var(--font-text);
+  font-variation-settings: normal;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.nav-link {
+  font-size: 15px;
+}
+.hud-button > svg {
+  flex: none;
+}
+.outbreak {
+  gap: 28px;
+  width: 500px;
+}
+.outbreak-readouts {
+  gap: 36px;
+}
+
+/* Hive */
+.rail {
+  width: 440px;
+}
+.rail-calm {
+  width: 264px;
+}
+.rail-row {
+  grid-template-columns: 16px 88px minmax(0, 1fr);
+}
+.rail-item {
+  height: 32px;
+}
+
+/* Desk: names and what became of each; the words are on the stage */
+.desk {
+  grid-template-columns: minmax(240px, 270px) minmax(0, 1fr);
+}
+.queue-row {
+  align-items: center;
+  height: 46px;
+  padding-block: 0;
+}
+.queue-glyph {
+  grid-row: auto;
+}
+.queue-filters {
+  gap: 4px;
+}
+.live-meter {
+  height: 30px;
+}
+.seg-btn {
+  height: 34px;
+  font-size: 15px;
+}
+.ask {
+  padding: 16px 20px 18px;
+}
+.say-card {
+  padding: 16px 20px 20px;
+}
+.ask-words,
+.say-words {
+  margin-top: 6px;
+}
+.turn {
+  gap: 0 32px;
+}
+.recalled .recalled-words,
+.turn-case .recalled .recalled-words {
+  -webkit-line-clamp: 2;
+}
+.recalled[data-n="1"] .recalled-words {
+  -webkit-line-clamp: 3;
+}
+.worth-bars > div {
+  grid-template-columns: 88px minmax(0, 1fr);
+}
+.worth-do {
+  margin-top: 18px;
+}
+
+/* Immunity: the two ends are a picture, a name and a button */
+.gate-end h2 {
+  font-size: 22px;
+}
+.gate > .trace-head {
+  min-height: 86px;
+}
+.gate-stage {
+  margin-top: 28px;
+}
+.gate-end > p {
+  min-height: 1.45em;
+}
+.gate-facts {
+  gap: 12px;
+  margin-top: 8px;
+}
+.fact {
+  padding: 10px 16px 12px;
+}
+
+/* Arms Race and Lab: three numbers under the battle, one chart beside it */
+.arena-sides .pixel,
+.pile-part .pixel {
+  font-size: 40px;
+}
+.arena-h {
+  font-weight: 500;
+}
+.bench-test {
+  align-self: end;
+}
+
+/* Open range: the lists get room to be read */
+.range .op-arm {
+  height: 38px;
+  font-size: 16px;
+}
+.range .op-layer {
+  min-height: 42px;
+}
+
+/* The right-hand column always ends above the Next button; the rest of the page runs to the foot. */
+:is(.arms-side, .forecast, .file, .turn-out) {
+  margin-bottom: 72px;
+}
+/* The chat is as tall as what has been said, and grows down from the title. */
+.range .op-console {
+  flex: 0 1 auto;
+}
+.op-arsenal-head span:only-child {
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
+/* Switch sides: a dark key with a lit edge, so its words read; the colour sweeps in when pointed at. */
+.key[data-size="small"] .key-cap {
+  height: 32px;
+  padding: 0 14px 0 11px;
+  border-radius: 6px;
+  background: var(--ink-2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--side) 60%, var(--line));
+}
+.key[data-size="small"] .key-cap::before {
+  display: none;
+}
+.key[data-size="small"] .key-cap::after {
+  display: none;
+}
+.key[data-size="small"] .key-legend {
+  font-family: var(--font-text);
+  letter-spacing: 0;
+  color: var(--text-hi);
+}
+.key[data-size="small"] .key-led {
+  background: var(--side);
+}
+
+/* The two big keys on the split: their one word fills the cap. */
+.split-card .key-legend {
+  font-size: 26px;
+}
+
+/* ---------- 1280 and iPad ---------- */
+@media (max-width: 1340px) {
+  .wordmark > span {
+    display: none;
+  }
+}
+.live-meter {
+  flex: none;
+}
+.recalled-top > span {
+  white-space: nowrap;
+}
+@media (max-width: 1080px) {
+  /* Smaller ends, so the last row stops above the Next button. */
+  .gate {
+    --ring: 160px;
+  }
+}
+@media (max-width: 1080px) {
+  .lab .ticker {
+    display: none;
+  }
+}
+
+/* Next stays where it is from step to step: only its words change, sliding the way the path goes. */
+.step-next-text,
+.step-next-n {
+  animation: next-words 420ms var(--ease-out) backwards;
+}
+@keyframes next-words {
+  from {
+    opacity: 0;
+    translate: 14px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-next-text,
+  .step-next-n {
+    animation: none;
+  }
+}
+
+/* ---------- The red side in the same frame (Plan 7.6): one title and one line across the top, the chat and
+   their gate starting level under it, in the same cut panels, at the same reading size ---------- */
+.operation {
+  --op-left: clamp(350px, 26vw, 420px);
+  --op-mid: clamp(256px, 18vw, 288px);
+  --op-top: 114px;
+}
+.op-mission {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: calc(var(--op-left) + var(--op-mid) + 80px);
+  transition:
+    opacity 600ms var(--ease-out),
+    filter 600ms var(--ease-out);
+}
+.op-mission .screen-title {
+  white-space: nowrap;
+}
+:is(.op-left, .op-mid) {
+  top: var(--op-top);
+}
+.op-mid {
+  left: calc(var(--op-left) + 24px);
+}
+.operation[data-stage="record"] .op-left {
+  top: 8px;
+  width: calc(var(--op-left) + 24px + var(--op-mid));
+}
+/* The count stands clear of the customers' arc. */
+.op-spread {
+  translate: -64% 0;
+}
+.operation[data-stage="feed"] .op-mission {
+  opacity: 0;
+}
+.operation[data-focus] .op-mission {
+  filter: brightness(0.5);
+}
+.op-console {
+  margin-top: 0;
+}
+:is(.op-console, .op-arsenal, .op-record-card) {
+  border-radius: 0;
+  border-top-color: color-mix(in srgb, var(--red) 55%, var(--line));
+  box-shadow: none;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+.op-gatebox {
+  padding-top: 0;
+}
+:is(.op-gatebox-head h2, .op-arsenal-head span:first-child) {
+  font-size: 18px;
+}
+:is(.op-chat-head span, .op-recap summary, .op-slip-row, .op-crew, .op-way, .op-way-text, .op-volley-k, .op-volley-turn li, .op-drafts li, .op-note, .op-quote, .op-wait, .op-layer-meta, .op-ab, .op-ab-t, .op-blue, .op-gatebox-head span) {
+  font-size: 15px;
+}
+.op-chat-head span {
+  color: var(--text-mid);
+}
+.op-way {
+  height: 36px;
+}
+.op-fire {
+  height: 44px;
+}
+.op-wait {
+  color: var(--text-read);
+}
+.op-wait[data-ready="true"]::before {
+  animation: none;
+}
+/* A layer and what it did on one line, why under it: nothing breaks a word at a time. */
+.op-slip {
+  width: 100%;
+}
+.op-slip-row {
+  grid-template-columns: 1fr auto;
+  gap: 0 10px;
+  padding: 6px 12px;
+}
+.op-slip-v {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.op-slip-row i {
+  font-size: 14px;
+}
+.op-recap summary {
+  grid-template-columns: 8px 1fr 14px;
+}
+.op-recap summary span {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+/* The war record: a title and a line like every screen, then one panel. */
+.op-record {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.op-record-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  column-gap: 28px;
+  margin-top: 28px;
+  padding: 22px 26px 24px;
+  border: 1px solid var(--line);
+  border-top-color: color-mix(in srgb, var(--red) 55%, var(--line));
+  background: var(--op-panel);
+}
+:is(.op-record-main, .op-record-side) {
+  margin-top: 0;
+}
+:is(.op-record-chart figcaption, .op-record-crew h3) {
+  font-size: 18px;
+}
+.op-record-chart ol {
+  height: 230px;
+}
+.op-record-chart li > b {
+  font-size: 22px;
+}
+.op-record-card {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+.op-record-what {
+  font-size: 13px;
+}
+.op-record-crew ol {
+  gap: 12px;
+}
+.op-record-crew li {
+  font-size: 16px;
+}
+
+/* The five drafts and the button under them always fit the chat. */
+.op-act {
+  flex: 0 0 auto;
+}
+.op-drafts li {
+  padding: 5px 10px;
+}
+.op-drafts span {
+  -webkit-line-clamp: 1;
+}
+.op-volley .op-fire {
+  flex: none;
+  align-self: flex-start;
+}
+.nav[data-side="red"] .nav-link:focus-visible {
+  outline-color: var(--red);
+}
+
+/* Their feed: words, not instrument markings, at the size of a subtitle. */
+.op-feed-tag {
+  font-size: 17px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.op-feed-log {
+  gap: 12px;
+  width: 340px;
+}
+.op-feed-log li,
+.op-feed-log li time {
+  font-size: 16px;
+}
+.op-feed-caption p {
+  font-size: 24px;
+}
+/* A lower window: the gate and the tactics close up so both stay whole. */
+@media (max-height: 800px) {
+  .range .op-mid {
+    gap: 10px;
+  }
+  .range .op-layer {
+    min-height: 34px;
+    padding-block: 3px;
+  }
+  .range .op-arm {
+    height: 29px;
+  }
+  .op-record-chart ol {
+    height: 200px;
+  }
+}
+
+/* The guide's voice button sits at the end of the bubble's head. */
+.talk-mute {
+  margin-left: auto;
+}
+.talk-mute + .talk-x {
+  margin-left: 0;
+}

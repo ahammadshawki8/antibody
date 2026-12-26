@@ -1,56 +1,20 @@
 /**
- * The Antibody mark: a Y-shaped antibody in a hex cell, drawn on the same pixel grid as the Departure Mono
- * name beside it (one cell is one of the font's pixels, an eleventh of its size), so its strokes are the
- * letters' strokes and its rows line up with theirs. `#` is the cell wall, `y` the antibody, `w` the inside.
+ * The Antibody mark: one cell of the Hive, solid blue, with the antibody's Y cut out of it. One shape and one
+ * colour, so it holds from the title down to a browser tab. `app/icon.svg` and `favicon.ico` are the same drawing.
  */
-export const MARK = [
-  "....###....",
-  "..##www##..",
-  "##wywwwyw##",
-  "#wwwywywww#",
-  "#wwwwywwww#",
-  "#wwwwywwww#",
-  "#wwwwywwww#",
-  "##wwwywww##",
-  "..##www##..",
-  "....###....",
-];
+export const MARK = {
+  width: 24,
+  height: 22,
+  cell: "M7 2.5h10l5 8.5-5 8.5H7L2 11z",
+  y: "M7.9 6.6 12 11.4l4.1-4.8M12 11.4v5.2",
+};
 
-/** Horizontal runs of one kind of cell, so the mark is a handful of rects rather than one per cell. */
-const runs = (kind: string) =>
-  MARK.flatMap((row, y) => {
-    const out: { x: number; y: number; w: number }[] = [];
-    for (let x = 0; x < row.length; x++) {
-      if (row[x] !== kind) continue;
-      const start = x;
-      while (row[x + 1] === kind) x++;
-      out.push({ x: start, y, w: x - start + 1 });
-    }
-    return out;
-  });
-const WALL = runs("#");
-const BODY = runs("y");
-const INSIDE = runs("w");
-
-/** `unit` is the size of one cell in CSS pixels; the title sizes it in ems instead (`.film-title-h svg`). */
-export function BrandMark({ unit = 2 }: { unit?: number }) {
+/** `size` is its height in CSS pixels; the title sizes it in ems instead (`.film-title-h svg`). */
+export function BrandMark({ size = 22 }: { size?: number }) {
   return (
-    <svg className="brand-mark" width={11 * unit} height={10 * unit} viewBox="0 0 11 10" shapeRendering="crispEdges" aria-hidden>
-      <g fill="var(--blue)" fillOpacity="0.14">
-        {INSIDE.map((r) => (
-          <rect key={`${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} />
-        ))}
-      </g>
-      <g fill="var(--blue)">
-        {WALL.map((r) => (
-          <rect key={`${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} />
-        ))}
-      </g>
-      <g fill="var(--ice)">
-        {BODY.map((r) => (
-          <rect key={`${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} />
-        ))}
-      </g>
+    <svg className="brand-mark" width={(size * MARK.width) / MARK.height} height={size} viewBox={`0 0 ${MARK.width} ${MARK.height}`} fill="none" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
+      <path d={MARK.cell} fill="var(--blue)" stroke="var(--blue)" strokeWidth={3} />
+      <path d={MARK.y} stroke="var(--ink-0)" strokeWidth={2.8} />
     </svg>
   );
 }

@@ -36,7 +36,7 @@ const fwd = new THREE.Vector3();
 const eye = new THREE.Vector3();
 const heart = new THREE.Vector3();
 
-/** The middle of an agent's crystal. */
+/** The middle of an agent's piece. */
 export const agentHeart = (id: string, out: THREE.Vector3) => {
   const [x, , z] = agentPosition(id);
   return out.set(x, 0.2 + totemHeight(ROLE.get(id) ?? "triage") * 0.5, z);

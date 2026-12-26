@@ -21,7 +21,7 @@ void main() {
   float w = mix(0.012, 0.03, out1) * uThin;
   float front = exp(-pow((d - r) / w, 2.0));
   float wake = pow(smoothstep(r - w * 9.0, r, d), 2.0) * step(d, r);
-  float a = (front * 0.8 + wake * 0.16) * pow(1.0 - uAge, 1.3);
+  float a = (front * 0.8 + wake * 0.04) * pow(1.0 - uAge, 1.3);
   if (a < 0.004) discard;
   // Kept under full white: the film grain turns anything brighter into black specks.
   gl_FragColor = vec4(min(uColor * a, vec3(0.82)), 1.0);

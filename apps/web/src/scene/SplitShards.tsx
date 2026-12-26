@@ -7,8 +7,8 @@ import { palette } from "@/lib/palette";
 import { HIVE_RADIUS, SQRT3, agentPosition } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
 import { splitView } from "@/lib/side";
-import { totemGeometry } from "./geometries";
-import { glassNormalMap } from "./textures";
+import { pieceGeometry, pieceOutline, type Piece } from "./geometries";
+import { studioPiece } from "./shaders/studio";
 
 const COUNT = 18;
 const hub = new THREE.Vector3();
@@ -16,9 +16,10 @@ const hub = new THREE.Vector3();
 const GATHER_S = 1.6;
 
 /**
- * At the split the dark outside the Hive fills with attackers (Plan 7.4): a loose swarm of shards on the
+ * At the split the dark outside the Hive fills with attackers (Plan 7.4): a loose swarm of red pieces on the
  * red half, beyond the boundary on the side the attacker datapack waits. Only there, only then.
  */
+const ARMY: Piece[] = ["knight", "pawn", "rook", "queen", "pawn", "bishop", "pawn"];
 export function SplitShards() {
   const group = useRef<THREE.Group>(null);
   const seen = useRef<number | null>(null);
@@ -44,20 +45,9 @@ export function SplitShards() {
       };
     });
   }, []);
-  const { mat, edges, edgeMat } = useMemo(
+  const { mat, edgeMat } = useMemo(
     () => ({
-      mat: new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#5c1228"),
-        roughness: 0.22,
-        metalness: 0.8,
-        envMapIntensity: 1.6,
-        normalMap: glassNormalMap(),
-        normalScale: new THREE.Vector2(0.3, 0.3),
-        emissive: new THREE.Color(palette.infected),
-        emissiveIntensity: 0.14,
-        flatShading: true,
-      }),
-      edges: new THREE.EdgesGeometry(totemGeometry("attacker"), 18),
+      mat: studioPiece(palette.infected, 2.4),
       edgeMat: new THREE.LineBasicMaterial({ color: new THREE.Color(palette.infected), transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }),
     }),
     [],
@@ -92,15 +82,14 @@ export function SplitShards() {
       child.position.set(s.at.x, s.at.y - (1 - grow) * 2.5 + Math.sin(now * 0.7 + s.phase) * 0.18, s.at.z);
       child.rotation.set(s.tilt, s.phase + now * s.spin, s.tilt * 0.5);
     });
-    mat.emissiveIntensity = 0.12 + 0.04 * Math.sin(now * 1.3);
   });
 
   return (
     <group ref={group} visible={false}>
       {shards.map((_, i) => (
         <group key={i}>
-          <mesh geometry={totemGeometry("attacker")} material={mat} />
-          <lineSegments geometry={edges} material={edgeMat} />
+          <mesh geometry={pieceGeometry(ARMY[i % ARMY.length]!)} material={mat} />
+          <lineSegments geometry={pieceOutline(ARMY[i % ARMY.length]!)} material={edgeMat} />
         </group>
       ))}
     </group>

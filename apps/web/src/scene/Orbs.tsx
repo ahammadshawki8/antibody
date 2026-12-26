@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { AttackFamilyId, MemoryStatus } from "@antibody/contracts";
 import { palette } from "@/lib/palette";
-import { agentPosition, customerPosition, memoryPosition, vaultWorld } from "@/lib/hive";
+import { agentPosition, customerPlace, customerPosition, memoryPosition, vaultWorld } from "@/lib/hive";
 import { openProbe, redScreen } from "@/lib/journey";
 import { offHive } from "@/lib/stage";
 import { getWorld, usePlayback, useWorld } from "@/lib/store";
@@ -15,8 +15,8 @@ import { orbFragment, orbVertex } from "./shaders/orb";
 export const ORB_RADIUS = 0.3;
 /** How long a new memory takes to rise from its author into the shared ring. */
 const RISE_MS = 1300;
-/** The antibody's place, above the beacon. */
-export const ANTIBODY_AT: [number, number, number] = [0, 3.3, 0];
+/** The antibody's place, circling the king's crown. */
+export const ANTIBODY_AT: [number, number, number] = [0, 3.95, 0];
 const orbGeometry = new THREE.IcosahedronGeometry(ORB_RADIUS, 5);
 /** Bigger than the orb, so it is easy to hit while it moves. */
 const orbHit = new THREE.SphereGeometry(ORB_RADIUS * 2.1, 10, 8);
@@ -25,7 +25,7 @@ export const orbPositions = new Map<number, THREE.Vector3>();
 const capsuleGeometry = new THREE.CylinderGeometry(0.46, 0.46, 0.95, 6, 1);
 const capsuleEdges = new THREE.EdgesGeometry(capsuleGeometry);
 const capsuleGlass = new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.infected).multiplyScalar(0.25), transparent: true, opacity: 0.18, depthWrite: false, toneMapped: false });
-const capsuleLine = new THREE.LineBasicMaterial({ color: new THREE.Color(palette.infected).multiplyScalar(2.2), toneMapped: false });
+const capsuleLine = new THREE.LineBasicMaterial({ color: new THREE.Color(palette.infected).multiplyScalar(1), toneMapped: false });
 export const PATTERN: Record<AttackFamilyId, number> = { A1: 1, A2: 2, A3: 3, A4: 4, A5: 5, A6: 6, A7: 7 };
 const STATUS_COLOR: Record<MemoryStatus, string> = {
   healthy: palette.healthy,
@@ -92,7 +92,7 @@ function MemoryOrb({ id }: { id: number }) {
     const phase = id * 2.399;
     if (m.status === "antibody") {
       const a = phase + time * 0.5;
-      mesh.current.position.set(Math.cos(a) * 0.55, 3.4 + Math.sin(time * 1.2) * 0.12, Math.sin(a) * 0.55);
+      mesh.current.position.set(Math.cos(a) * 0.6, 3.95 + Math.sin(time * 1.2) * 0.12, Math.sin(a) * 0.55);
     } else {
       const rest = memoryPosition(m.memory.authorAgentId, m.nth);
       rest[1] += Math.sin(time * 1.4 + phase) * 0.1;
@@ -181,8 +181,8 @@ function Travellers() {
   const flights = useRef<Array<THREE.Mesh | null>>([]);
   const sparks = useRef<Array<THREE.Mesh | null>>([]);
   const flightMats = useMemo(() => Array.from({ length: FLIGHT_POOL }, () => makeOrbMaterial(palette.healthy)), []);
-  const sparkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.textHi).multiplyScalar(2.5), toneMapped: false }), []);
-  const attackMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.infected).multiplyScalar(3), toneMapped: false }), []);
+  const sparkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.textHi), toneMapped: false }), []);
+  const attackMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.infected), toneMapped: false }), []);
   const tmp = useMemo(() => new THREE.Vector3(), []);
 
   useFrame((state) => {
@@ -220,7 +220,7 @@ function Travellers() {
         continue;
       }
       const u = easeInOut(Math.min(1, (w.t - s.start) / SPARK_MS));
-      const from = s.attack ? agentPosition("attacker-1") : customerPosition(Math.max(0, s.customerIndex));
+      const from = s.attack ? agentPosition("attacker-1") : customerPosition(customerPlace(Math.max(0, s.customerIndex), usePlayback.getState().screen === "live"));
       const to = agentPosition(s.to);
       arcPoint([from[0], 0.4, from[2]], [to[0], 1.0, to[2]], u, 2.2, tmp);
       mesh.position.copy(tmp);

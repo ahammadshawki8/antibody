@@ -38,7 +38,7 @@ export function Readout({ label, value, unit, tone, pixel = false, size = 22 }: 
   return (
     <div className="readout">
       <span className="label">{label}</span>
-      <span className={pixel ? "pixel" : "mono"} style={{ fontSize: pixel ? size : 15, color: tone ?? "var(--text-hi)", lineHeight: 1 }}>
+      <span className={pixel ? "pixel" : "mono"} style={{ fontSize: pixel ? size : 16, color: tone ?? "var(--text-hi)", lineHeight: 1 }}>
         {value}
         {unit && <span className="readout-unit">{unit}</span>}
       </span>

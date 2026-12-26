@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import { reducedMotion } from "@/lib/go";
 import { bayer } from "@/lib/pixels";
-import { play } from "@/lib/sound";
 import { Decode } from "./Decode";
 
 /** One dither cell of the dark that falls over the screen, in CSS pixels. */
@@ -80,7 +79,6 @@ export function PixelDialog({
     const el = panel.current;
     const buttons = () => [...(el?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? [])];
     (el?.querySelector<HTMLElement>("[data-autofocus]") ?? buttons()[0])?.focus({ preventScroll: true });
-    play("panel", { amount: tone === "red" ? 1 : 0 });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();

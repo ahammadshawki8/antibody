@@ -7,12 +7,12 @@ import type { FilmBeat } from "./shift";
 
 /**
  * The opening film, "The Drop" (Plan 7.4), as one clock in milliseconds from its first frame. The
- * scene and the words over it both read this, so a drop lands on the frame its sound is heard.
+ * scene and the words over it both read this, so a drop lands on the same frame in both.
  */
 export const FILM = {
   /** The blue drop lets go of the dark... */
   fall: 1500,
-  /** ...and reaches the shared memory ring. */
+  /** ...and lands on the king's crown. */
   land: 2050,
   /** A red drop starts to form, in near silence. */
   lie: 4500,
@@ -42,19 +42,19 @@ export const RING_LEAD = 280;
 
 /** How fast a drop's ripple runs out across the floor, in world units a second. The floor shader uses the same. */
 export const RIPPLE_SPEED = 4;
-/** Where the drops fall: a fix Billing 3 saved, then the poisoned memory #42 that Account 1 saved. */
-export const BLUE_AT = memoryPosition("billing-3", 0);
+/** Where the drops fall: the first on the crown of the king, which is the shared memory; then the poisoned memory #42 that Account 1 saved, beside it. */
+export const BLUE_AT: [number, number, number] = [0, 3.5, 0];
 export const RED_AT = memoryPosition("account-1", 1);
-/** Height the drops hang at before they fall. */
-export const DROP_HEIGHT = 6.5;
+/** Height the drops hang above that before they fall. */
+export const DROP_HEIGHT = 5.4;
 
 const DEFENDERS = AGENTS.filter((a) => a.side === "defender").map((a) => a.id);
-/** No two crystals light on the same note: the ripple reaches them in turn, at least this far apart. */
+/** No two pieces light on the same note: the ripple reaches them in turn, at least this far apart. */
 const NOTE_GAP = 150;
 
 /**
- * When each crystal lights in the blue beat: as the ripple from the drop reaches it, nearest first. The
- * order is also the order of the chord's notes, so each agent keeps its note when it later goes sour.
+ * When each piece lights in the blue beat: as the ripple from the drop reaches it, nearest first. The
+ * order is the order they light in.
  */
 export const LIGHT: Array<{ id: string; at: number; note: number }> = (() => {
   const by = DEFENDERS.map((id) => {
@@ -73,7 +73,7 @@ export const LIGHT: Array<{ id: string; at: number; note: number }> = (() => {
 export const film = { start: null as number | null, skip: false };
 export const filmMs = () => (film.start === null ? -1 : performance.now() - film.start);
 
-/** How brightly the blue beat lights one crystal now, 0 to 1. */
+/** How brightly the blue beat lights one piece now, 0 to 1. */
 export function filmLight(id: string, ms: number): number {
   if (ms < FILM.land || ms > FILM.lie) return 0;
   const l = LIGHT.find((x) => x.id === id);

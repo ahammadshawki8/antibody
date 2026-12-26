@@ -3,7 +3,6 @@
 import { useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import type { ArmsRaceRound } from "@antibody/contracts";
-import { panAt, play } from "@/lib/sound";
 import { betLine, smooth } from "@/lib/sketch";
 import { emit } from "@/lib/tourBus";
 import { useBox } from "./charts";
@@ -52,10 +51,6 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
     const at = e.clientX - rect.left;
     return at > w0 + 5 ? never : clamp(Math.round(at / col + 1.5), 2, n);
   };
-  const point = (r: number, clientX: number) => {
-    if (r !== shown) play("bet", { pitch: r, pan: panAt(clientX) });
-    setHover(r);
-  };
   const choose = (r: number) => {
     setBet(r);
     setHover(null);
@@ -68,12 +63,11 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
     if (next === null) return;
     e.preventDefault();
     const r = clamp(next, 2, never);
-    play("bet", { pitch: r, pan: panAt(e.currentTarget.getBoundingClientRect().left + x(r)) });
     choose(r);
   };
 
   const call = (r: number) => (r >= never ? "Never" : `R${r}`);
-  const say = bet === null ? "Pick a round on the chart." : bet >= never ? "Your call: the attackers stay ahead for all 20 rounds." : `Your call: from round ${bet}, most attacks fail.`;
+  const say = bet === null ? "" : bet >= never ? "Your call: the attackers stay ahead for all 20 rounds." : `Your call: from round ${bet}, most attacks fail.`;
 
   return (
     <section className="forecast" aria-label="Your forecast">
@@ -160,12 +154,11 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 const r = roundAt(e);
-                point(r, e.clientX);
+                setHover(r);
               }}
-              onPointerMove={(e) => point(roundAt(e), e.clientX)}
+              onPointerMove={(e) => setHover(roundAt(e))}
               onPointerUp={(e) => {
                 const r = roundAt(e);
-                play("call", { pan: panAt(e.clientX) });
                 choose(r);
               }}
               onPointerLeave={() => setHover(null)}

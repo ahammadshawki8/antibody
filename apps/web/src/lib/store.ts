@@ -59,7 +59,7 @@ export function resetStory() {
 }
 
 /** The story only runs where you can watch it: the Hive and the Desk. Elsewhere it waits for you. */
-const WATCHABLE: Record<ScreenId, boolean> = { hive: true, desk: true, trace: false, immunity: false, arms: false, lab: false, sandbox: false, operation: false };
+const WATCHABLE: Record<ScreenId, boolean> = { hive: true, desk: true, trace: false, immunity: false, arms: false, lab: false, sandbox: false, operation: false, live: false };
 
 const RUSH_SPEED = 5;
 
@@ -135,7 +135,8 @@ function worldOf(s: Pick<PlaybackState, "t" | "lens" | "story">): World {
   const t = viewTime(s);
   const { found, intro } = useShift.getState();
   // Until someone traces it, the poisoned memory looks like any other. The opening film may show it.
-  const known = found || intro === "film";
+  // A connected system shows what Antibody knows, as soon as it knows it.
+  const known = found || intro === "film" || s.story.source === "live";
   if (!cache || cache.t !== t || cache.story !== s.story || cache.known !== known) cache = { t, story: s.story, known, world: deriveWorld(s.story.agents, s.story.events, t, known) };
   return cache.world;
 }

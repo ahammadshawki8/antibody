@@ -143,7 +143,7 @@ export function Heals({ children, delay }: { children: string; delay: number }) 
             if (well <= 0) {
               // Hot where it is still moving, then it settles into tissue that breathes.
               const breath = 0.5 + 0.5 * Math.sin(t * 2.2 + c.n * TAU);
-              const tone = mix(SICK, [86, 10, 40], 0.14 + 0.5 * c.n * (0.6 + 0.4 * breath));
+              const tone = mix(SICK, [60, 60, 64], 0.14 + 0.5 * c.n * (0.6 + 0.4 * breath));
               ctx.fillStyle = css(mix(tone, WHITE, 0.55 * (1 - clamp(ill / 0.6))));
               hex(ctx, c.x, c.y, size);
             } else {

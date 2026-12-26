@@ -1,89 +1,130 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { Volume2, VolumeX } from "lucide-react";
-import { useNavNotes } from "@/lib/nav";
-import { toggleSound, useSound } from "@/lib/sound";
-import { SIDES, useSide } from "@/lib/side";
-import { OpRail, RangeRail } from "@/components/operation/OpRail";
+import { Check, ChevronRight } from "lucide-react";
+import { useOperation } from "@/lib/operation";
+import { RED_STEPS, STEPS, openRedStep, redStepOf, useStepsDone } from "@/lib/steps";
+import { offerTour, useTour } from "@/lib/tour";
+import { BLUE_TOUR } from "@/lib/tours/blue";
+import { RED_TOUR } from "@/lib/tours/red";
+import { HeadIcon } from "@/components/tour/Avatar";
+import { SIDES, useSide, type Side } from "@/lib/side";
 import { BrandMark } from "./Brand";
 import { JourneyControls } from "./Journey";
-
-/** The seven screens from Plan 7.1, in story order. */
-export const SCREENS = [
-  { href: "/", label: "Hive" },
-  { href: "/desk", label: "Desk" },
-  { href: "/trace", label: "Trace" },
-  { href: "/immunity", label: "Immunity" },
-  { href: "/arms-race", label: "Arms Race" },
-  { href: "/lab", label: "Lab" },
-  { href: "/sandbox", label: "Open range" },
-] as const;
+import { PauseStory } from "./NextStep";
+import { LiveBar } from "@/components/live/LiveBar";
 
 export function TopBar() {
   const path = usePathname();
-  const notes = useNavNotes();
-  const sound = useSound((s) => s.on);
   const side = useSide((s) => s.side);
-  const callSign = useSide((s) => s.callSign);
-  // On a narrow window the tabs scroll, so the open one is kept in view.
-  const nav = useRef<HTMLElement>(null);
-  useEffect(() => {
-    nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [path]);
+  const brand = (
+    <Link href="/" className="wordmark" aria-label="Antibody home">
+      <BrandMark />
+      <span>Antibody</span>
+    </Link>
+  );
+  if (path === "/live") {
+    return (
+      <header className="topbar">
+        {brand}
+        <div className="topbar-end">
+          <LiveBar />
+        </div>
+      </header>
+    );
+  }
   return (
     <header className="topbar">
-      <Link href="/" className="wordmark" aria-label="Antibody home">
-        <BrandMark />
-        <span>Antibody</span>
-      </Link>
-      {path === "/operation" ? (
-        <OpRail />
-      ) : path === "/sandbox" && side === "red" ? (
-        <RangeRail />
-      ) : (
-      <nav ref={nav} className="nav" aria-label="Screens">
-        {SCREENS.map((s) => {
-          // A tab only speaks up when something is waiting behind it, and never about itself.
-          const note = path === s.href ? undefined : notes[s.href];
-          return (
-            <Link key={s.href} href={s.href} className="nav-link" data-active={path === s.href} aria-current={path === s.href ? "page" : undefined}>
-              {s.label}
-              {note && (
-                <motion.span
-                  key={note.text}
-                  className="nav-note"
-                  data-call={note.call}
-                  style={{ ["--tone" as string]: note.tone }}
-                  initial={{ opacity: 0, x: -6 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  <span>{note.text}</span>
-                </motion.span>
-              )}
-              {path === s.href && <motion.span layoutId="nav-ink" className="nav-ink" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
-            </Link>
-          );
-        })}
-      </nav>
-      )}
+      {brand}
+      {path === "/operation" || (path === "/sandbox" && side === "red") ? <RedSteps path={path} /> : <BlueSteps path={path} />}
       <div className="topbar-end">
         {side && (
           <span className="side-badge" data-side={side} title={`You are on the ${SIDES[side].team.toLowerCase()}`}>
             <i aria-hidden />
             {SIDES[side].team}
-            <b>{callSign}</b>
           </span>
         )}
+        {side && <GuideButton side={side} />}
         <JourneyControls />
-        <button type="button" className="hud-button sound-toggle" aria-pressed={sound} aria-label="Sound" title={sound ? "Turn sound off" : "Turn sound on"} data-active={sound} onClick={toggleSound}>
-          {sound ? <Volume2 size={14} /> : <VolumeX size={14} />}
-        </button>
+        {side && <PauseStory />}
       </div>
     </header>
+  );
+}
+
+/** What a step shows: its number (or a tick once done), its name, and the line under the open one. */
+function StepFace({ n, label, now, done }: { n: number; label: string; now: boolean; done: boolean }) {
+  return (
+    <>
+      <span className="nav-n">{done && !now ? <Check size={13} strokeWidth={3} aria-label="Done" /> : n}</span>
+      <span className="nav-name">{label}</span>
+      {now && <motion.span layoutId="nav-ink" className="nav-ink" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
+    </>
+  );
+}
+
+/** The blue side's path: each step is a screen. */
+function BlueSteps({ path }: { path: string }) {
+  const done = useStepsDone();
+  return (
+    <nav className="nav" aria-label="Steps">
+      <ol>
+        {STEPS.map((s, i) => {
+          const now = path === s.href;
+          return (
+            <li key={s.href}>
+              {i > 0 && <ChevronRight className="nav-sep" size={14} aria-hidden />}
+              <Link href={s.href} className="nav-link" data-active={now} data-done={done[i] && !now} aria-current={now ? "step" : undefined} title={s.does}>
+                <StepFace n={i + 1} label={s.label} now={now} done={done[i]!} />
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/** The red side's path: the operation's stages, then the Open range. On a tour the guide leads, so they only show. */
+function RedSteps({ path }: { path: string }) {
+  const router = useRouter();
+  const stage = useOperation((s) => s.stage);
+  const touring = useTour((s) => s.tour !== null);
+  const reached = redStepOf(stage);
+  const at = path === "/sandbox" ? RED_STEPS.length - 1 : reached;
+  return (
+    <nav className="nav" data-side="red" aria-label="Steps">
+      <ol>
+        {RED_STEPS.map((s, i) => {
+          const now = i === at;
+          const done = i < reached || (i === reached && stage === "record");
+          return (
+            <li key={s.label}>
+              {i > 0 && <ChevronRight className="nav-sep" size={14} aria-hidden />}
+              <button type="button" className="nav-link" data-active={now} data-done={done && !now} aria-current={now ? "step" : undefined} title={s.does} disabled={touring && !now} onClick={() => !now && router.push(openRedStep(i))}>
+                <StepFace n={i + 1} label={s.label} now={now} done={done} />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/** The side's guide, on call: its face in the bar. Pressing it brings the offer of a tour back. */
+function GuideButton({ side }: { side: Side }) {
+  const busy = useTour((s) => s.tour !== null || s.offer !== null);
+  const [hot, setHot] = useState(false);
+  if (busy) return null;
+  const tour = side === "blue" ? BLUE_TOUR : RED_TOUR;
+  return (
+    <button type="button" className="guide-call" data-side={side} onClick={() => offerTour(tour)} onPointerEnter={() => setHot(true)} onPointerLeave={() => setHot(false)}>
+      <HeadIcon side={side} mood={hot ? "hello" : "idle"} size={30} />
+      Tour
+    </button>
   );
 }

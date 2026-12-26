@@ -1,16 +1,15 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, animate, motion } from "motion/react";
 import { SHIFT_START, TITLE_UNTIL } from "@/lib/case";
-import { FILM, LIGHT, RING_LEAD, beatOf, film, filmMs, filmScreen, filmTimes } from "@/lib/film";
+import { FILM, RING_LEAD, beatOf, film, filmMs, filmScreen, filmTimes } from "@/lib/film";
 import { useShift } from "@/lib/shift";
 import { getWorld, usePlayback } from "@/lib/store";
 import { canDraw, reducedMotion } from "@/lib/go";
 import { hash } from "@/lib/pixels";
 import { leaveSide, loadSide, type Side } from "@/lib/side";
-import { panAt, play, sideDrones, waiting } from "@/lib/sound";
 import { BrandMark, MARK } from "./Brand";
 import { DECODE, NOISE } from "./Decode";
 import { Heals } from "./Cells";
@@ -23,8 +22,6 @@ import { loadJourney } from "@/lib/journey";
 const SCENE_MS = 2500;
 /** How long the Hive takes to heal back on the blue half once the seam has cut. */
 const HEAL_MS = 1200;
-/** How long the tension rises before the cut. */
-const RISER_MS = 1800;
 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
@@ -34,9 +31,7 @@ function toSplit(cut: boolean) {
   if (cut) {
     // Skipped, or never shown: straight to the split, the Hive already calm.
     usePlayback.setState({ lens: { t: SHIFT_START, until: TITLE_UNTIL } });
-    play("seam");
   }
-  sideDrones({ blue: 0.6, red: 0.6 });
   useShift.setState({ intro: "split", beat: "seam" });
 }
 
@@ -64,8 +59,10 @@ export function Intro({ home }: { home: boolean }) {
   // Every load of the platform starts from zero, so a page opened straight from its address starts at the
   // opening too: nothing is kept that it could pick up from.
   const router = useRouter();
+  const path = usePathname();
   useEffect(() => {
-    if (home || useShift.getState().intro !== "boot") return;
+    // A connected system has its own address: it opens there, and the story waits at home.
+    if (home || path === "/live" || useShift.getState().intro !== "boot") return;
     leaveSide();
     router.replace("/");
     // Once, for the page this visit opened on.
@@ -76,9 +73,15 @@ export function Intro({ home }: { home: boolean }) {
   useEffect(() => {
     const { intro } = useShift.getState();
     if (home || intro === "done" || intro === "boot") return;
+    if (path === "/live") {
+      // From the split to a connected system: home is the split again.
+      film.skip = true;
+      useShift.setState({ intro: "boot" });
+      return;
+    }
     useShift.setState({ intro: "done" });
     usePlayback.setState({ lens: null, playing: true });
-  }, [home]);
+  }, [home, path]);
 
   useEffect(() => {
     if (!home || intro !== "boot") return;
@@ -93,13 +96,6 @@ export function Intro({ home }: { home: boolean }) {
     const { story } = usePlayback.getState();
     const times = filmTimes(story);
     const born = performance.now();
-    const fired = new Set<string>();
-    const once = (key: string, fn: () => void) => {
-      if (fired.has(key)) return;
-      fired.add(key);
-      fn();
-    };
-    const sick = new Set<string>();
     let healed = false;
     let raf = 0;
     const frame = (now: number) => {
@@ -126,28 +122,6 @@ export function Intro({ home }: { home: boolean }) {
         usePlayback.setState({ lens: { t, until: x < 1 ? t : TITLE_UNTIL } });
         healed = x >= 1;
       }
-
-      // Its score.
-      if (ms >= FILM.fall) once("fall", () => play("fly", { pan: 0, dur: 0.55, pitch: 1.5 }));
-      if (ms >= FILM.land) once("land", () => play("drop", { pan: panAt(filmScreen.drop.x) }));
-      for (const l of LIGHT) if (ms >= l.at) once(l.id, () => play("note", { amount: l.note, pan: -0.5 + l.note / 7 }));
-      if (ms >= FILM.lie) once("lie", () => play("form"));
-      if (ms >= FILM.drop) once("drop", () => play("fly", { pan: 0, dur: 0.45, pitch: 0.7 }));
-      if (ms >= FILM.hit) once("hit", () => play("drop", { amount: 1, pan: panAt(filmScreen.drop.x) }));
-      if (ms >= FILM.hit && ms < FILM.cut) {
-        // Every crystal that clouds plays its own note again, gone sour.
-        for (const [id, a] of Object.entries(getWorld().agents)) {
-          if (a.infectedAt === null || sick.has(id)) continue;
-          sick.add(id);
-          const l = LIGHT.find((x) => x.id === id);
-          if (l) play("sour", { amount: l.note, pan: -0.5 + l.note / 7 });
-        }
-      }
-      // Tension rising out of the outbreak, so the cut lands on its peak.
-      if (ms >= FILM.cut - RISER_MS) once("riser", () => play("riser", { dur: (FILM.cut - ms) / 1000 }));
-      if (ms >= FILM.cut) once("cut", () => play("impact"));
-      if (ms >= FILM.seam) once("seam", () => play("seam"));
-      if (ms >= FILM.seam + 350) once("drones", () => sideDrones({ blue: 0.6, red: 0.6 }));
       if (ms >= FILM.live) {
         toSplit(false);
         return;
@@ -155,17 +129,10 @@ export function Intro({ home }: { home: boolean }) {
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    // A browser keeps a first visit silent until its first touch. When the film is still silent, that
-    // touch is taken as "let me hear it": the sound comes on and the film goes on. The next one skips.
-    let heard = false;
     const skip = (e: Event) => {
       if (e instanceof KeyboardEvent && (e.metaKey || e.ctrlKey || e.altKey || e.key === "Tab")) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!heard && waiting()) {
-        heard = true;
-        return;
-      }
       cancelAnimationFrame(raf);
       toSplit(true);
     };
@@ -377,12 +344,10 @@ function Film({ ringing, onRing }: { ringing: boolean; onRing: Dispatch<SetState
 
 /** The ring's pixels, in ms from the cut: they turn with the ring a moment, then peel off left to right and fly into the name. */
 const SHATTER = { turn: 0.16, peel: 320, spread: 520, fly: 780, fade: 260 };
-const RED = [255, 45, 85] as const;
-const GREY = [138, 150, 162] as const;
-const BLUE = [124, 184, 255] as const;
-const NAME = [233, 239, 243] as const;
-const WALL = [47, 134, 255] as const;
-const ICE = [196, 221, 255] as const;
+const RED = [255, 70, 85] as const;
+const GREY = [150, 150, 156] as const;
+const BLUE = [62, 139, 255] as const;
+const NAME = [242, 242, 243] as const;
 type Rgb3 = readonly [number, number, number];
 const lerp3 = (a: readonly number[], b: readonly number[], t: number) => a.map((v, i) => Math.round(v + (b[i]! - v) * t));
 
@@ -390,8 +355,7 @@ const lerp3 = (a: readonly number[], b: readonly number[], t: number) => a.map((
  * The cut: the red ring, where the scene's ring is, as pixels. It shows over the scene's ring just before
  * the dark closes, turns on with the same swirl the air was drawn in with, then peels off, left to right,
  * each pixel flying on a curve into the letters of the name (whitening on the way, with a short trail)
- * and landing in place. The name underneath is set in the same pixel type, so it takes over where they
- * land. Some pixels break off as dust and stay, drifting, through the title card, red while it counts the
+ * and landing in place. The name underneath takes over where they land. Some pixels break off as dust and stay, drifting, through the title card, red while it counts the
  * cost and blue once it says what Antibody does.
  */
 function Shatter() {
@@ -445,19 +409,23 @@ function Shatter() {
         if (pixels[(Math.floor(cy) * off.width + Math.floor(cx)) * 4 + 3]! > 127) targets.push({ x: box.left - pad + cx, y: box.top - pad + cy });
       }
     }
-    // The mark's cells too, so the ring builds the whole lockup: its wall lands blue and the antibody ice.
+    // The mark too, so the ring builds the whole lockup: every point of its blue cell that the Y leaves.
     const mark = title?.querySelector<SVGSVGElement>(".brand-mark");
     if (mark && targets.length > 0) {
       const r = mark.getBoundingClientRect();
-      const cell = r.height / MARK.length;
-      const per = Math.max(1, Math.round(cell / step));
-      MARK.forEach((row, y) =>
-        [...row].forEach((kind, x) => {
-          if (kind !== "#" && kind !== "y") return;
-          for (let a = 0; a < per; a++)
-            for (let b = 0; b < per; b++) targets.push({ x: r.left + (x + (a + 0.5) / per) * cell, y: r.top + (y + (b + 0.5) / per) * cell, tint: kind === "#" ? WALL : ICE });
-        }),
-      );
+      const k = r.height / MARK.height;
+      const cell = new Path2D(MARK.cell);
+      const y = new Path2D(MARK.y);
+      o.setTransform(1, 0, 0, 1, 0, 0);
+      o.lineCap = o.lineJoin = "round";
+      const inside = (px: number, py: number) => {
+        o.lineWidth = 3;
+        if (!o.isPointInPath(cell, px, py) && !o.isPointInStroke(cell, px, py)) return false;
+        o.lineWidth = 2.8;
+        return !o.isPointInStroke(y, px, py);
+      };
+      for (let py = step / 2; py < r.height; py += step)
+        for (let px = step / 2; px < r.width; px += step) if (inside(px / k, py / k)) targets.push({ x: r.left + px, y: r.top + py, tint: BLUE });
     }
     if (targets.length === 0) {
       formed();
@@ -506,7 +474,6 @@ function Shatter() {
     /** Pixels that broke off at the peel: they drift out, slow to a float, and stay through the title card. */
     const dust: { x: number; y: number; vx: number; vy: number; born: number; seed: number; size: number }[] = [];
     const end = Math.max(...bits.map((b) => b.leave)) + SHATTER.fly;
-    let heard = false;
     let done = false;
     let tone = 0;
     let before = filmMs();
@@ -521,10 +488,6 @@ function Shatter() {
       if (tc < 0 && filmScreen.ring.length > 2) {
         ring = filmScreen.ring.map(([x, y]) => ({ x, y }));
         lengths = perimeter(ring);
-      }
-      if (!heard && tc >= SHATTER.peel) {
-        heard = true;
-        play("gather", { dur: (end - SHATTER.peel) / 1000 });
       }
       // Each frame leaves a little of the last behind: short trails on whatever is moving.
       ctx.globalCompositeOperation = "destination-out";
@@ -602,7 +565,6 @@ function Shatter() {
       if (!done && tc >= end) {
         done = true;
         formed();
-        play("sting");
       }
       raf = requestAnimationFrame(draw);
     };
@@ -614,7 +576,7 @@ function Shatter() {
 
 /** The title card's beats, in ms from the cut: the name forms, then what the lie cost, then what Antibody does. */
 const REVEAL = { cost: 2250, promise: 4900 };
-/** What Antibody does, one beat each, each on a note of the chord the Hive played before the lie. */
+/** What Antibody does, one beat each. */
 const PROMISE = [
   { text: "Trace it.", note: 0 },
   { text: "Recall it.", note: 3 },
@@ -640,7 +602,6 @@ function Tally({ to, delay, onStep }: { to: number; delay: number; onStep: (n: n
         shown = n;
         el.current.textContent = String(n);
         onStep(n);
-        play("detent", { pitch: n / Math.max(1, to) });
       },
     });
     return () => run.stop();
@@ -711,7 +672,6 @@ function Reveal() {
         setPhase("cost");
       }, REVEAL.cost),
       setTimeout(() => setPhase("promise"), REVEAL.promise),
-      ...PROMISE.map((p, i) => setTimeout(() => play("note", { amount: p.note, pan: (i - 1) * 0.35 }), REVEAL.promise + 780 + i * 380)),
     ];
     return () => {
       timers.forEach(clearTimeout);
@@ -720,8 +680,6 @@ function Reveal() {
   }, []);
   return (
     <motion.div className="reveal" data-phase={phase} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.4 } }}>
-      <i className="reveal-glow" data-tone="red" aria-hidden />
-      <i className="reveal-glow" data-tone="blue" aria-hidden />
       <div className="reveal-stage">
         <i className="reveal-rule" aria-hidden>
           <i className="reveal-spark" />

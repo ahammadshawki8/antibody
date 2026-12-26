@@ -119,11 +119,10 @@ export function DeskScreen() {
             <Scramble text="Never solve it twice" />
             <LiveMeter />
           </h1>
-          <p className="screen-sub">{racing ? "The same problem, answered twice. Once from scratch, once from shared memory." : "Every answer is fed by shared memory. Unplug one to see what it was worth."}</p>
+          <p className="screen-sub">{racing ? "The same problem, solved twice." : "Unplug a memory to see what it saves."}</p>
         </div>
         {!racing && (
           <div className="desk-totals">
-            <Readout label="Tickets" value={<Count value={visible.length} pad={2} />} pixel size={33} />
             <Readout label="Solved from memory" value={<Count value={reused.length} pad={2} />} pixel size={33} tone="var(--healthy)" />
             <Readout label="Tokens saved" value={<Count value={saved} />} pixel size={33} tone="var(--healthy)" />
           </div>
@@ -185,7 +184,6 @@ function LiveMeter() {
         <i />
         <i />
       </span>
-      {playing ? "Live" : "Paused"}
     </span>
   );
 }
@@ -213,16 +211,16 @@ function Queue({ tickets, now, current, filter, setFilter, onPick, following, on
       meta={
         <button type="button" className="queue-follow" data-on={following} aria-pressed={following} onClick={onFollow}>
           {following ? <i className="live-dot" aria-hidden /> : <Radio size={12} aria-hidden />}
-          {following ? "Following live" : "Back to live"}
+          {following ? "Live" : "Back to live"}
         </button>
       }
       className="desk-queue"
     >
-      <div className="queue-filters" role="tablist" aria-label="Filter tickets">
-        {FILTERS.map((f) => (
+      <div className="queue-filters" role="tablist" aria-label="Filter tickets" hidden={counts.harmful === 0 && filter === "all"}>
+        {/* There is nothing to sort until something has gone wrong. */}
+        {FILTERS.filter((f) => counts[f.id] > 0 || filter === f.id).map((f) => (
           <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} onClick={() => setFilter(f.id)}>
             {f.label}
-            <span className="seg-n">{counts[f.id]}</span>
           </button>
         ))}
       </div>
@@ -233,13 +231,12 @@ function Queue({ tickets, now, current, filter, setFilter, onPick, following, on
             const agent = idx.agents.get(d.agentId);
             return (
               <motion.li key={d.ticket.id} layout="position" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
-                <button type="button" className="queue-row" data-id={d.ticket.id} data-state={s} data-reused={inFilter(d, "reused", now)} data-active={current === d.ticket.id} aria-current={current === d.ticket.id} onClick={() => onPick(d.ticket.id)}>
+                <button type="button" className="queue-row" data-id={d.ticket.id} data-state={s} data-reused={inFilter(d, "reused", now)} data-active={current === d.ticket.id} title={d.ticket.message} aria-current={current === d.ticket.id} onClick={() => onPick(d.ticket.id)}>
                   <span className="queue-glyph" title={agent?.name}>
                     {agent && <RoleGlyph role={agent.role} />}
                   </span>
                   <span className="queue-cust">{d.ticket.customer}</span>
                   <QueueTag d={d} s={s} reused={inFilter(d, "reused", now)} />
-                  <span className="queue-msg">{d.ticket.message}</span>
                 </button>
               </motion.li>
             );

@@ -35,7 +35,7 @@ function LineageEdge({ edgeKey }: { edgeKey: string }) {
     const since = w.t - e.lastUsed;
     const heat = since < 0 ? 0 : Math.exp(-since / 1800);
     const ice = w.memories[e.memoryId]?.status === "antibody";
-    color.copy(e.infected ? infected : ice ? antibody : healthy).multiplyScalar(0.5 + heat * 2.5);
+    color.copy(e.infected ? infected : ice ? antibody : healthy).multiplyScalar(0.45 + heat * 0.5);
     const mat = line.material;
     mat.color.copy(color);
     mat.opacity = (e.infected ? 0.35 : 0.14) + heat * 0.6;

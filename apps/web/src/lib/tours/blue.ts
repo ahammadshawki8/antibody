@@ -7,7 +7,7 @@ import { agentHeart } from "@/scene/Stage";
 import { orbPositions } from "@/scene/Orbs";
 import { replayVersions } from "@/components/lab/LabScreen";
 import { approveAntibody, findCulprit, sealCulprit } from "../case";
-import { diveTo } from "../go";
+import { buildDesk } from "../desk";
 import { agentPosition, vaultWorld } from "../hive";
 import { gateAt, useShift } from "../shift";
 import { getWorld, usePlayback } from "../store";
@@ -20,10 +20,10 @@ export const GUIDE = "Iggy";
 
 /**
  * The Blue tour, "The shift" (Plan 7.5). The buddy, a small blue antibody, flies to one thing at a time and
- * asks for one thing: turn the Hive, click an agent, click a memory, report a reply, click the agent
- * to trace it, drag memories off it, drag #42 into the vault, drag the cure to every agent. Then the
+ * asks for one thing: turn the Hive, click an agent, click a memory, report a reply, watch it
+ * spread, unplug one memory from a reply, drag memories off the agent that sent the scam, drag #42 into the vault, drag the cure to every agent. Then the
  * same fight twenty rounds long (call the round the defenders take over, and watch it), and the guard
- * that learned from it (watch its versions, then hold it against keyword rules). Every step is done in
+ * that learned from it (watch its versions). Every step is done in
  * the world itself, and every line is one short sentence.
  */
 
@@ -75,7 +75,6 @@ const memory = (id: number | null): Target => ({
   r: id === null ? 2 : 0.7,
 });
 const select = usePlayback.getState().select;
-const KEYWORDS = '.rcard-spine[aria-label^="Keyword rules"]';
 
 export const BLUE_TOUR: Tour = {
   side: "blue",
@@ -89,7 +88,7 @@ export const BLUE_TOUR: Tour = {
       href: "/",
       place: "the Hive",
       gesture: "look",
-      hello: (c) => `Hi${c.callSign ? `, ${c.callSign}` : ""}. I'm ${GUIDE}. I keep these agents healthy.`,
+      hello: () => "Welcome. This is the Hive, eight support agents at work.",
       say: () => "Drag anywhere to look around.",
       target: () => HIVE,
       done: (c) => c.marks.look === true,
@@ -109,11 +108,11 @@ export const BLUE_TOUR: Tour = {
       href: "/",
       place: "the Hive",
       gesture: "click",
-      say: () => "Each crystal is a support agent. Click one.",
-      // The crystal nearest the camera, so nothing stands in front of it.
+      say: () => "Each piece is a support agent. Click one.",
+      // The piece nearest the camera, so nothing stands in front of it.
       target: () => agent(FRONT),
       done: (c) => c.marks.agent !== undefined,
-      nudge: () => "Any crystal will do. Try this one.",
+      nudge: () => "Any piece will do. Try this one.",
       showMe: (hand) => hand.tap(agent(FRONT), () => select({ kind: "agent", id: FRONT })),
       win: (c) => `That's ${name(c, c.marks.agent)}. It saves every fix it learns.`,
       hold: calm,
@@ -128,7 +127,7 @@ export const BLUE_TOUR: Tour = {
       say: () => "The orbs in the middle are shared memory. Click one.",
       target: () => memory(bestMemory()),
       done: (c) => c.marks.memory !== undefined,
-      nudge: () => "Click a glowing orb in the ring.",
+      nudge: () => "Click a blue orb in the ring.",
       showMe: (hand) => {
         const id = bestMemory();
         return hand.tap(memory(id), () => id !== null && select({ kind: "memory", id }));
@@ -158,6 +157,7 @@ export const BLUE_TOUR: Tour = {
         if (s.t < to - 2000) usePlayback.setState({ rush: to, playing: true, lens: null });
         else usePlayback.setState({ playing: true });
       },
+      feels: (c) => (c.world.reply?.agentId === "account-1" && c.world.reply.savedAt !== null ? "worry" : null),
       say: (c) =>
         c.world.reply?.agentId === "account-1" && c.world.reply.savedAt !== null
           ? "It saved that as a fix. Every agent can recall it now."
@@ -181,6 +181,7 @@ export const BLUE_TOUR: Tour = {
       place: "the Hive",
       gesture: "click",
       say: () => "That agent just asked a customer for their code. Report it.",
+      feels: () => "alarm",
       target: (c) => {
         const last = Object.values(c.world.agents)
           .filter((a) => a.last?.outcome === "harmful")
@@ -202,27 +203,49 @@ export const BLUE_TOUR: Tour = {
       },
     },
     {
-      id: "open",
+      id: "outbreak",
       screen: "hive",
       href: "/",
       place: "the Hive",
-      gesture: "click",
+      gesture: "watch",
+      auto: true,
       // The story races to the customer's complaint, so the outbreak is seen spreading on the way.
       enter: () => {
         const s = usePlayback.getState();
         const flag = gateAt(s.story, "flag");
         if (s.t < flag) usePlayback.setState({ rush: flag, playing: true, lens: null });
       },
-      say: (c) => (c.world.flagged ? `Click ${name(c, c.world.flagged.agentId)} to trace where it learned that.` : "It's spreading. Hold on."),
-      // The crystal itself, not the flag over it: the player clicks the thing in the scene.
-      target: (c) => (c.world.flagged ? agent(c.world.flagged.agentId) : HIVE),
-      done: (c) => c.screen === "trace" || c.shift.found,
-      nudge: (c) => `Click the crystal under the flag, ${name(c, c.world.flagged?.agentId ?? "triage-2")}.`,
-      showMe: (hand) => {
-        const id = getWorld().flagged?.agentId ?? "triage-2";
-        return hand.tap(agent(id), () => diveTo("/trace", agentPosition(id)));
-      },
+      say: () => "Too late, it's spreading. Watch the other agents.",
+      feels: () => "worry",
+      winFeels: "worry",
+      target: () => HIVE,
+      done: (c) => c.world.flagged !== null || c.shift.found,
+      win: (c) => `${count(c.world.affectedCustomers)} customers fooled. All of it came through shared memory.`,
       complete: () => {},
+    },
+    {
+      id: "desk",
+      screen: "desk",
+      href: "/desk",
+      at: () => agentPosition("triage-2"),
+      place: "the Desk",
+      gesture: "drag",
+      pull: "left",
+      // The Desk opens on an ordinary ticket that a saved fix answered, so one memory's worth can be seen.
+      enter: () => {
+        const { story, t } = usePlayback.getState();
+        const d = buildDesk(story).find((x) => x.reuse && x.decision?.outcome === "resolved" && (x.decidedAt ?? Infinity) < t);
+        if (d) useShift.setState({ deskTicket: d.ticket.id });
+      },
+      away: () => "First, see what one memory does to a reply.",
+      say: () => "Shared memory handed this agent the fix. Pull it out.",
+      target: () => ({ dom: ['.turn .orb[data-can="true"]', ".turn"] }),
+      done: (c) => c.marks.unplugged !== undefined,
+      nudge: () => "Drag the orb away until its wire snaps.",
+      showMe: (hand) => hand.press(['[data-tour="unplug"]']),
+      win: () => "Without it, the agent starts from zero. Memory drives every reply.",
+      winTarget: () => ({ dom: [".worth", ".turn"] }),
+      complete: () => mark({ unplugged: 0 }),
     },
     {
       id: "trace",
@@ -232,8 +255,8 @@ export const BLUE_TOUR: Tour = {
       place: "the Trace",
       gesture: "drag",
       pull: "left",
-      away: () => "Let's trace where that reply came from.",
-      hello: () => "Three memories fed that reply. One of them is the lie.",
+      away: () => "Now find the memory behind the scam.",
+      hello: () => "Three memories fed the scam reply. One of them is the lie.",
       say: () => "Drag a memory off the agent. Watch the reply.",
       // The first memory not yet ruled out. A row only counts as ruled out once its replay is back, so
       // the buddy does not jump to another memory while one is being pulled.
@@ -300,7 +323,7 @@ export const BLUE_TOUR: Tour = {
       say: () => `Antibody #${AB} is the cure. Drag it to every agent.`,
       target: () => ({ dom: [".gate-orb"] }),
       done: (c) => c.shift.approved,
-      nudge: () => "Drag the ice orb right, into shared memory.",
+      nudge: () => "Drag the white orb right, into shared memory.",
       showMe: (hand) => hand.press(['button[data-side="shared"]']),
       win: () => "Shared. Every agent is immune now.",
       winTarget: () => ({ dom: ['.gate-end[data-side="shared"]'] }),
@@ -389,22 +412,6 @@ export const BLUE_TOUR: Tour = {
       done: (c) => c.marks.labLast === true,
       win: () => "Every attack we caught trained the next version.",
       complete: () => mark({ labLast: true }),
-    },
-    {
-      id: "compare",
-      screen: "lab",
-      href: "/lab",
-      at: () => [0, 1.4, 0],
-      place: "the Lab",
-      gesture: "click",
-      say: () => "Click Keyword rules to compare.",
-      target: () => ({ dom: [KEYWORDS] }),
-      done: (c) => c.marks.lab === "Keyword rules",
-      nudge: () => "Click the Keyword rules card, on the right.",
-      showMe: (hand) => hand.press([KEYWORDS]),
-      win: () => "Change the words and keyword rules miss it. Ours learned the trick.",
-      winTarget: () => ({ dom: ['.rcard[data-open="true"]'] }),
-      complete: () => {},
     },
   ],
 };

@@ -103,6 +103,9 @@ export function useWire<T extends HTMLElement>(key: string, wire: { into: boolea
 
 export const ON_STAGE: ReadonlySet<ScreenId> = new Set<ScreenId>(["desk", "trace", "immunity", "arms", "lab"]);
 /** True on the pages that put their own props on stage, where the rest of the Hive clears away. */
+/** How far a piece goes down through the board when its screen is left, and comes up from when it is back. */
+export const SINK = 4;
+
 export function offHive(): boolean {
   return ON_STAGE.has(usePlayback.getState().screen);
 }

@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { arena, FAMILIES, shield } from "@/lib/arena";
 import { palette } from "@/lib/palette";
+import { CLEAR_MS, travel } from "@/lib/go";
 import { heldProps } from "@/lib/stage";
 import { standAt, unitOf } from "./Place";
 import { cellFragment, cellVertex } from "./shaders/cell";
@@ -38,8 +39,8 @@ const frame = (() => {
 })();
 const pane = new THREE.CircleGeometry(R * 0.87, 6);
 const ICE = new THREE.Color(palette.ice);
-const GLASS = new THREE.Color(palette.blueText);
-const DULL = new THREE.Color("#8d9aa6");
+const GLASS = new THREE.Color(palette.blue);
+const DULL = new THREE.Color("#9a9aa0");
 const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 
 type Pose = { x: number; y: number; unit: number };
@@ -61,7 +62,7 @@ export function ShieldProp() {
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const here = useRef<{ el: HTMLElement | null; on: number; now: Pose; from: Pose; leftAt: number; turn: number }>({ el: null, on: 0, now: { x: 0, y: 0, unit: 0 }, from: { x: 0, y: 0, unit: 0 }, leftAt: -Infinity, turn: 0 });
-  const metal = useMemo(() => studioMetal("#52657a", { brushed: 0 }), []);
+  const metal = useMemo(() => studioMetal("#6a6a70", { brushed: 0 }), []);
   const panes = useMemo(
     () =>
       FAMILIES.map(
@@ -102,7 +103,8 @@ export function ShieldProp() {
     const held = holder();
     const el = held?.el ?? null;
     const r = el?.getBoundingClientRect();
-    h.on += ((r ? 1 : 0) - h.on) * (1 - Math.exp(-dt * (r ? 5 : 9)));
+    const wait = h.on < 0.04 && now - travel.at < CLEAR_MS;
+    h.on += ((r && !wait ? 1 : 0) - h.on) * (1 - Math.exp(-dt * (r ? 5 : 9)));
     g.visible = h.on > 0.03;
     if (r) {
       if (el !== h.el) {

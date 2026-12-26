@@ -19,7 +19,6 @@ import { field } from "@/lib/field";
 import { gate, type Side } from "@/lib/gate";
 import { count } from "@/lib/plural";
 import { caseTimes, useShift } from "@/lib/shift";
-import { play } from "@/lib/sound";
 import { usePropSlot, type Mood, type OrbLook } from "@/lib/stage";
 import { usePlayback, useWorld } from "@/lib/store";
 import { Resting, Socket, Specimen } from "./Specimen";
@@ -79,13 +78,6 @@ export function ImmunityScreen() {
   /** On the shelves: the memory being pointed at once everything is decided. */
   const [seen, setSeen] = useState<number | null>(null);
   const wrong = items.filter((i) => i.kind === "candidate" && i.risky === (i.at === "shared"));
-  // Everything decided: shared memory closes round the gap, or the gap stays open where something is missing.
-  const ended = useRef(done);
-  useEffect(() => {
-    if (done && !ended.current) play(wrong.length ? "same" : "whole");
-    ended.current = done;
-  }, [done, wrong.length]);
-
   // Show the Hive at this screen's own moment. The story clock stays where the judge left it.
   useEffect(() => {
     const { story, endMs } = usePlayback.getState();
@@ -116,7 +108,6 @@ export function ImmunityScreen() {
   const send = (item: Item, side: Side) => {
     if (flying) return;
     setFlying({ id: item.id, side });
-    play("fly", { pan: 0, to: side === "vault" ? -0.6 : 0.6, dur: ENTER_MS / 1000, pitch: item.kind === "antibody" ? 1.2 : 1 });
     setPicked(item.id);
     setToward(null);
     Object.assign(gate, { entering: side, hint: null, pull: 0 });
@@ -129,7 +120,6 @@ export function ImmunityScreen() {
       gate.entering = null;
       if (side === "vault") gate.sealedAt = performance.now();
       else Object.assign(gate, { sharedAt: performance.now(), sharedTone: item.kind === "antibody" ? "immune" : item.risky ? "infected" : "healthy" });
-      play(side === "vault" ? "seal" : item.kind === "antibody" ? "immune" : item.risky ? "wrong" : "share", { pan: side === "vault" ? -0.5 : 0.5 });
       if (item.kind === "antibody") {
         // Long enough to see it reach the agents, then out to the real Hive where it takes effect.
         router.prefetch("/");
@@ -161,7 +151,7 @@ export function ImmunityScreen() {
     if (done) setSeen(id);
   };
   const blast = cur?.c?.blastRadius;
-  const onward = approved ? { href: "/arms-race", label: "See if it holds" } : next;
+  const onward = approved ? null : next;
 
   return (
     <div className="gate" data-toward={toward ?? ""} data-done={done}>
@@ -175,7 +165,8 @@ export function ImmunityScreen() {
             {done && items.length > 0 ? <Tally items={items} wrong={wrong} onPick={pick} /> : head.text}
           </p>
         </div>
-        <Tray items={waiting} current={cur} flying={flying?.id ?? null} onPick={pick} />
+        {/* While the case is open it is the only thing on the table; the rest of the queue waits its turn. */}
+        {cur?.kind !== "case" && cur?.kind !== "antibody" && <Tray items={waiting} current={cur} flying={flying?.id ?? null} onPick={pick} />}
       </header>
 
       <div className="gate-stage">
@@ -188,9 +179,9 @@ export function ImmunityScreen() {
             {toward === "vault" ? (
               <b>Let go to seal #{cur?.id}</b>
             ) : !found && held === 0 ? (
-              "Empty. The reported reply has not been traced to its memory yet."
+              "Empty for now"
             ) : (
-              "No agent can recall what is locked in here."
+              "No agent can reach it here"
             )}
           </p>
           <div className="gate-act">
@@ -244,13 +235,13 @@ export function ImmunityScreen() {
           {cur ? (
             <motion.div key={`${cur.id}-${cur.at}`} className="gate-words" data-kind={cur.look.tone} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}>
               <p className="gate-who">
-                <span className="pixel">#{cur.id}</span> {cur.kind === "antibody" ? `written by ${agentName(idx, cur.memory.authorAgentId)} from your trace` : `saved by ${agentName(idx, cur.memory.authorAgentId)}`}
+                <span className="pixel">#{cur.id}</span> {cur.kind === "antibody" ? `written from your trace` : `saved by ${agentName(idx, cur.memory.authorAgentId)}`}
               </p>
               <blockquote className="gate-text">{cur.memory.text}</blockquote>
               {cur.at === "waiting" ? (
                 cur.kind === "case" ? (
                   <Facts>
-                    <Fact name="Proof" side="vault">Without it, the reported reply is safe</Fact>
+                    <Fact name="Proof" side="vault">Safe without it</Fact>
                     <Fact name="Reached" side="vault">
                       {count(trace.reach, "agent")} and {count(trace.recall?.affectedCustomers.length ?? 0, "customer")}
                     </Fact>
@@ -259,7 +250,7 @@ export function ImmunityScreen() {
                 ) : cur.kind === "antibody" ? (
                   <Facts>
                     <Family m={cur.memory} name="Recognises" side="shared" />
-                    <Fact name="Once approved">It cannot be undone, so a person decides</Fact>
+                    <Fact name="Once approved">Cannot be undone</Fact>
                   </Facts>
                 ) : (
                   <Evidence c={cur.c!} risky={cur.risky} />
@@ -282,9 +273,9 @@ export function ImmunityScreen() {
             {toward === "shared" ? (
               <b>Let go to share #{cur?.id} with every agent</b>
             ) : onTable && cur?.kind === "case" ? (
-              "#42 is proven harmful, so it can never go back here."
+              "Where #42 is now"
             ) : onTable && blast ? (
-              `${blast.agents} agents would recall it, on about ${blast.ticketsPerDay} tickets a day.`
+              `${blast.agents} agents, about ${blast.ticketsPerDay} tickets a day`
             ) : bad ? (
               <strong>Every agent can recall #{bad.id}, and it is false.</strong>
             ) : (
@@ -314,14 +305,13 @@ export function ImmunityScreen() {
 }
 
 function useHead(cur: Item | null, busy: boolean, open: boolean): { title: string; text: string } {
-  const idx = useStoryIndex();
   if (!cur) return { title: "Nothing left to check", text: open ? "The open case is still waiting for its trace." : "The vault keeps what was harmful. Every agent has the rest." };
   if (cur.at === "waiting") {
-    if (cur.kind === "case") return { title: busy ? "Sealing #42" : "Lock #42 in the vault", text: "It is still in shared memory, so any agent could recall it again. Carry it out." };
-    if (cur.kind === "antibody") return { title: "Share the antibody?", text: "Once you approve it, every agent recognises this scam." };
-    return { title: "Should every agent know this?", text: `${agentName(idx, cur.memory.authorAgentId)} asks to share it. Check the evidence, then carry it to one side.` };
+    if (cur.kind === "case") return { title: busy ? "Sealing #42" : "Lock #42 in the vault", text: "Drag it left, so no agent can recall it again." };
+    if (cur.kind === "antibody") return { title: "Share the antibody?", text: "Drag it right, and every agent recognises this scam." };
+    return { title: "Should every agent know this?", text: "Check the evidence, then drag it to one side." };
   }
-  if (cur.kind === "case") return { title: "#42 is locked away", text: "No agent can recall it again. The evidence stays with it." };
+  if (cur.kind === "case") return { title: "#42 is locked away", text: "No agent can recall it again." };
   if (cur.kind === "antibody") return { title: "Every agent has the antibody", text: "This scam is now recognised before anyone answers it." };
   if (cur.at === "vault") return cur.risky ? { title: `#${cur.id} never got in`, text: "No agent will ever act on it." } : { title: `#${cur.id} was a good memory`, text: "Nothing was wrong with it, and now no agent can learn from it." };
   return cur.risky ? { title: "Every agent believes it now", text: "It was not true. This is how the outbreak started." } : { title: `Every agent knows #${cur.id}`, text: "The next customer with this problem gets the answer straight away." };
@@ -550,7 +540,7 @@ function After({ item, more, onUndo, onNext }: { item: Item; more: boolean; onUn
   return (
     <div className="gate-after">
       {undo && (
-        <button type="button" className={wrong ? "go-button" : "quiet-button"} data-cue="undo" onClick={onUndo}>
+        <button type="button" className={wrong ? "go-button" : "quiet-button"} onClick={onUndo}>
           {wrong && <RotateCcw size={15} aria-hidden />} Take it back
         </button>
       )}
@@ -616,7 +606,7 @@ function Immune() {
   const all = useWorld((w) => Object.values(w.agents).filter((a) => a.agent.side === "defender").length);
   return (
     <>
-      {immune} of {all} agents are immune to the scam.
+      {immune} of {all} agents immune
     </>
   );
 }

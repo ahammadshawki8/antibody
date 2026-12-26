@@ -3,21 +3,20 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Eye, Hand, Keyboard, MousePointerClick, Move3d } from "lucide-react";
+import { ArrowRight, Eye, Hand, Keyboard, MousePointerClick, Move3d, Volume2, VolumeX, X } from "lucide-react";
 import { clock } from "@/lib/clock";
 import { MainMove, Move } from "@/components/shell/NextMoves";
 import { useArmsRace, useStoryIndex } from "@/lib/data";
 import { canDraw, diveTo, reducedMotion } from "@/lib/go";
-import { beginExploring, setExploring, switchSides } from "@/lib/journey";
+import { beginExploring, dismissArrival, resetWorld, setExploring, switchSides, useJourney } from "@/lib/journey";
 import { useOperation } from "@/lib/operation";
 import { useSounding } from "@/lib/outbreak";
 import { useShift } from "@/lib/shift";
-import { useSide } from "@/lib/side";
-import { play } from "@/lib/sound";
 import { getWorld, usePlayback, useWorld } from "@/lib/store";
-import { endTour, mark, nextStep, useTour, type Gesture, type Hand as HandApi, type Target, type Tour, type TourCtx } from "@/lib/tour";
+import { closeOffer, endTour, mark, nextStep, offerLine, startTour, useTour, type Gesture, type Hand as HandApi, type Target, type Tour, type TourCtx } from "@/lib/tour";
 import { holdStory, listen, orbit } from "@/lib/tourBus";
 import { RED_TOUR } from "@/lib/tours/red";
+import { afterSpeech, hush, speak, toggleVoice, useVoice } from "@/lib/voice";
 import { findShown } from "./aim";
 import { Buddy, type Aim, type Dock, type Pose } from "./Buddy";
 import { Spotlight } from "./Spotlight";
@@ -141,8 +140,100 @@ async function shown(selectors: string[], ms: number) {
 
 export function Guide() {
   const tour = useTour((s) => s.tour);
+  const offer = useTour((s) => s.offer);
   const intro = useShift((s) => s.intro);
-  return <AnimatePresence>{tour && intro === "done" && <Run key={tour.side} tour={tour} />}</AnimatePresence>;
+  const moving = useShift((s) => s.dive !== null);
+  if (intro !== "done") return null;
+  // The offer and the tour are one guide: it says yes and flies straight on, so nothing fades between the two.
+  if (offer && !tour) return moving ? null : <Offer key={`offer-${offer.side}`} tour={offer} />;
+  return <AnimatePresence>{tour && <Run key={tour.side} tour={tour} />}</AnimatePresence>;
+}
+
+/** The guide's voice, on or off. */
+function Mute() {
+  const on = useVoice((s) => s.on);
+  return (
+    <button type="button" className="talk-x talk-mute" aria-pressed={on} aria-label="Guide voice" title={on ? "Mute the guide" : "Unmute the guide"} onClick={toggleVoice}>
+      {on ? <Volume2 size={16} aria-hidden /> : <VolumeX size={16} aria-hidden />}
+    </button>
+  );
+}
+
+/** The offer's place: the middle of the screen, a little above centre, with its bubble to the right. */
+const offerDock: Dock = () => ({ x: Math.max(110, window.innerWidth / 2 - 150), y: window.innerHeight * 0.46, side: "right" });
+const NOWHERE: Aim = { target: null, key: "offer" };
+
+/**
+ * The first thing a side's guide says (Plan 7.9): who it is, and whether the player wants a tour. Yes starts it from
+ * the top; Not now, the cross or Escape closes it, and the screens are the player's own. The same offer is
+ * behind the guide's button in the top bar.
+ */
+function Offer({ tour }: { tour: Tour }) {
+  const router = useRouter();
+  const aim = useRef<Aim>(NOWHERE);
+  const [hot, setHot] = useState<"yes" | "no" | null>(null);
+  const line = offerLine(tour);
+  const yes = () => {
+    // A tour is told from the top, so one taken later starts the story over.
+    resetWorld();
+    setExploring(false);
+    startTour(tour);
+    const home = tour.side === "blue" ? "/" : "/operation";
+    if (window.location.pathname !== home) router.push(home);
+  };
+  const no = () => {
+    closeOffer();
+    // Asked for from the top bar the story is already the player's; on arrival it becomes theirs now.
+    if (useJourney.getState().exploring) return;
+    beginExploring(tour.side, false);
+    // They have just been told where they are, so the note on arrival has nothing to add.
+    dismissArrival();
+  };
+  useEffect(() => {
+    // The story waits while it asks: nothing happens behind its back.
+    const { t } = usePlayback.getState();
+    holdStory(() => t);
+    const hello = window.setTimeout(() => speak(tour.side, line), 350);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && no();
+    window.addEventListener("keydown", key);
+    return () => {
+      window.clearTimeout(hello);
+      hush();
+      holdStory(null);
+      window.removeEventListener("keydown", key);
+    };
+    // Said once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div className="guide-layer guide-offer" data-side={tour.side} role="dialog" aria-label={`A tour with ${tour.guide}`}>
+      <div className="offer-shade" aria-hidden />
+      <Buddy side={tour.side} dock={offerDock} aim={aim} pose={hot === "yes" ? "cheer" : hot === "no" ? "think" : "hello"} lineKey={line} voiceMs={2600} wide>
+        <Fit tone="say" shakes={0}>
+          <header className="talk-head">
+            <b className="talk-name pixel">{tour.guide}</b>
+            <Mute />
+            <button type="button" className="talk-x" aria-label="Close, no tour" onClick={no}>
+              <X size={16} aria-hidden />
+            </button>
+          </header>
+          <p className="talk-line">
+            <Typed text={line} noise={tour.side === "red"} />
+            <span className="sr-only">{line}</span>
+          </p>
+          <footer className="talk-foot offer-foot">
+            <button type="button" className="talk-go" autoFocus onClick={yes} onPointerEnter={() => setHot("yes")} onPointerLeave={() => setHot(null)}>
+              Show me around
+              <ArrowRight size={16} aria-hidden />
+            </button>
+            <button type="button" className="talk-leave" onClick={no} onPointerEnter={() => setHot("no")} onPointerLeave={() => setHot(null)}>
+              Not now
+            </button>
+          </footer>
+        </Fit>
+      </Buddy>
+    </div>
+  );
 }
 
 function Run({ tour }: { tour: Tour }) {
@@ -152,12 +243,10 @@ function Run({ tour }: { tour: Tour }) {
   const shift = useShift();
   const story = usePlayback((s) => s.story);
   const screen = usePlayback((s) => s.screen);
-  const callSign = useSide((s) => s.callSign);
   const idx = useStoryIndex();
   const sounding = useSounding();
   const operation = useOperation();
   const red = tour.side === "red";
-  const voice = red ? 1 : 0;
   // The parts of the world the steps read. Reading them here re-renders the Guide when they change.
   useWorld((w) => w.affectedCustomers);
   useWorld((w) => w.blockedAt !== null);
@@ -165,12 +254,16 @@ function Run({ tour }: { tour: Tour }) {
   useWorld((w) => w.call?.ticketId ?? null);
   useWorld((w) => `${w.reply?.decisionId}:${w.reply?.savedAt !== null}`);
   const op = { stage: operation.stage, attempts: operation.attempts, burned: Object.keys(operation.burned), breaks: operation.breaks.length };
-  const ctx: TourCtx = { shift, world: getWorld(), story, idx, marks, screen, callSign, op };
+  const ctx: TourCtx = { shift, world: getWorld(), story, idx, marks, screen, op };
 
   const s = tour.steps[step];
   const move = s ? (s.gestureAt?.(ctx) ?? s.gesture) : null;
   const here = !!s && screen === s.screen;
-  const won = !!s && s.done(ctx);
+  // Where the story moves on by itself, a step is won only once the guide has finished its sentence.
+  const speaking = useVoice((v) => v.speaking);
+  const [wonAt, setWonAt] = useState(-1);
+  const won = !!s && s.done(ctx) && (wonAt === step || move !== "watch" || !speaking);
+  if (won && wonAt !== step) setWonAt(step);
 
   // Per step: has the player reached its screen yet, has the buddy said hello there, has it nudged.
   const [visited, setVisited] = useState<{ step: number; on: boolean }>({ step, on: here });
@@ -194,20 +287,21 @@ function Run({ tour }: { tour: Tour }) {
   let line: string;
   let tone: "say" | "hello" | "nudge" | "away" | "win" | "miss";
   let pose: Pose;
-  if (!s) [line, tone, pose] = [tour.finish, "win", "idle"];
-  else if (won) [line, tone, pose] = [winText ?? "", "win", "cheer"];
+  if (!s) [line, tone, pose] = [tour.finish, "win", "cheer"];
+  else if (won) [line, tone, pose] = [winText ?? "", "win", s.winFeels ?? "cheer"];
   else if (missing) [line, tone, pose] = [missing, "miss", "nope"];
   else if (!here) [line, tone, pose] = [reached ? tour.back : (s.away?.(ctx) ?? `Let's go to ${s.place}.`), "away", "point"];
   else if (helloing) [line, tone, pose] = [s.hello!(ctx), "hello", step === 0 ? "hello" : "point"];
-  else if (nudged === asked && s.nudge) [line, tone, pose] = [s.nudge(ctx), "nudge", "point"];
+  else if (nudged === asked && s.nudge) [line, tone, pose] = [s.nudge(ctx), "nudge", "think"];
   else [line, tone, pose] = [s.say(ctx), "say", move === "watch" ? "idle" : "point"];
+  if (s && !won && here && tone === "say") pose = s.feels?.(ctx) ?? pose;
   // An outbreak alarm is the blue team's; on the red side the buddy only steps aside for a cutscene.
   const quiet = !!s?.quiet?.(ctx) && !won;
   if (sounding && !red) pose = "alarm";
   if (hand) pose = "tap";
 
   // What the buddy goes to. Away from the step's screen it points the way: the screen's own link, else the tab.
-  const target: Target | null = hand ?? (!s ? null : won ? (s.winTarget?.(ctx) ?? s.target(ctx)) : !here ? { dom: [`main a[href="${s.href}"]`, `.nav-link[href="${s.href}"]`] } : s.target(ctx));
+  const target: Target | null = hand ?? (!s ? null : won ? (s.winTarget?.(ctx) ?? s.target(ctx)) : !here ? { dom: [`main a[href="${s.href}"]`, `.step-next[href="${s.href}"]`, `.nav-link[href="${s.href}"]`] } : s.target(ctx));
   const targetKey = `${step}:${tone}:${JSON.stringify(target?.dom ?? null)}:${!!target?.world}:${!!hand}`;
   const aimRef = useRef<Aim>({ target: null, key: "" });
   useLayoutEffect(() => {
@@ -228,7 +322,7 @@ function Run({ tour }: { tour: Tour }) {
   // The live state, for rules read outside a render: the story's hold, and wrong tries.
   const readCtx = (): TourCtx => {
     const o = useOperation.getState();
-    return { shift: useShift.getState(), world: getWorld(), story: usePlayback.getState().story, idx, marks: useTour.getState().marks, screen: usePlayback.getState().screen, callSign, op: { stage: o.stage, attempts: o.attempts, burned: Object.keys(o.burned), breaks: o.breaks.length } };
+    return { shift: useShift.getState(), world: getWorld(), story: usePlayback.getState().story, idx, marks: useTour.getState().marks, screen: usePlayback.getState().screen, op: { stage: o.stage, attempts: o.attempts, burned: Object.keys(o.burned), breaks: o.breaks.length } };
   };
 
   // The story waits while a step is open. Finishing it hands the wait to the next step, so the story
@@ -252,6 +346,7 @@ function Run({ tour }: { tour: Tour }) {
       listen((e) => {
         if (e.type === "look") mark({ look: true });
         if (e.type === "trace.findings") mark({ findings: true });
+        if (e.type === "desk.unplug") mark({ unplugged: e.memoryId });
         if (e.type === "arms.call") mark({ call: e.round });
         if (e.type === "arms.run") mark({ racing: true });
         if (e.type === "arms.round") mark({ round: e.round, real: e.real, ...(e.over ? { raced: true as const } : {}) });
@@ -263,7 +358,6 @@ function Run({ tour }: { tour: Tour }) {
           setShakes((n) => n + 1);
           setMissed(now);
           setFocus((f) => f + 1);
-          play("miss", { amount: voice });
         }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -288,8 +382,7 @@ function Run({ tour }: { tour: Tour }) {
   // Hello, then the ask once it has been read.
   useEffect(() => {
     if (!helloing) return;
-    const t = window.setTimeout(() => setGreeted(step), 1500 + (line.length / CPS) * 1000);
-    return () => window.clearTimeout(t);
+    return afterSpeech(1500 + (line.length / CPS) * 1000, () => setGreeted(step));
   }, [helloing, step, line.length]);
   // Quiet for a while: another way to say it, and Show me. A player with a hand on something is not
   // stuck, so every press starts the wait again.
@@ -309,26 +402,21 @@ function Run({ tour }: { tour: Tour }) {
     return () => window.clearTimeout(t);
   }, [tone, asked, s, won, pokes, move]);
 
-  // Done: a chime and the line that credits it, then, after long enough to read it, the next step.
+  // Done: the line that credits it, then, after long enough to read it, the next step.
   useEffect(() => {
     if (!won || !s) return;
-    if (winText) play("goal", { amount: voice });
-    const t = window.setTimeout(nextStep, winText ? 1300 + winText.split(" ").length * 230 : 450);
-    return () => window.clearTimeout(t);
+    return afterSpeech(winText ? 1300 + winText.split(" ").length * 230 : 450, nextStep);
     // The win line is fixed once the step is won.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [won, step]);
 
-  // Its first word, and a chirp with every new line after (wins and wrong tries have their own sounds).
+  // Each new line is said aloud, unless an alarm or a cutscene has the floor.
+  const silent = quiet || (sounding && !red);
   useEffect(() => {
-    const t = window.setTimeout(() => play("hello", { pan: 0.4, amount: voice }), 350);
-    return () => window.clearTimeout(t);
-  }, [voice]);
-  const said = useRef("");
-  useEffect(() => {
-    if (line !== said.current && !sounding && !quiet && (tone === "say" || tone === "hello" || tone === "nudge" || tone === "away")) play("chirp", { pan: 0.3, amount: voice });
-    said.current = line;
-  }, [line, tone, sounding, quiet, voice]);
+    if (silent || !line) hush();
+    else speak(tour.side, line);
+  }, [line, silent, tour.side]);
+  useEffect(() => hush, []);
 
   // Show me: the buddy flies to it, gives it a moment to be seen, then does it the way a person would.
   const run = useRef(0);
@@ -386,7 +474,7 @@ function Run({ tour }: { tour: Tour }) {
   const voiceMs = Math.round(Math.min(2400, Math.max(1300, 700 + (line.length / CPS) * 1000)));
   return (
     <motion.div className="guide-layer" data-side={tour.side} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
-      {!sounding && !quiet && <Spotlight target={targetKey} focus={focus} gesture={gesture} pull={s?.pull} />}
+      {!sounding && !quiet && <Spotlight target={targetKey} focus={focus} gesture={gesture} pull={s?.pull} soft={move === "watch"} />}
       <Buddy side={tour.side} dock={red ? opDock : undefined} aim={aimRef} pose={pose} lineKey={lineKey} voiceMs={voiceMs} wide={!s} shown={!sounding && !quiet && line.length > 0}>
         <Fit tone={tone} shakes={shakes}>
           <header className="talk-head">
@@ -397,6 +485,7 @@ function Run({ tour }: { tour: Tour }) {
                 {does.label}
               </span>
             )}
+            <Mute />
           </header>
           <p className="talk-line" aria-live="polite">
             <Typed key={line} text={line} noise={red} />
@@ -404,6 +493,9 @@ function Run({ tour }: { tour: Tour }) {
           </p>
           {s ? (
             <footer className="talk-foot">
+              <span className="talk-n pixel" aria-hidden>
+                {step + 1}/{tour.steps.length}
+              </span>
               <span className="talk-steps" role="img" aria-label={`Step ${step + 1} of ${tour.steps.length}`}>
                 <i style={{ width: `${((step + (won ? 1 : 0)) / tour.steps.length) * 100}%` }} />
               </span>
@@ -445,25 +537,22 @@ function leaveTour() {
 }
 
 /**
- * The end of the shift: how fast it was contained, and where to go from here. Exploring after a finished tour
- * starts the story over from the top; the other door is the red side's tour.
+ * The end of the shift: how fast it was contained, and where to go from here: the last step of the path, or the
+ * red side's tour.
  */
 function Debrief({ go }: { go: (href: string) => void }) {
   const { containedMs, spotted, runs } = useShift();
-  const screen = usePlayback((s) => s.screen);
   const rounds = useArmsRace().rounds.length;
   const affected = useWorld((w) => w.affectedCustomers);
   const call = useTour((s) => s.marks.call);
   const redDone = useTour((s) => s.finished.red === true);
   const real = useTour((s) => s.marks.real);
   const pulls = runs.length;
-  const explore = () => {
+  // The path's last step: the shift stays as the tour left it, and is the player's own from here.
+  const range = () => {
     endTour();
-    beginExploring("blue", true);
-    if (screen !== "hive") {
-      if (canDraw() && !reducedMotion()) diveTo("/", [0, 1.4, 0]);
-      else go("/");
-    }
+    setExploring(true);
+    go("/sandbox");
   };
   const led = real == null ? "The attackers stayed ahead." : `Defenders led from round ${real}.`;
   const called = call === undefined || real === undefined ? null : call === real ? `You called round ${call}, exactly.` : call > rounds ? `You said never. ${led}` : `You called round ${call}. ${led}`;
@@ -485,7 +574,7 @@ function Debrief({ go }: { go: (href: string) => void }) {
         {called && <li>{called}</li>}
       </ul>
       <nav className="moves" aria-label="Where next">
-        <MainMove side="blue" legend="Explore" note="A fresh shift, no guide" onPress={explore} />
+        <MainMove side="blue" legend="Open range" note="Step 7: attack it yourself" onPress={range} />
         <p className="moves-or" aria-hidden>
           or
         </p>
@@ -494,6 +583,7 @@ function Debrief({ go }: { go: (href: string) => void }) {
         ) : (
           <Move side="red" glyph="jinx" title="Red team tour" spec={`${RED_TOUR.steps.length} steps`} line="Plant the lie yourself, with Jinx" onPress={() => switchSides(true)} />
         )}
+        <Move side="blue" glyph="plug" title="Your agents" spec="Real" line="Connect your own system" onPress={() => go("/live")} />
       </nav>
     </div>
   );

@@ -1,21 +1,22 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { afterSpeech } from "@/lib/voice";
 import { reducedMotion } from "@/lib/go";
 import { DEFENDERS, agentPosition, seen } from "@/lib/hive";
 import type { Target } from "@/lib/tour";
-import { play } from "@/lib/sound";
 import { aimed, findShown } from "./aim";
+import { Figure, type Mood } from "./Avatar";
 
 /**
- * The Blue tour's buddy: a small blue antibody with a hex for a head and two pixel eyes. It flies to whatever
- * it is talking about and points at it with the arm nearest it. It picks where to stand so that neither it
+ * The guide in person: Iggy on the blue side, Jinx on the red (Avatar.tsx draws them). It flies to whatever
+ * it is talking about, looks at it and leans toward it. It picks where to stand so that neither it
  * nor its speech bubble covers the thing it points at, the way a drag goes, or anything else there is to
  * click; and it holds still while the player's hand is down, so it never chases what is being dragged.
  * Everything moves in one animation frame loop, outside React, so flying never costs a render.
  */
 
-export type Pose = "idle" | "point" | "cheer" | "alarm" | "nope" | "tap" | "hello";
+export type Pose = Mood;
 
 /** What the buddy flies to, and a key that changes when it is a different thing. */
 export type Aim = { target: Target | null; key: string };
@@ -39,12 +40,11 @@ export function resolveTarget(t: Target | null, cache?: { el: HTMLElement | null
   return null;
 }
 
-/** The art, 80 by 92 units with the head at the origin. */
+/** The art is a square with the shape at its middle. */
 const BODY = 104;
 const HALF = BODY / 2;
-/** Half its height on screen, arm tips to jet. */
-const TALL = 58;
-/** Room kept clear of the top bar and the timeline. */
+const TALL = BODY / 2;
+/** Room kept clear of the top bar and the Next button. */
 const SAFE = { top: 64, bottom: 92, side: 14 };
 const GAP = 14;
 const TRAIL = 18;
@@ -72,6 +72,8 @@ const CORNERS: Spot[] = ["home", "top"];
  */
 export type Dock = () => { x: number; y: number; side: "left" | "right" } | null;
 let dockAt: Dock | null = null;
+/** Where it last was on screen, and when. */
+const lastSeen = { x: 0, y: 0, at: -1e9 };
 /** Small preferences, so a tie goes to the most natural place: beside, then under, then over. */
 const PREFER: Record<Spot, number> = { right: 0, left: 4, "below-right": 14, "below-left": 18, "above-right": 24, "above-left": 28, home: 0, top: 12 };
 
@@ -156,7 +158,7 @@ function hotSpots(R: DOMRect | null, hive: boolean): Hot[] {
 function cost(spot: Spot, p: Stand, R: DOMRect | null, bw: number, bh: number, hot: Hot[], avoid: "left" | "right" | undefined, now: Spot, stay: number) {
   const u = bubbleAt(p.x, p.y, p.side, bw, bh);
   const bub: Box = { l: u.x, t: u.y, r: u.x + bw, b: u.y + bh };
-  const bud: Box = { l: p.x - HALF + 16, t: p.y - TALL + 8, r: p.x + HALF - 16, b: p.y + TALL - 8 };
+  const bud: Box = { l: p.x - HALF + 8, t: p.y - TALL + 8, r: p.x + HALF - 8, b: p.y + TALL - 8 };
   let c = PREFER[spot] + p.pushed * 0.6;
   if (R) {
     const T = boxOf(R, 8);
@@ -170,164 +172,6 @@ function cost(spot: Spot, p: Stand, R: DOMRect | null, bw: number, bh: number, h
   for (const h of hot) c += (300 * (cover(bub, h) + 0.6 * cover(bud, h))) / (h.panel ? 7000 : Math.max(area(h), 1200));
   if (spot === now) c -= stay;
   return c;
-}
-
-function Art({ pose, armL, armR, eyes }: { pose: Pose; armL: RefObject<SVGGElement | null>; armR: RefObject<SVGGElement | null>; eyes: RefObject<SVGGElement | null> }) {
-  const id = useId().replace(/:/g, "");
-  const body = `bud-body-${id}`;
-  const light = `bud-light-${id}`;
-  const head = `bud-head-${id}`;
-  const shine = `bud-shine-${id}`;
-  // One arm: the heavy chain on the inside, the light chain beside it, and the binding tips in ice.
-  const arm = (
-    <>
-      <rect x={-12.6} y={-29} width={6.2} height={18} rx={3.1} fill={`url(#${light})`} className="bud-edge" />
-      <rect x={-4.6} y={-31} width={9.2} height={34} rx={4.6} fill={`url(#${body})`} className="bud-edge" />
-      <rect x={-3.3} y={-28} width={1.4} height={24} rx={0.7} fill={`url(#${shine})`} />
-      <rect x={-4.6} y={-31} width={9.2} height={6.6} rx={3.3} className="bud-tip" />
-      <rect x={-12.6} y={-29} width={6.2} height={5.4} rx={2.7} className="bud-tip" />
-    </>
-  );
-  const eye = (x: number) =>
-    pose === "cheer" || pose === "hello" ? (
-      <path d={`M${x - 2.2} 1.2 L${x} -1.6 L${x + 2.2} 1.2`} className="bud-eye-line" />
-    ) : pose === "nope" ? (
-      <rect x={x - 2} y={-0.6} width={4} height={1.4} className="bud-eye" />
-    ) : pose === "alarm" ? (
-      <rect x={x - 1.9} y={-3.2} width={3.8} height={5.6} className="bud-eye" />
-    ) : (
-      <rect x={x - 1.8} y={-2.9} width={3.6} height={5.4} rx={0.5} className="bud-eye" />
-    );
-  return (
-    <svg className="bud-art" viewBox="-40 -46 80 92" width={BODY} height={BODY * (92 / 80)} aria-hidden>
-      <defs>
-        <linearGradient id={body} x1="0" y1="0" x2="0.35" y2="1">
-          <stop offset="0" stopColor="#dcecff" />
-          <stop offset="0.26" stopColor="#7cb8ff" />
-          <stop offset="0.7" stopColor="#2f86ff" />
-          <stop offset="1" stopColor="#2463d0" />
-        </linearGradient>
-        <linearGradient id={light} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#b4d6ff" />
-          <stop offset="1" stopColor="#3b82f0" />
-        </linearGradient>
-        <radialGradient id={head} cx="0.38" cy="0.3" r="0.9">
-          <stop offset="0" stopColor="#173a7a" />
-          <stop offset="0.55" stopColor="#0a1c40" />
-          <stop offset="1" stopColor="#040a18" />
-        </radialGradient>
-        <linearGradient id={shine} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0.85" />
-          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {/* The stem: two heavy chains side by side, with the jet that glows at its foot in flight. */}
-      <ellipse className="bud-jet" cx={0} cy={38} rx={4} ry={6.5} />
-      <rect x={-5.8} y={0} width={11.6} height={35} rx={5.8} fill={`url(#${body})`} className="bud-edge" />
-      <path d="M0 13 L0 32" className="bud-groove" />
-      <rect x={-4.3} y={12} width={1.4} height={18} rx={0.7} fill={`url(#${shine})`} />
-      <g ref={armL} transform="translate(-6 -6) rotate(-36)">
-        {arm}
-      </g>
-      <g ref={armR} transform="translate(6 -6) rotate(36) scale(-1 1)">
-        {arm}
-      </g>
-      {/* The head: a hex cell, like the mark's, with a visor and two pixel eyes. */}
-      <path className="bud-head" d="M-7.2 -12.4 L7.2 -12.4 L14.4 0 L7.2 12.4 L-7.2 12.4 L-14.4 0 Z" fill={`url(#${head})`} />
-      <path className="bud-rim" d="M-7.2 -12.4 L7.2 -12.4 L14.4 0 L7.2 12.4 L-7.2 12.4 L-14.4 0 Z" />
-      <path className="bud-gleam" d="M-5.8 -10.2 L4.6 -10.2" />
-      <g ref={eyes} className="bud-eyes">
-        {eye(-4.4)}
-        {eye(4.4)}
-      </g>
-    </svg>
-  );
-}
-
-
-/**
- * The Red tour's buddy, the crew's handler: a small red pathogen, a pointed hex studded with spikes, two long
- * feelers it points and waves with, a visor with one eye always a little narrowed, and a crooked pixel smirk.
- * It takes the same arms and eyes as the blue one, so it flies, points and blinks the same way.
- */
-function RedArt({ pose, armL, armR, eyes }: { pose: Pose; armL: RefObject<SVGGElement | null>; armR: RefObject<SVGGElement | null>; eyes: RefObject<SVGGElement | null> }) {
-  const id = useId().replace(/:/g, "");
-  const body = `jinx-body-${id}`;
-  const feel = `jinx-feel-${id}`;
-  const visor = `jinx-visor-${id}`;
-  // A feeler: a thin stalk with a knob and a barb near the tip, the base hidden inside the body.
-  const feeler = (
-    <>
-      <rect x={-1.5} y={-30} width={3} height={30} rx={1.5} fill={`url(#${feel})`} className="jinx-edge" />
-      <path d="M1.2 -22 L5.6 -25.4 L1.4 -26.6 Z" className="jinx-barb" />
-      <circle cx={0} cy={-31.5} r={3.6} className="jinx-knob" />
-      <circle cx={-1} cy={-32.6} r={1.1} className="jinx-glint" />
-    </>
-  );
-  const spike = (x: number, y: number) => {
-    const l = Math.hypot(x, y);
-    const [ux, uy] = [x / l, y / l];
-    return (
-      <g key={`${x},${y}`}>
-        <path d={`M${(x - uy * 2).toFixed(2)} ${(y + ux * 2).toFixed(2)} L${(x + ux * 6.5).toFixed(2)} ${(y + uy * 6.5).toFixed(2)} L${(x + uy * 2).toFixed(2)} ${(y - ux * 2).toFixed(2)} Z`} fill={`url(#${body})`} className="jinx-edge" />
-        <circle cx={x + ux * 7.6} cy={y + uy * 7.6} r={2.3} className="jinx-knob" />
-      </g>
-    );
-  };
-  const wide = (x: number) => <rect x={x - 1.8} y={-2.9} width={3.6} height={5.4} rx={0.4} className="bud-eye" />;
-  const narrow = (x: number) => <rect x={x - 2.1} y={-0.4} width={4.2} height={2.2} rx={0.3} className="bud-eye" />;
-  const eye = (x: number, left: boolean) =>
-    pose === "cheer" ? (
-      <path d={`M${x - 2.2} 1.2 L${x} -1.6 L${x + 2.2} 1.2`} className="bud-eye-line" />
-    ) : pose === "nope" ? (
-      <path d={left ? `M${x - 2} -1.8 L${x + 1.8} 0 L${x - 2} 1.8` : `M${x + 2} -1.8 L${x - 1.8} 0 L${x + 2} 1.8`} className="bud-eye-line" />
-    ) : pose === "hello" && !left ? (
-      <path d={`M${x - 2.2} 0.4 L${x + 2.2} 0.4`} className="bud-eye-line" />
-    ) : left || pose === "tap" ? (
-      wide(x)
-    ) : (
-      narrow(x)
-    );
-  return (
-    <svg className="bud-art jinx" viewBox="-40 -46 80 92" width={BODY} height={BODY * (92 / 80)} aria-hidden>
-      <defs>
-        <linearGradient id={body} x1="0" y1="0" x2="0.4" y2="1">
-          <stop offset="0" stopColor="#ffb3c1" />
-          <stop offset="0.24" stopColor="#ff5a78" />
-          <stop offset="0.62" stopColor="#e0173f" />
-          <stop offset="1" stopColor="#7a0a22" />
-        </linearGradient>
-        <linearGradient id={feel} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ff9db0" />
-          <stop offset="1" stopColor="#b8133a" />
-        </linearGradient>
-        <radialGradient id={visor} cx="0.4" cy="0.3" r="0.95">
-          <stop offset="0" stopColor="#5c0b1f" />
-          <stop offset="0.6" stopColor="#2a0610" />
-          <stop offset="1" stopColor="#120206" />
-        </radialGradient>
-      </defs>
-      <ellipse className="bud-jet" cx={0} cy={30} rx={4} ry={6} />
-      <g ref={armL} transform="translate(-6 -6) rotate(-36)">
-        {feeler}
-      </g>
-      <g ref={armR} transform="translate(6 -6) rotate(36) scale(-1 1)">
-        {feeler}
-      </g>
-      {[[0, -17], [14.72, 8.5], [0, 17], [-14.72, 8.5]].map(([x, y]) => spike(x!, y!))}
-      {/* The body: a pointed hex cell, glassy red, with a visor across it. */}
-      <path className="jinx-body" d="M0 -17 L14.72 -8.5 L14.72 8.5 L0 17 L-14.72 8.5 L-14.72 -8.5 Z" fill={`url(#${body})`} />
-      <path className="jinx-rim" d="M0 -17 L14.72 -8.5 L14.72 8.5 L0 17 L-14.72 8.5 L-14.72 -8.5 Z" />
-      <path className="jinx-gleam" d="M-9.6 -9.4 L-1.8 -13.9" />
-      <rect x={-11.6} y={-6.2} width={23.2} height={11.6} rx={3.2} fill={`url(#${visor})`} className="jinx-visor" />
-      <g ref={eyes} className="bud-eyes">
-        {eye(-4.6, true)}
-        {eye(4.6, false)}
-      </g>
-      {/* A crooked pixel smirk. */}
-      <path className="jinx-smirk" d="M-2.6 9.2 h2 v-0.9 h2 v-0.9 h2" />
-    </svg>
-  );
 }
 
 /**
@@ -348,9 +192,9 @@ export function Buddy({ side = "blue", aim, pose, children, lineKey, voiceMs = 1
   const bud = useRef<HTMLDivElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const trail = useRef<HTMLDivElement>(null);
-  const armL = useRef<SVGGElement>(null);
-  const armR = useRef<SVGGElement>(null);
-  const eyes = useRef<SVGGElement>(null);
+  const art = useRef<SVGSVGElement>(null);
+  const gaze = useRef<SVGGElement>(null);
+  const lids = useRef<SVGGElement>(null);
   const poseRef = useRef(pose);
   const posedAt = useRef(0);
   useEffect(() => {
@@ -367,9 +211,9 @@ export function Buddy({ side = "blue", aim, pose, children, lineKey, voiceMs = 1
     const el = layer.current;
     if (!el || !shown) return;
     el.dataset.voice = "on";
-    const t = window.setTimeout(() => (el.dataset.voice = "off"), voiceMs);
+    const stop = afterSpeech(voiceMs, () => (el.dataset.voice = "off"));
     return () => {
-      window.clearTimeout(t);
+      stop();
       el.dataset.voice = "off";
     };
   }, [lineKey, shown, voiceMs]);
@@ -378,7 +222,14 @@ export function Buddy({ side = "blue", aim, pose, children, lineKey, voiceMs = 1
     const still = reducedMotion();
     const W = () => window.innerWidth;
     // The first time, it flies in from off the right edge.
-    const pos = { x: W() + 90, y: window.innerHeight * 0.5 };
+    // Taking over from another line of its own (the offer, then the tour), it carries on from where it was.
+    const carried = performance.now() - lastSeen.at < 900 ? lastSeen : null;
+    const pos = carried ? { x: carried.x, y: carried.y } : { x: W() + 90, y: window.innerHeight * 0.5 };
+    if (carried && art.current) art.current.dataset.carried = "true";
+    // With nothing to point at, it watches the player's pointer, and now and then does something small by itself.
+    const pointer = { x: W() / 2, y: window.innerHeight / 2 };
+    const look = { x: 0, y: 0 };
+    let whimAt = performance.now() + 5200;
     let vel = { x: 0, y: 0 };
     const bpos = { x: Number.NaN, y: 0 };
     const bvel = { x: 0, y: 0 };
@@ -404,6 +255,11 @@ export function Buddy({ side = "blue", aim, pose, children, lineKey, voiceMs = 1
       pressed = false;
       releasedAt = performance.now();
     };
+    const over = (e: PointerEvent) => {
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+    };
+    window.addEventListener("pointermove", over, { passive: true });
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointerup", up, true);
     window.addEventListener("pointercancel", up, true);
@@ -470,11 +326,9 @@ export function Buddy({ side = "blue", aim, pose, children, lineKey, voiceMs = 1
         heldKey = k;
       }
 
-      // A long way to go is a flight: it leans into it, its jet lights, and it leaves pixels behind.
+      // A long way to go is a flight: it leans into it, and it leaves pixels behind.
       const far = Math.hypot(goal.x - lastGoal.x, goal.y - lastGoal.y);
       if (far > 160) {
-        const pan = (x: number) => (x / W()) * 2 - 1;
-        play("zoom", { pan: pan(pos.x), to: pan(goal.x), dur: Math.min(0.7, 0.25 + far / 1600) });
         flying = true;
       }
       lastGoal = goal;
@@ -497,7 +351,6 @@ export function Buddy({ side = "blue", aim, pose, children, lineKey, voiceMs = 1
       const speed = Math.hypot(vel.x, vel.y);
       if (flying && speed < 30 && Math.hypot(goal.x - pos.x, goal.y - pos.y) < 6) {
         flying = false;
-        play("perch", { pan: (pos.x / W()) * 2 - 1 });
       }
 
       const p = poseRef.current;
@@ -509,43 +362,42 @@ export function Buddy({ side = "blue", aim, pose, children, lineKey, voiceMs = 1
       let lean = still ? 0 : Math.max(-0.32, Math.min(0.32, vel.x * 0.0006)) + (speed < 200 ? toward : 0);
       let bob = still ? 0 : Math.sin(t * 2.1) * 3;
       let shake = 0;
+      // A whim while it waits: a hop and a wiggle, so it never stands there like a picture.
+      if (now > whimAt + 900) whimAt = now + 6000 + Math.random() * 5000;
+      const whim = !still && now > whimAt && (p === "idle" || p === "think" || p === "point") && speed < 60 ? (now - whimAt) / 900 : -1;
+      if (whim >= 0) bob -= Math.sin(whim * Math.PI) * 9;
       if (!still && p === "nope") shake = Math.sin(since * 30) * 6 * Math.max(0, 1 - since / 0.6);
       if (!still && p === "alarm") shake = Math.sin(t * 52) * 1.4;
       // A cheer is a little bounce in place, not a hop away from what it points at.
       if (!still && p === "cheer") bob += -Math.abs(Math.sin(since * 8)) * 6 * Math.max(0, 1 - since / 0.9);
       if (!still && p === "tap") lean += 0.2 * Math.sign(dx || 1) * Math.min(1, since * 4);
+      if (!still && p === "hello") lean += Math.sin(since * 9) * 0.16 * Math.max(0, 1 - since / 2.4);
+      if (whim >= 0) lean += Math.sin(whim * Math.PI * 4) * 0.14 * Math.sin(whim * Math.PI);
+      // Pointing, it nudges toward the thing twice, then rests a moment.
+      const beat = (t * 0.55) % 1;
+      const nudge = !still && (p === "point" || p === "tap") && !corner && rect && speed < 60 && beat < 0.4 ? Math.abs(Math.sin((beat / 0.4) * Math.PI * 2)) * 7 : 0;
+      const dl = Math.max(1, Math.hypot(dx, dy));
       tilt += (lean - tilt) * Math.min(1, dt * 7);
       const stretch = still ? 1 : 1 + Math.min(0.1, speed / 12000);
-      node.style.transform = `translate3d(${(pos.x - HALF + shake).toFixed(1)}px, ${(pos.y - TALL + bob).toFixed(1)}px, 0) rotate(${tilt.toFixed(3)}rad) scale(${(1 / stretch).toFixed(3)}, ${stretch.toFixed(3)})`;
+      node.style.transform = `translate3d(${(pos.x - HALF + shake + (dx / dl) * nudge).toFixed(1)}px, ${(pos.y - TALL + bob + (dy / dl) * nudge).toFixed(1)}px, 0) rotate(${tilt.toFixed(3)}rad) scale(${(1 / stretch).toFixed(3)}, ${stretch.toFixed(3)})`;
       node.dataset.flying = String(speed > 260);
 
-      // Arms: a slow breath at rest; the one nearest the target reaches for it; a cheer waves both.
-      const breathe = still ? 0 : Math.sin(t * 1.8) * 4;
-      let l = -36 + breathe;
-      let r = 36 - breathe;
-      if ((p === "point" || p === "tap") && !corner) {
-        const reach = Math.max(-68, Math.min(68, (Math.atan2(dx, -dy) * 180) / Math.PI - (tilt * 180) / Math.PI));
-        if (dx < 0) l = Math.min(-12, reach);
-        else r = Math.max(12, reach);
-      } else if (p === "cheer" && !still) {
-        const wave = Math.sin(since * 14) * 14 * Math.max(0.25, 1 - since / 1.4);
-        l = -24 + wave;
-        r = 24 - wave;
-      } else if (p === "alarm" && !still) {
-        l = -18 + Math.sin(t * 46) * 4;
-        r = 18 - Math.sin(t * 46) * 4;
-      } else if (p === "hello" && !still) {
-        r = 52 + Math.sin(since * 12) * 18 * Math.max(0, 1 - since / 1.6);
-      }
-      armL.current?.setAttribute("transform", `translate(-6 -6) rotate(${l.toFixed(1)})`);
-      armR.current?.setAttribute("transform", `translate(6 -6) rotate(${r.toFixed(1)}) scale(-1 1)`);
-
-      // Eyes look at the target; a blink every few seconds.
-      const ex = rect ? Math.max(-1.6, Math.min(1.6, dx / 90)) : 0;
-      const ey = rect ? Math.max(-1.2, Math.min(1.4, dy / 120)) : 0;
-      if (now > blinkAt + 130) blinkAt = now + 2600 + Math.random() * 3200;
-      const blink = now > blinkAt && !still ? 0.12 : 1;
-      eyes.current?.setAttribute("transform", `translate(${ex.toFixed(2)} ${ey.toFixed(2)}) scale(1 ${blink})`);
+      // Its eyes rest on what it talks about, on the player's pointer when there is nothing, and up while it
+      // thinks; a blink every few seconds.
+      const gx = rect ? dx : pointer.x - pos.x;
+      const gy = rect ? dy : pointer.y - pos.y;
+      const gl = Math.max(1, Math.hypot(gx, gy));
+      const reachOf = Math.min(1, gl / 140);
+      const lx = p === "think" ? 1.2 : (gx / gl) * 2 * reachOf;
+      const ly = p === "think" ? -2 : (gy / gl) * 2.2 * reachOf;
+      const ease = still ? 1 : 1 - Math.exp(-dt * 12);
+      look.x += (lx - look.x) * ease;
+      look.y += (ly - look.y) * ease;
+      gaze.current?.setAttribute("transform", `translate(${look.x.toFixed(2)} ${look.y.toFixed(2)})`);
+      if (now > blinkAt + 130) blinkAt = now + 2200 + Math.random() * 2800;
+      const blink = now > blinkAt && !still ? 0.08 : 1;
+      lids.current?.setAttribute("transform", `translate(0 ${(-0.4 * (1 - blink)).toFixed(2)}) scale(1 ${blink})`);
+      Object.assign(lastSeen, { x: pos.x, y: pos.y, at: now });
 
       // The bubble follows it on its own softer spring: it trails a flight a little and glides when it
       // changes sides or grows, instead of jumping.
@@ -606,6 +458,7 @@ export function Buddy({ side = "blue", aim, pose, children, lineKey, voiceMs = 1
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", over);
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("pointercancel", up, true);
@@ -623,13 +476,12 @@ export function Buddy({ side = "blue", aim, pose, children, lineKey, voiceMs = 1
         ))}
       </div>
       <div ref={bud} className="bud" data-pose={pose} aria-hidden>
-        <i className="bud-halo" />
         {shown && (
           <svg key={lineKey} className="bud-ping" viewBox="-20 -20 40 40" aria-hidden>
             <path d="M-8.5 -14.7 L8.5 -14.7 L17 0 L8.5 14.7 L-8.5 14.7 L-17 0 Z" />
           </svg>
         )}
-        {side === "red" ? <RedArt pose={pose} armL={armL} armR={armR} eyes={eyes} /> : <Art pose={pose} armL={armL} armR={armR} eyes={eyes} />}
+        <Figure side={side} mood={pose} size={BODY} art={art} gaze={gaze} lids={lids} />
       </div>
       <div ref={bubble} className="talk" data-wide={wide}>
         {shown && <i key={lineKey} className="talk-glint" aria-hidden />}

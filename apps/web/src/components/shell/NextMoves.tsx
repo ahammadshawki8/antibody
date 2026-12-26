@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { play } from "@/lib/sound";
 import type { Side } from "@/lib/side";
 import { SideKey, useSweep } from "./SideKey";
 
@@ -22,6 +21,8 @@ const GLYPHS = {
   range: [".....#.....", "...#####...", "..#.....#..", ".#.......#.", ".#.......#.", "###..o..###", ".#.......#.", ".#.......#.", "..#.....#..", "...#####...", ".....#....."],
   // Switch sides: two arrows passing.
   switch: ["...#.......", "..##.......", ".#########.", "..##.......", "...#.......", "...........", ".......#...", ".......##..", ".#########.", ".......##..", ".......#..."],
+  // Your own system: two plugs about to meet.
+  plug: ["...........", "..##...##..", "..##...##..", ".####.####.", ".####.####.", ".####o####.", ".####.####.", ".####.####.", "..##...##..", "..##...##..", "..........."],
 } as const;
 export type Glyph = keyof typeof GLYPHS;
 
@@ -56,14 +57,12 @@ export function MainMove({ side, legend, note, onPress }: { side: Side; legend: 
         hint={focus}
         onPointerEnter={() => {
           setHot(true);
-          play("side", { amount: side === "red" ? 1 : 0, pan: 0 });
         }}
         onPointerLeave={() => setHot(false)}
         onFocus={() => setFocus(true)}
         onBlur={() => setFocus(false)}
         onClick={() => {
           setDown(true);
-          play("press");
           onPress();
         }}
       >
@@ -85,7 +84,6 @@ export function Move({ side, glyph, title, spec, line, onPress }: { side: Side; 
   const on = () => {
     if (hot) return;
     setHot(true);
-    play("detent", { pitch: side === "red" ? 0.2 : 0.8 });
   };
   return (
     <button
@@ -98,7 +96,6 @@ export function Move({ side, glyph, title, spec, line, onPress }: { side: Side; 
       onFocus={on}
       onBlur={() => setHot(false)}
       onClick={() => {
-        play("press");
         onPress();
       }}
     >

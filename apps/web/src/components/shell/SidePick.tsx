@@ -1,20 +1,19 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { motion } from "motion/react";
-import { RefreshCw } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { SHIFT_START, TITLE_UNTIL } from "@/lib/case";
 import { canDraw, diveTo, reducedMotion } from "@/lib/go";
 import { agentPosition } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
-import { SEAM_DEG, SIDES, chooseSide, rerollCallSign, splitView, useSide, type Side } from "@/lib/side";
+import { SEAM_DEG, SIDES, chooseSide, splitView, useSide, type Side } from "@/lib/side";
 import { beginPlannedEntry, planEntry } from "@/lib/journey";
 import { TOURS_READY, beginPlannedTour, planTour, useTour } from "@/lib/tour";
 import { BLUE_TOUR } from "@/lib/tours/blue";
 import { RED_TOUR } from "@/lib/tours/red";
-import { play, sideDrones } from "@/lib/sound";
 import { usePlayback } from "@/lib/store";
-import { Decode } from "./Decode";
 import { FrontLine } from "./FrontLine";
 import { SideKey } from "./SideKey";
 
@@ -24,7 +23,7 @@ const LEAN = 0.1;
 
 /**
  * The split's first beat, in ms from it appearing: "Pick a side" lands big in the middle, holds, then
- * shrinks into its place over the halves; only then do the plates, the call sign and the name arrive.
+ * shrinks into its place over the halves; only then do the plates and the name arrive.
  */
 export const ASK_MS = { shrink: 1750, settled: 2250 };
 
@@ -151,7 +150,6 @@ function arrowAsks(root: HTMLElement) {
 
 /** Into the chosen side's home, once the flood covers the screen (or at once, with reduced motion). */
 export function enterSide(side: Side) {
-  sideDrones(null);
   if (side === "blue") enterBlue();
   else enterRed();
   beginPlannedEntry();
@@ -177,14 +175,13 @@ function enterRed() {
 
 /**
  * The split (Plan 7.4): the world cut in two along a white seam, the Hive on the blue half and the dark
- * outside it on the red. Leaning on a half (pointer or focus) widens it, brightens it, raises its drone and
+ * outside it on the red. Leaning on a half (pointer or focus) widens it, brightens it and
  * opens its card; the other half drains of colour. Choosing presses its key, and `onPick` floods the
  * screen with that side's pixels while the world changes underneath (FrontLine.tsx).
  */
 export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (side: Side) => void }) {
   const [entry] = useState(() => (fromFilm ? "film" : "direct"));
   const last = useSide((s) => s.last);
-  const callSign = useSide((s) => s.callSign);
   /** The half leaning forward: whichever the pointer or the keyboard reached last. */
   const [leaning, setLeaning] = useState<Side | null>(null);
   const focused = useRef<Side | null>(null);
@@ -198,11 +195,6 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
   // Without the 3D scene the halves carry their own colour.
   const [flat] = useState(() => !canDraw());
   const buttons = useRef<Record<Side, HTMLButtonElement | null>>({ blue: null, red: null });
-  // The call sign decodes in once the split is ready, and again whenever it is rerolled.
-  const [firstSign] = useState(callSign);
-  const [signDelay] = useState(() => (reducedMotion() ? 0 : ASK_MS.settled + 300));
-  /** Presses of the new call sign key: each one spins its arrow round once more. */
-  const [spins, setSpins] = useState(0);
   // After a restart the split lands with the side they were on lit.
   const lean = chosen ?? leaning ?? (entry === "direct" ? last : null);
   // A side whose tour was finished in this visit goes straight in after a restart; the others start with the tour.
@@ -251,28 +243,23 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
     };
   }, [entry]);
 
-  // Each half's drone rises while it leans forward. The Hive's shared memory answers the blue side with a
+  // The Hive's shared memory answers the blue side with a
   // ripple, the same place the blue half's rings of light come from.
   useEffect(() => {
     if (chosen) return;
-    sideDrones(lean === "blue" ? { blue: 1, red: 0.3 } : lean === "red" ? { blue: 0.3, red: 1 } : { blue: 0.6, red: 0.6 });
     if (lean === "blue" && !reducedMotion()) useShift.setState({ rippleAt: performance.now() });
   }, [lean, chosen]);
 
-  // The question's beats, with their sound: the letters land, it shrinks into its place, the plates power on.
+  // The question's beats: the letters land, it shrinks into its place, the plates power on.
   useEffect(() => {
     if (reducedMotion()) return;
-    play("ask");
     const timers = [
       setTimeout(() => {
         setAsk("set");
-        play("zip");
       }, ASK_MS.shrink),
       setTimeout(() => {
         setSettled(true);
-        play("panel", { amount: 0, pan: -0.5 });
       }, ASK_MS.settled),
-      setTimeout(() => play("panel", { amount: 1, pan: 0.5 }), ASK_MS.settled + 110),
     ];
     return () => timers.forEach(clearTimeout);
   }, []);
@@ -295,9 +282,7 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
     setChosen(side);
     chooseSide(side);
     planEntry(side, how);
-    planTour(side === "blue" ? BLUE_TOUR : RED_TOUR, side, how === "explore" ? "none" : "start");
-    play("pick", { amount: side === "red" ? 1 : 0, pan: side === "red" ? 0.4 : -0.4 });
-    sideDrones(side === "blue" ? { blue: 1, red: 0 } : { blue: 0, red: 1 });
+    planTour(side === "blue" ? BLUE_TOUR : RED_TOUR, side, how === "explore" ? "none" : "offer");
     if (reducedMotion()) enterSide(side);
     else onPick(side);
   };
@@ -308,7 +293,6 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
   const leanOn = (side: Side | null) => {
     if (chosen || side === leaning) return;
     setLeaning(side);
-    if (side) play("side", { amount: side === "red" ? 1 : 0, pan: side === "red" ? 0.45 : -0.45 });
   };
 
   // Left and Right move between the halves, the way they sit on screen.
@@ -380,7 +364,7 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
               <i className="plate-led" aria-hidden />
               <span className="plate-team">{s.team}</span>
             </p>
-            <PlateFrame role={s.role} />
+            <PlateFrame />
             <h2 className="split-title">{s.title}</h2>
             <div className="split-more" id={more}>
               <div>
@@ -416,7 +400,6 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
               buttonRef={(el) => {
                 buttons.current[side] = el;
               }}
-              data-cue="none"
               aria-describedby={more}
               onFocus={() => {
                 focused.current = side;
@@ -440,45 +423,16 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
                 <button type="button" className="split-skip" onClick={() => pick(side, "start")}>
                   Take the tour again
                 </button>
-              ) : (
-                <button type="button" className="split-skip" onClick={() => pick(side, "explore")}>
-                  Skip the tour, just explore
-                </button>
-              ))}
+              ) : null)}
           </section>
         );
       })}
-      <div className="split-call">
-        <p key={callSign} className="call-id" data-fresh={callSign !== firstSign}>
-          <i className="call-sweep" aria-hidden />
-          <span className="call-label">
-            <i aria-hidden />
-            Your call sign
-          </span>
-          <b className="call-name">
-            <Decode text={callSign.toUpperCase()} delay={callSign === firstSign ? signDelay : 0} />
-          </b>
-          <span className="call-note">Your name on every attack and every cure.</span>
-        </p>
-        <button
-          type="button"
-          className="call-reroll"
-          onClick={() => {
-            setSpins((n) => n + 1);
-            rerollCallSign();
-          }}
-          aria-label="Give me another call sign"
-          data-cue="query"
-        >
-          <span className="key-cap">
-            <i className="call-glint" aria-hidden />
-            <span key={spins} className="call-icon" data-spun={spins > 0}>
-              <RefreshCw size={15} strokeWidth={2.2} aria-hidden />
-            </span>
-            <span className="call-key-word">New</span>
-          </span>
-        </button>
-      </div>
+      {ready && !chosen && (
+        <Link href="/live" className="split-own">
+          Or connect your own agents
+          <ArrowRight size={15} aria-hidden />
+        </Link>
+      )}
     </motion.div>
   );
 }
@@ -489,37 +443,28 @@ const ASK = "Pick a side";
 /** How far the frame stands off its plate, and the size of its stepped corners, in CSS pixels. */
 const FRAME = { off: 8, step: 5, inset: 30 };
 
-/**
- * A frame of light wrapped round a side's plate, with the role set into its top edge like the legend on a
- * hardware panel. It draws itself on from the role, all the way round and back; while its side leans
- * forward a bright run of light circles it. Sized from the plate, so it follows the plate as it opens.
- */
-function PlateFrame({ role }: { role: string }) {
+/** A thin frame round a side's plate. It draws itself on, and follows the plate as it opens. */
+function PlateFrame() {
   const svg = useRef<SVGSVGElement>(null);
-  const label = useRef<HTMLSpanElement>(null);
-  const [shape, setShape] = useState<{ ring: string; ticks: string; w: number; h: number } | null>(null);
+  const [shape, setShape] = useState<{ ring: string; w: number; h: number } | null>(null);
   useLayoutEffect(() => {
     const plate = svg.current?.parentElement;
     if (!plate) return;
     const draw = () => {
       const w = plate.offsetWidth + FRAME.off * 2;
       const h = plate.offsetHeight + FRAME.off * 2;
-      // The gap holds the role's tab with a little air either side of it.
-      const gap = (label.current?.offsetWidth ?? 0) + 8;
       const s = FRAME.step;
       const [L, T, R, B] = [0.5, 0.5, w - 0.5, h - 0.5];
       const end = R - FRAME.inset;
-      const start = end - gap;
-      // From the role round the plate, corner by stepped corner, and back to the role.
       const ring = [
         `M${end} ${T}`,
         `H${R - 2 * s} V${T + s} H${R - s} V${T + 2 * s} H${R}`,
         `V${B - 2 * s} H${R - s} V${B - s} H${R - 2 * s} V${B}`,
         `H${L + 2 * s} V${B - s} H${L + s} V${B - 2 * s} H${L}`,
         `V${T + 2 * s} H${L + s} V${T + s} H${L + 2 * s} V${T}`,
-        `H${start}`,
+        `H${end}`,
       ].join(" ");
-      setShape({ ring, ticks: `M${start} ${T - 3.5} V${T + 3.5} M${end} ${T - 3.5} V${T + 3.5}`, w, h });
+      setShape({ ring, w, h });
     };
     draw();
     const watch = new ResizeObserver(draw);
@@ -528,15 +473,11 @@ function PlateFrame({ role }: { role: string }) {
   }, []);
   return (
     <>
-      <span ref={label} className="plate-role">
-        {role}
-      </span>
       <svg ref={svg} className="plate-frame" width={shape?.w ?? 0} height={shape?.h ?? 0} aria-hidden>
         {shape && (
           <>
             <path className="frame-ring" d={shape.ring} pathLength={1} />
             <path className="frame-run" d={shape.ring} pathLength={1} />
-            <path className="frame-tick" d={shape.ticks} />
           </>
         )}
       </svg>

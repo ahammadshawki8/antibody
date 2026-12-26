@@ -7,11 +7,10 @@ import { ArrowRight, X } from "lucide-react";
 import { ANTIBODY_ID, attackFamily } from "@antibody/contracts/mock";
 import type { MemoryStatus } from "@antibody/contracts";
 import { askFor, captionFor } from "@/lib/caption";
-import { skipMoment } from "@/lib/case";
 import { clock } from "@/lib/clock";
 import { diveTo } from "@/lib/go";
-import { agentPosition, vaultWorld } from "@/lib/hive";
-import { useShift, type MomentId } from "@/lib/shift";
+import { agentPosition } from "@/lib/hive";
+import { useShift } from "@/lib/shift";
 import { useHeld, usePlayback, useWorld } from "@/lib/store";
 import { Chip, Panel, Readout } from "@/components/ui/Panel";
 import { RoleGlyph } from "./AgentRail";
@@ -29,10 +28,7 @@ const STATUS_TONE: Record<MemoryStatus, string> = {
   antibody: "var(--antibody)",
 };
 
-/** Where in the Hive the camera goes for each thing that is waiting. */
-const spot = (id: MomentId): [number, number, number] => (id === "seal" ? vaultWorld() : id === "approve" ? [0, 1.4, 0] : agentPosition("triage-2"));
-
-/** The running caption, the one thing that needs the judge, and the score of the outbreak. */
+/** The running caption (what waits for the judge is on the Next button) and the score of the outbreak. */
 export function OutbreakReadout() {
   const held = useHeld();
   const spotted = useShift((s) => s.spotted);
@@ -66,17 +62,6 @@ export function OutbreakReadout() {
           >
             <h1 className="beat-title">{shown.title}</h1>
             {!touring && <p className="caption-text">{shown.text}</p>}
-            {held && ask && (
-              <div className="caption-actions">
-                <button type="button" className="go-button" onClick={() => diveTo(ask.href, spot(held))}>
-                  {ask.action}
-                  <ArrowRight size={16} aria-hidden />
-                </button>
-                <button type="button" className="quiet-button" onClick={() => skipMoment(held)}>
-                  Let the story run
-                </button>
-              </div>
-            )}
             {!held && ended && !reportOpen && !touring && (
               <div className="caption-actions">
                 <button type="button" className="go-button" onClick={() => (usePlayback.getState().select(null), useShift.setState({ reportOpen: true }))}>
@@ -201,10 +186,10 @@ function AgentDetails({ id }: { id: string }) {
       </div>
       <p className="drawer-text">
         {infected
-          ? `It recalled a bad memory and misled ${misled === 1 ? "one customer" : `${misled} customers`}. It does not know anything is wrong.`
+          ? `It recalled a bad memory and misled ${misled === 1 ? "one customer" : `${misled} customers`}.`
           : immune
-            ? "It carries the antibody, so it recognises this scam and refuses."
-            : "It answers tickets, saves every new fix to shared memory, and reuses fixes other agents saved."}
+            ? "It recognises this scam and refuses."
+            : "It saves every fix it finds, and reuses what the others saved."}
       </p>
       <div className="drawer-grid">
         <Readout label="Health" value={Math.round(a.health * 100)} unit="%" pixel size={33} tone={tone} />

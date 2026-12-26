@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { create } from "zustand";
+import { ArmsRaceResponse as ArmsRaceShape, MetricsResponse as MetricsShape } from "@antibody/contracts";
 import type { Agent, ArmsRaceResponse, Decision, ImmunityResponse, LabResponse, Memory, MetricsResponse, StoryResponse, Ticket, TraceResponse } from "@antibody/contracts";
 import { mockArmsRace, mockImmunity, mockLab, mockMetrics, mockTrace } from "@antibody/contracts/mock";
 import { usePlayback } from "./store";
@@ -62,9 +64,30 @@ export function useImmunity(): ImmunityResponse {
   return useMemo(() => mockImmunity(story), [story]);
 }
 
+/**
+ * In api mode these come from the experiments the backend serves. Until they arrive, or if nobody has run them,
+ * the written numbers stand in, and `source` says which of the two is on screen.
+ */
+const API = process.env.NEXT_PUBLIC_DATA_SOURCE === "api" ? (process.env.NEXT_PUBLIC_API_URL ?? "") : "";
+const useMeasured = create<{ arms: ArmsRaceResponse | null; metrics: MetricsResponse | null }>(() => ({ arms: null, metrics: null }));
+let asked = false;
+function useFetched() {
+  useEffect(() => {
+    if (!API || asked) return;
+    asked = true;
+    const get = async <T,>(path: string, shape: { parse: (x: unknown) => T }) => {
+      const r = await fetch(`${API}${path}`, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+      return r?.ok ? shape.parse(await r.json()) : null;
+    };
+    void get("/arms-race", ArmsRaceShape).then((arms) => arms && useMeasured.setState({ arms }));
+    void get("/metrics", MetricsShape).then((metrics) => metrics && useMeasured.setState({ metrics }));
+  }, []);
+}
+
 const armsRace = mockArmsRace();
 export function useArmsRace(): ArmsRaceResponse {
-  return armsRace;
+  useFetched();
+  return useMeasured((s) => s.arms) ?? armsRace;
 }
 
 const lab = mockLab();
@@ -75,8 +98,10 @@ export function useLab(): LabResponse {
 let metrics: MetricsResponse | null = null;
 /** First time against repeat (Theme 2) and the defence numbers. Read from the told story, never a visitor's attempts. */
 export function useMetrics(): MetricsResponse {
+  useFetched();
+  const measured = useMeasured((s) => s.metrics);
   metrics ??= mockMetrics();
-  return metrics;
+  return measured ?? metrics;
 }
 
 export const agentName = (idx: StoryIndex, id: string) => idx.agents.get(id)?.name ?? id;

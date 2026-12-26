@@ -59,7 +59,7 @@ export function MekoCall({ tool, args, returns, label }: { tool: string; args: R
   };
   return (
     <>
-      <button ref={button} type="button" className="meko" data-cue="query" popoverTarget={id} onClick={(e) => e.stopPropagation()} title={`Show the Meko call: ${tool}`}>
+      <button ref={button} type="button" className="meko" popoverTarget={id} onClick={(e) => e.stopPropagation()} title={`Show the Meko call: ${tool}`}>
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
           <path d="M6 0.8 10.6 3.4v5.2L6 11.2 1.4 8.6V3.4z" fill="none" stroke="currentColor" strokeWidth="1.1" />
           <circle cx="6" cy="6" r="1.7" fill="currentColor" />

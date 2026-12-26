@@ -169,7 +169,8 @@ export function HexFloor() {
     DEFENDERS.forEach((id, i) => {
       const a = w.agents[id];
       const hex = agentHex(id);
-      if (!a || !hex || i >= 8) return;
+      if (!hex || i >= 8) return;
+      if (!a) return void pools[i]!.setZ(0);
       const [x, z] = axialToWorld(hex);
       const onStage = stage.agentId === id;
       const sick = onStage ? (stage.mood === "infected" ? 1 : 0) : 1 - a.health;

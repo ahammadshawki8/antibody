@@ -26,7 +26,7 @@ const vec3 ICO[12] = vec3[12](
 float pattern(vec3 n, float id) {
   if (id < 0.5) {                     // unidentified: irregular spikes
     return pow(vnoise3(n * 4.0 + 3.0), 3.0) * 1.6;
-  } else if (id < 1.5) {              // A1 OTP harvest: twelve needle spikes
+  } else if (id < 1.5) {              // A1 code theft: twelve needle spikes
     float m = 0.0;
     for (int i = 0; i < 12; i++) m = max(m, dot(n, ICO[i]));
     return uDetail > 0.5 ? pow(m, 150.0) * 1.75 + pow(m, 22.0) * 0.12 : pow(m, 48.0) * 1.4;
@@ -77,8 +77,11 @@ void main() {
   float facing = clamp(dot(normalize(vNormalV), normalize(vViewDir)), 0.0, 1.0);
   float rim = pow(max(1.0 - facing, 0.0), 2.5);
   float core = pow(facing, 3.0);
-  vec3 col = uColor * (core * 1.4 + rim * 2.2 + vSpike * 2.5) * uIntensity;
-  col += vec3(1.0) * pow(facing, 24.0) * 0.6 * uIntensity;
+  // A solid ball under one white lamp.
+  float lamp = max(dot(normalize(vNormalV), normalize(vec3(-0.4, 0.75, 0.55))), 0.0);
+  vec2 spot = vNormalV.xy - vec2(-0.3, 0.42);
+  vec3 col = uColor * (0.22 + 0.72 * lamp + 0.12 * core + 0.1 * rim + min(vSpike, 1.0) * 0.3) * min(uIntensity, 1.15);
+  col = min(col + vec3(0.5) * exp(-dot(spot, spot) * 38.0), vec3(0.96));
   // Up close it is a glass marble with something alive turning inside it.
   if (uDetail > 0.5) {
     // Spikes are lit by their own faces; the smooth body keeps the sphere's.
@@ -92,10 +95,10 @@ void main() {
     float cloud = smoothstep(0.15, 0.9, vnoise3(q + vnoise3(q * 1.5 + 4.0) * 1.1));
     // An infected one goes dark inside and burns along its edges and at its points.
     float body = pow(front, 3.0) * (0.3 + 0.6 * cloud) * (1.0 - 0.75 * spiky);
-    vec3 glass = uColor * (0.07 + body + edge * 0.95 + key * (0.12 + 0.35 * spiky) + smoothstep(0.5, 1.6, vSpike) * 0.55);
+    vec3 glass = uColor * (0.07 + body * 1.1 + edge * 0.35 + key * (0.12 + 0.35 * spiky) + smoothstep(0.5, 1.6, vSpike) * 0.55);
     vec2 glint = vNormalV.xy - vec2(-0.36, 0.44);
     glass += vec3(0.8) * exp(-dot(glint, glint) * 42.0) * (1.0 - spiky);
-    col = min(glass * uIntensity, vec3(1.15));
+    col = min(glass * uIntensity, vec3(0.96));
   }
   gl_FragColor = vec4(col, 1.0);
 }

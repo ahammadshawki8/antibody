@@ -26,6 +26,8 @@ export type Marks = {
   /** An agent, and a memory, the player picked in the Hive. */
   agent?: string;
   memory?: number;
+  /** Desk: a memory was unplugged from a reply. */
+  unplugged?: number;
   /** The Trace has moved on from the bench to how far it spread. */
   findings?: true;
   /** Arms Race: the round called (rounds + 1 for never), the race set going, the round on show, the round
@@ -48,7 +50,6 @@ export type TourCtx = {
   idx: StoryIndex;
   marks: Marks;
   screen: ScreenId;
-  callSign: string;
   /** Where the red team's operation stands. */
   op: { stage: Stage; attempts: number; burned: string[]; breaks: number };
 };
@@ -114,6 +115,9 @@ export type Step = {
   enter?: () => void;
   /** Nothing for the player to do: the step finishes on its own. */
   auto?: boolean;
+  /** How the guide looks while it asks, and once the step is done, when it is not the usual pointing and cheering. */
+  feels?: (c: TourCtx) => "worry" | "alarm" | null;
+  winFeels?: "worry";
   /** While true the buddy steps out of the picture: a cutscene has the screen. */
   quiet?: (c: TourCtx) => boolean;
   /** The step's effect on the story, for a tour resumed after a reload. */
@@ -140,6 +144,8 @@ export type Tour = {
 type Saved = { side: Side; step: number; done: boolean; reported?: number | null; contained?: number | null };
 
 type TourState = {
+  /** A tour the guide is offering: the player takes it, or closes the offer and explores. */
+  offer: Tour | null;
   /** The tour running, if any. */
   tour: Tour | null;
   /** Tours played to their last step in this visit. A restart keeps them: it starts the story over, not the tours. */
@@ -151,7 +157,7 @@ type TourState = {
   loaded: boolean;
 };
 
-export const useTour = create<TourState>(() => ({ tour: null, finished: {}, step: 0, marks: {}, saved: null, loaded: false }));
+export const useTour = create<TourState>(() => ({ offer: null, tour: null, finished: {}, step: 0, marks: {}, saved: null, loaded: false }));
 
 /** Where the running tour is, for this visit only: every load of the platform starts from zero. */
 function save(saved: Saved) {
@@ -165,13 +171,16 @@ export function loadTour() {
 }
 
 /** The tour a side choice asked for, started once the split has gone. */
-let planned: { tour: Tour; from: number } | null = null;
+let planned: { tour: Tour; ask: boolean } | null = null;
 
-/** At the split, or a door to the other side's tour: "start" plays the side's tour from the top; "none" explores without one. */
-export function planTour(tour: Tour | null, side: Side, how: "start" | "none") {
+/**
+ * At the split, or a door to the other side's tour: "offer" has the guide ask first, "start" plays the tour from
+ * the top (the player has already said yes), and "none" explores without one.
+ */
+export function planTour(tour: Tour | null, side: Side, how: "offer" | "start" | "none") {
   planned = null;
   if (!tour || !TOURS_READY[side] || how === "none") return;
-  planned = { tour, from: 0 };
+  planned = { tour, ask: how === "offer" };
 }
 
 /** Whether a tour is waiting for the split to go, and for which side. */
@@ -181,8 +190,24 @@ export const plannedSide = (): Side | null => planned?.tour.side ?? null;
 export function beginPlannedTour() {
   const p = planned;
   planned = null;
-  if (p) startTour(p.tour, p.from);
+  if (!p) return;
+  if (p.ask) useTour.setState({ offer: p.tour });
+  else startTour(p.tour);
 }
+
+/** The guide asks whether to show the player round: from the split, or its button in the top bar. */
+export const offerTour = (tour: Tour) => {
+  if (!useTour.getState().tour) useTour.setState({ offer: tour });
+};
+const PITCH: Record<Side, string> = {
+  blue: "I keep these agents healthy. Want a quick tour?",
+  red: "I run this crew. Want me to show you the ropes?",
+};
+/** The first thing a side's guide says: who it is, and whether the player wants a tour. */
+export const offerLine = (tour: Tour) => `Hi, I'm ${tour.guide}. ${PITCH[tour.side]}`;
+
+/** The offer is closed: no tour. */
+export const closeOffer = () => useTour.setState({ offer: null });
 
 export function startTour(tour: Tour, from = 0) {
   const back = tour.steps[from]?.resumeFrom;
@@ -196,7 +221,7 @@ export function startTour(tour: Tour, from = 0) {
       reportedAt: saved.reported != null ? Date.now() - saved.reported : s.reportedAt,
       containedMs: saved.contained ?? s.containedMs,
     }));
-  useTour.setState({ tour, step: from });
+  useTour.setState({ tour, step: from, offer: null });
   save({ side: tour.side, step: from, done: false });
   tour.steps[from]?.enter?.();
 }
@@ -229,7 +254,7 @@ export function forgetTour() {
   // A restart from the debrief or the war record: that tour was played to the end.
   const { tour, step } = useTour.getState();
   const done = tour !== null && step >= tour.steps.length;
-  useTour.setState((s) => ({ tour: null, step: 0, marks: {}, saved: null, finished: done ? { ...s.finished, [tour.side]: true } : s.finished }));
+  useTour.setState((s) => ({ offer: null, tour: null, step: 0, marks: {}, saved: null, finished: done ? { ...s.finished, [tour.side]: true } : s.finished }));
 }
 
 /** A tour whose last step is done: its debrief or closing line is up. */

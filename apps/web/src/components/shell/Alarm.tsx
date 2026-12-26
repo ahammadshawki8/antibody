@@ -7,7 +7,6 @@ import { clock } from "@/lib/clock";
 import { reducedMotion } from "@/lib/go";
 import { useAlarm, useHealing, useSounding } from "@/lib/outbreak";
 import { caseTimes, useShift } from "@/lib/shift";
-import { play } from "@/lib/sound";
 import { usePlayback, useWorld } from "@/lib/store";
 import { Decode } from "./Decode";
 
@@ -15,6 +14,8 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 
 /** The first reply that misled a customer: where the outbreak begins, in story time. */
 const firstHarm = (story: StoryResponse) => {
+  // A connected system tells its own story, on its own screen.
+  if (story.source === "live") return null;
   const e = story.events.find((x) => x.type === "decision.made" && x.decision.outcome === "harmful");
   return e?.type === "decision.made" ? { t: e.t, agentId: e.decision.agentId } : null;
 };
@@ -54,7 +55,6 @@ export function Alarm() {
       if (sealed) useAlarm.setState({ healedAt: performance.now() });
       if (!crossed) return;
       useAlarm.setState({ at: performance.now(), agentId: harm.agentId, healedAt: null });
-      play("alarm");
     });
   }, [story]);
 

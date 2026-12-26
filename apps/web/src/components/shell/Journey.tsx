@@ -26,7 +26,6 @@ import { useOperation } from "@/lib/operation";
 import { reducedMotion } from "@/lib/go";
 import { useShift } from "@/lib/shift";
 import { SIDES, useSide, type Side } from "@/lib/side";
-import { play } from "@/lib/sound";
 import { usePlayback, useWorld } from "@/lib/store";
 import { beginPlannedTour, endTour, planTour, useTour } from "@/lib/tour";
 import { BLUE_TOUR } from "@/lib/tours/blue";
@@ -101,7 +100,6 @@ export function JourneyLayer() {
 
   useEffect(() => {
     if (!transfer) return;
-    play("pick", { amount: transfer.to === "red" ? 1 : 0, pan: transfer.to === "red" ? 0.4 : -0.4 });
     if (reducedMotion()) {
       land(transfer.to, transfer.tour, router.push);
       endTransfer();
@@ -127,7 +125,6 @@ export function JourneyLayer() {
 
 /** Under the flood: sit in the other seat, and go to its home. A tour from the top starts the story over. */
 function land(to: Side, tour: boolean, push: (href: string) => void) {
-  play("seam");
   const href = landOn(to, tour);
   if (tour) {
     resetWorld();

@@ -15,9 +15,9 @@ const FOCUS_MS = 1400;
  * points there, deeper for a moment when it first lands; the thing itself sits in a soft-edged pool of light
  * (round for a place in the Hive), with a frame that locks onto it. A ghost hand shows how: a tap on what to
  * click, a press and a pull on what to drag, a sweep across the Hive to turn it. It follows its target as it
- * moves, steps back while the player's hand is down, and never takes a click.
+ * moves, stays lighter on a step that is only to be watched (`soft`), steps back while the player's hand is down, and never takes a click.
  */
-export function Spotlight({ target, focus, gesture, pull }: { target: string; focus: number; gesture: Gesture | null; pull?: "left" | "right" }) {
+export function Spotlight({ target, focus, gesture, pull, soft = false }: { target: string; focus: number; gesture: Gesture | null; pull?: "left" | "right"; soft?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
 
   // Each new target (or a nudge, or Show me) deepens the shade for a moment, then lets it settle.
@@ -66,7 +66,7 @@ export function Spotlight({ target, focus, gesture, pull }: { target: string; fo
   // Turning the Hive is about all of it: no shade and no frame, only the sweep.
   const framed = gesture !== "look";
   return (
-    <div ref={root} className="spot" data-shown="false" data-focus="off" data-framed={framed} data-round="false" data-pressed="false" aria-hidden>
+    <div ref={root} className="spot" data-shown="false" data-focus="off" data-framed={framed} data-round="false" data-pressed="false" data-soft={soft} aria-hidden>
       {framed && <div className="spot-hole" />}
       <div className="spot-frame" key={`${target}-${focus}`}>
         {framed && (

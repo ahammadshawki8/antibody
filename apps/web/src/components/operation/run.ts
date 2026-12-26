@@ -1,6 +1,5 @@
 import type { GuardLayer } from "@antibody/contracts/mock";
 import { reducedMotion } from "@/lib/go";
-import { panAt, play } from "@/lib/sound";
 import { gateEntry, layerOn, ledAt, meet, type Stop } from "./GuardStack";
 
 /**
@@ -65,7 +64,6 @@ export async function runGate(sky: HTMLElement | null, from: P, answer: Outcome 
     return;
   }
   const mote = makeMote(sky);
-  play("fly", { pan: panAt(from.x), dur: 0.6 });
   let at = gateEntry() ?? from;
   await fly(mote, from, at, 70, 620, "cubic-bezier(0.3, 0.55, 0.25, 1)");
   let out = answer instanceof Promise ? null : answer;

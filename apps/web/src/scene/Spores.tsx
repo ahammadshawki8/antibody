@@ -79,7 +79,7 @@ export function Spores() {
             float d = length(gl_PointCoord - 0.5);
             float a = (1.0 - smoothstep(0.0, 0.5, d)) * vAlpha;
             if (a < 0.01) discard;
-            gl_FragColor = vec4(uColor * 2.2 * a, a);
+            gl_FragColor = vec4(uColor * a, a);
           }`,
       }),
     [],

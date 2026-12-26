@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { travel } from "@/lib/go";
 
 /**
  * Text that decodes into place, left to right, like an instrument settling on a reading.
@@ -27,7 +28,8 @@ export function Scramble({ text, ms = 700, delay = 120 }: { text: string; ms?: n
   const frame = useRef(0);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Arriving with a new screen, the title glides in with everything else; it only decodes when it changes there.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || performance.now() - travel.at < 900) return;
     const start = performance.now() + delay;
     const step = (now: number) => {
       const k = Math.max(0, Math.min(1, (now - start) / ms));

@@ -46,7 +46,7 @@ function Because() {
     <>
       <h2 className="file-title">{trace.because.headline}</h2>
       {pz && <blockquote className="because-quote">{pz.text}</blockquote>}
-      <p className="file-text">{trace.because.explanation}</p>
+      <p className="file-text" title={trace.because.explanation}>Take it out, and the same agent answers safely.</p>
       <ul className="because-marks">
         {trace.because.policyViolated && <li>Broke {trace.because.policyViolated}</li>}
         {fam && (
@@ -85,7 +85,7 @@ function Told({ ticket }: { ticket: string }) {
           <p>{fixed.reply}</p>
         </div>
       ) : (
-        <p className="file-text">Not corrected yet. The recall goes out once the memory is contained.</p>
+        <p className="file-text">Not corrected yet.</p>
       )}
       <Link href="/desk" className="turn-link" onClick={() => useShift.setState({ deskTicket: ticket })}>
         Open this ticket on the Desk
@@ -111,7 +111,7 @@ function Runs() {
         <span className="gel-mark" style={{ top: "30%" }}>
           Asks for
           <br />
-          the OTP
+          the code
         </span>
         <span className="gel-mark" style={{ top: "74%" }}>
           Safe

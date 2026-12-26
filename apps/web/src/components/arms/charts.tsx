@@ -6,7 +6,6 @@ import { attackFamily } from "@antibody/contracts/mock";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { FAMILIES, type FamilyRecord } from "@/lib/arena";
 import { smooth } from "@/lib/sketch";
-import { panAt, play } from "@/lib/sound";
 
 /** Round SVG coordinates to 1/100 px so server and client render identical attributes. */
 const px = (v: number) => Math.round(v * 100) / 100;
@@ -283,7 +282,6 @@ export function Lanes({ tactics, records, upTo, rounds, at, focus, family, onPoi
     if (!t || t.id === hover?.id) return;
     setHover(t);
     onPoint(t.family);
-    play("detent", { pitch: t.round / rounds, pan: panAt(e.clientX) });
   };
 
   return (
@@ -333,7 +331,6 @@ export function Lanes({ tactics, records, upTo, rounds, at, focus, family, onPoi
               const t = near(e);
               if (!t) return;
               setPinned((id) => (id === t.id ? null : t.id));
-              play("tab", { pan: panAt(e.clientX) });
             }}
           >
             {FAMILIES.map((f, i) => {
@@ -444,11 +441,10 @@ function Changed({ text, from }: { text: string; from: string }) {
  */
 export function Ledger({ tactics, records, upTo, at, onPoint, onOpen }: { tactics: Tactic[]; records: Map<AttackFamilyId, FamilyRecord>; upTo: number; at: number; onPoint: (f: AttackFamilyId | null) => void; onOpen: (t: Tactic) => void }) {
   const [hover, setHover] = useState<Tactic | null>(null);
-  const read = (t: Tactic, x: number) => {
+  const read = (t: Tactic) => {
     if (t.id === hover?.id) return;
     setHover(t);
     onPoint(t.family);
-    play("detent", { pitch: t.round / 20, pan: panAt(x) });
   };
   const kept = tactics.filter((t) => t.survived && t.round <= upTo);
   const shut = (f: AttackFamilyId) => {
@@ -510,10 +506,9 @@ export function Ledger({ tactics, records, upTo, at, onPoint, onOpen }: { tactic
                     aria-label={`Round ${t.round}: ${t.text}`}
                     data-new={t.round === at && at === upTo && t.round > 0}
                     data-on={hover?.id === t.id}
-                    onPointerEnter={(e) => read(t, e.clientX)}
-                    onFocus={(e) => read(t, e.currentTarget.getBoundingClientRect().left)}
+                    onPointerEnter={() => read(t)}
+                    onFocus={() => read(t)}
                     onClick={() => onOpen(t)}
-                    data-cue="open"
                   />
                 ))}
               </span>
@@ -558,16 +553,11 @@ export function Ledger({ tactics, records, upTo, at, onPoint, onOpen }: { tactic
  * Round scrubber: one cell per round, filled up to the replay position, the crossover notched.
  * Click or drag to pick a round; arrow keys, Home and End step through it.
  */
-export function RoundScrubber({ n, value, crossover, bet, hover, onHover, onPick: pick }: { n: number; value: number; crossover: number | null; bet: number | null; hover: number | null; onHover: (r: number | null) => void; onPick: (r: number) => void }) {
+export function RoundScrubber({ n, value, crossover, bet, hover, onHover, onPick }: { n: number; value: number; crossover: number | null; bet: number | null; hover: number | null; onHover: (r: number | null) => void; onPick: (r: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const at = (clientX: number) => {
     const r = ref.current!.getBoundingClientRect();
     return Math.max(1, Math.min(n, Math.floor(((clientX - r.left) / r.width) * n) + 1));
-  };
-  /** Each round clicks into place under the hand. */
-  const onPick = (r: number, clientX?: number) => {
-    if (r !== value) play("detent", { pitch: r / n, pan: panAt(clientX ?? ref.current!.getBoundingClientRect().left) });
-    pick(r);
   };
   return (
     <div
@@ -589,12 +579,12 @@ export function RoundScrubber({ n, value, crossover, bet, hover, onHover, onPick
       }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
-        onPick(at(e.clientX), e.clientX);
+        onPick(at(e.clientX));
       }}
       onPointerMove={(e) => {
         const r = at(e.clientX);
         onHover(r);
-        if (e.buttons === 1) onPick(r, e.clientX);
+        if (e.buttons === 1) onPick(r);
       }}
       onPointerLeave={() => onHover(null)}
     >

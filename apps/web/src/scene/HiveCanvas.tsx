@@ -3,7 +3,7 @@
 import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CameraControls, Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
-import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { EffectComposer, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { BlendFunction, ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import { AGENTS } from "@antibody/contracts/mock";
@@ -14,7 +14,7 @@ import { BLUE_AT, FILM, RED_AT, filmMs } from "@/lib/film";
 import { useShift } from "@/lib/shift";
 import { canDraw } from "@/lib/go";
 import { closeProbe } from "@/lib/journey";
-import { ON_STAGE, useStage } from "@/lib/stage";
+import { ON_STAGE, SINK, useStage } from "@/lib/stage";
 import type { ScreenId } from "@/lib/screens";
 import { HexFloor } from "./HexFloor";
 import { Totem } from "./Totem";
@@ -54,7 +54,16 @@ function Clock() {
 /** Everything the pages with a stage of their own have no use for. It leaves while one of them has the floor. */
 function Backstage({ children }: { children: ReactNode }) {
   const away = usePlayback((s) => ON_STAGE.has(s.screen));
-  return <group visible={!away}>{children}</group>;
+  const group = useRef<THREE.Group>(null);
+  const there = useRef(away ? 0 : 1);
+  useFrame((_, delta) => {
+    const g = group.current;
+    if (!g) return;
+    there.current += ((away ? 0 : 1) - there.current) * (1 - Math.exp(-Math.min(delta, 0.05) * 6));
+    g.visible = there.current > 0.03;
+    g.position.y = -SINK * (1 - Math.min(1, there.current * 1.02));
+  });
+  return <group ref={group}>{children}</group>;
 }
 
 /** Studio lighting for the glass: soft panels, no network HDR fetch. */
@@ -62,13 +71,13 @@ function Studio() {
   return (
     <Environment resolution={512} frames={1}>
       <color attach="background" args={["#000000"]} />
-      <Lightformer form="rect" intensity={2.2} color="#c8dcff" position={[0, 8, -6]} scale={[14, 3, 1]} />
+      <Lightformer form="rect" intensity={2.2} color="#ffffff" position={[0, 8, -6]} scale={[14, 3, 1]} />
       <Lightformer form="rect" intensity={1.2} color="#ffffff" position={[-9, 3, 4]} rotation={[0, Math.PI / 2, 0]} scale={[8, 2, 1]} />
-      <Lightformer form="rect" intensity={0.8} color="#e6ecf2" position={[9, 2, 2]} rotation={[0, -Math.PI / 2, 0]} scale={[6, 1.5, 1]} />
+      <Lightformer form="rect" intensity={0.8} color="#ffffff" position={[9, 2, 2]} rotation={[0, -Math.PI / 2, 0]} scale={[6, 1.5, 1]} />
       <Lightformer form="ring" intensity={1.5} color={palette.healthy} position={[0, 10, 0]} rotation={[Math.PI / 2, 0, 0]} scale={6} />
       {/* Thin hard strips: crisp specular lines on facets and machined edges. */}
       <Lightformer form="rect" intensity={4} color="#ffffff" position={[-4, 6, 8]} rotation={[-0.6, 0, 0]} scale={[10, 0.15, 1]} />
-      <Lightformer form="rect" intensity={2.5} color="#d8e6ff" position={[6, 5, -8]} rotation={[0.6, Math.PI, 0]} scale={[8, 0.12, 1]} />
+      <Lightformer form="rect" intensity={2.5} color="#ffffff" position={[6, 5, -8]} rotation={[0.6, Math.PI, 0]} scale={[8, 0.12, 1]} />
     </Environment>
   );
 }
@@ -106,6 +115,10 @@ function Framing() {
         // The film and the split have the whole screen.
         left = intro === "done" ? LEFT_PANEL : 0;
         right = selection || reportOpen ? 408 : 0;
+      } else if (screen === "live") {
+        // Your system: the Hive beside whatever columns are up.
+        const edge = Math.max(0, ...[...document.querySelectorAll(".live-col")].map((el) => el.getBoundingClientRect().right));
+        left = edge ? edge + 96 : W * 0.4;
       } else if (screen === "operation" || screen === "sandbox") {
         // The operation's two columns (the console, then their gate) on the left; the Hive past them, lifted a
         // little so the handler, who stands under the gate, never stands in front of it. The Open range is
@@ -118,10 +131,10 @@ function Framing() {
           left = 0;
           zoom = stage === "feed" ? 1.24 : 1.1;
           rate = stage === "feed" ? 0.4 : 1.6;
-          lift = size.height * 0.07;
+          lift = size.height * (stage === "feed" ? 0.07 : 0.01);
         } else {
           const panel = document.querySelector(stage === "record" ? ".op-record" : ".op-mid")?.getBoundingClientRect();
-          left = panel && panel.width ? panel.right + 8 : op ? 0 : Math.min(760, W * 0.52);
+          left = panel && panel.width ? panel.right + 84 : op ? 0 : Math.min(760, W * 0.52);
           lift = op?.classList.contains("range") ? lift : size.height * 0.05;
           // At the war record the handler's last word stands under the Hive: the Hive rises clear of it.
           if (stage === "record") lift = Math.min(96, size.height * 0.14);
@@ -178,6 +191,8 @@ const OPENING_POLAR = 1.15;
 
 /** Where the camera rests behind each screen: on the place that screen is about. */
 const REST: Partial<Record<ScreenId, { at: [number, number, number]; distance: number; azimuth?: number; polar?: number }>> = {
+  // A connected system: the whole board, clear of the columns beside it.
+  live: { at: [0, 0, 0], distance: 47 },
   // Once #42 is found: the whole Hive, showing how far it went.
   trace: { at: [0, 0, 0], distance: 34 },
   // The Open range is the operation in free play: the same view from outside, the agents across the dark.
@@ -258,7 +273,7 @@ function Camera() {
       if (!placed.current) {
         // First frame of the film: under the blue drop, looking up at it hanging in the dark.
         placed.current = true;
-        void c.moveTo(BLUE_AT[0], 5.6, BLUE_AT[2], false);
+        void c.moveTo(BLUE_AT[0], 7, BLUE_AT[2], false);
         void c.rotateTo(FACING + 0.45, 1.05, false);
         void c.dollyTo(15, false);
       }
@@ -370,17 +385,16 @@ function Camera() {
   );
 }
 
-/** Post stack. Debug: ?post=bloom,vignette,noise,tone picks effects; ?nopost disables all. */
+/** Post stack. No bloom: nothing glows. Linear tone, so the blue and the red here are the page's own. Debug: ?post=vignette,noise,tone picks effects; ?nopost disables all. */
 function Post() {
   const q = typeof window === "undefined" ? "" : window.location.search;
   if (q.includes("nopost")) return null;
   const m = q.match(/post=([a-z,]+)/);
   const on = (k: string) => !m || m[1]!.split(",").includes(k);
   const effects = [
-    on("bloom") && <Bloom key="b" mipmapBlur intensity={1.15} luminanceThreshold={0.62} luminanceSmoothing={0.2} radius={0.78} />,
     on("vignette") && <Vignette key="v" offset={0.28} darkness={0.78} />,
     on("noise") && <Noise key="n" blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.2} />,
-    on("tone") && <ToneMapping key="t" mode={ToneMappingMode.AGX} />,
+    on("tone") && <ToneMapping key="t" mode={ToneMappingMode.LINEAR} />,
     on("split") && <SplitGrade key="s" />,
   ].filter(Boolean) as React.ReactElement[];
   return <EffectComposer multisampling={4}>{effects}</EffectComposer>;

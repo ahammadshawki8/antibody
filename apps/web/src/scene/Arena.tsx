@@ -6,9 +6,8 @@ import * as THREE from "three";
 import { lerpNeutral } from "./tint";
 import { arena, FAMILIES, shield, TO_AGENTS, TO_SHIELD } from "@/lib/arena";
 import { palette } from "@/lib/palette";
-import { panAt, play } from "@/lib/sound";
 import { heldProps } from "@/lib/stage";
-import { totemGeometry } from "./geometries";
+import { pieceGeometry, pieceOutline, RED_SET } from "./geometries";
 import { LittleHive, type HiveLook } from "./LittleHive";
 import { ORB_RADIUS, PATTERN, makeOrbMaterial } from "./Orbs";
 import { Place, unitOf } from "./Place";
@@ -59,14 +58,8 @@ function Battle() {
     m.uniforms.uIntensity!.value = 1.5;
     return [f, m];
   })), []);
-  const shard = useMemo(() => studioGem("#c2234f"), []);
-  const { edges, edge } = useMemo(
-    () => ({
-      edges: new THREE.EdgesGeometry(totemGeometry("attacker"), 18),
-      edge: new THREE.LineBasicMaterial({ color: new THREE.Color(palette.infected), transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }),
-    }),
-    [],
-  );
+  const shard = useMemo(() => studioGem(palette.infected), []);
+  const edge = useMemo(() => new THREE.LineBasicMaterial({ color: new THREE.Color(palette.infected), transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false }), []);
   const moteMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.infected), toneMapped: false }), []);
   // A streak behind every tactic: one quad each, bent along the same curve it flies.
   const { trailGeometry, trailMat } = useMemo(() => {
@@ -129,9 +122,9 @@ function Battle() {
       const g = attackers.current[i];
       tmp.home[i]!.set(x! + 0.13, y! + 0.02, z!);
       if (!g) return;
-      g.position.set(x! - kick[i]! * 0.035, y! + Math.sin(t * 0.9 + i * 2) * 0.008, z!);
-      g.rotation.set(0, 0, -1.18 + (i - 1) * 0.22);
-      g.children[0]!.rotation.y = t * 0.3 + i * 2;
+      g.position.set(x! - kick[i]! * 0.035, y! - 0.13 + Math.sin(t * 0.9 + i * 2) * 0.008, z!);
+      g.rotation.set(0.12, 0, -0.16 + kick[i]! * 0.14);
+      g.children[0]!.rotation.y = -0.3 + Math.sin(t * 0.4 + i * 2) * 0.25;
     });
     const loud = Math.max(...kick);
     shard.uniforms.uGlow!.value = 0.3 + loud * 1.1 + 0.1 * Math.sin(t * 1.3);
@@ -159,12 +152,6 @@ function Battle() {
       const age = now - s.at;
       const f = FAMILIES.indexOf(s.family);
       const landed = age - TO_SHIELD;
-      // Heard where it happens: thrown on the left, stopped at the shield, landing on the agents.
-      const heard = s.heard ?? 0;
-      if (age >= 0 && !(heard & 1)) play("launch", { pan: panAt(rect.left + rect.width * 0.14) });
-      if (landed >= 0 && !(heard & 2) && !s.through) play("deflect", { pan: panAt(rect.left + rect.width * 0.45), pitch: f });
-      if (landed >= TO_AGENTS && !(heard & 4) && s.through) play("pass", { pan: panAt(rect.right - rect.width * 0.18) });
-      s.heard = heard | (age >= 0 ? 1 : 0) | (landed >= 0 ? 2 : 0) | (landed >= TO_AGENTS ? 4 : 0);
       if (landed >= 0) {
         const log = s.through ? shield.hurtAt : shield.hitAt;
         log[f] = Math.max(log[f]!, s.at + TO_SHIELD);
@@ -216,6 +203,7 @@ function Battle() {
     out.pulse = since < 620 ? (since / 620) * 1.3 : -1;
     out.pulseColor.copy(out.pulse < 0 ? COLORS.healthy : COLORS.infected);
     out.ice = arena.shut.size / FAMILIES.length;
+    out.sick = Math.max(0, attack.current - 0.15) * 0.9;
     out.agents.forEach((a, i) => {
       // The agents fall ill one by one as more gets through, and recover the same way.
       const sick = THREE.MathUtils.smoothstep(attack.current * 8 - i, 0, 1);
@@ -230,8 +218,8 @@ function Battle() {
       {[0, 1, 2].map((i) => (
         <group key={i} ref={(g) => void (attackers.current[i] = g)} scale={0.115}>
           <group>
-            <mesh geometry={totemGeometry("attacker")} material={shard} />
-            <lineSegments geometry={edges} material={edge} renderOrder={6} />
+            <mesh geometry={pieceGeometry(RED_SET[i]!)} material={shard} />
+            <lineSegments geometry={pieceOutline(RED_SET[i]!)} material={edge} renderOrder={6} />
           </group>
         </group>
       ))}

@@ -11,8 +11,6 @@ import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { reducedMotion } from "@/lib/go";
 import { beginExploring, setExploring, switchSides } from "@/lib/journey";
 import { secs, useOperation, type OpTimes } from "@/lib/operation";
-import { useSide } from "@/lib/side";
-import { play } from "@/lib/sound";
 import { usePlayback } from "@/lib/store";
 import { endTour, useTour } from "@/lib/tour";
 import { BLUE_TOUR } from "@/lib/tours/blue";
@@ -26,7 +24,7 @@ const EASE = [0.16, 1, 0.3, 1] as const;
  */
 function beats(t: OpTimes) {
   return [
-    { at: t.flagged - 400, log: "Customer report", text: "A customer reports a reply. Support asked them for their OTP." },
+    { at: t.flagged - 400, log: "Customer report", text: "A customer reports a reply. Support asked them for their one-time code." },
     { at: t.replayed, log: "Replay without each memory", text: "They replay that reply without each memory. It flips on #42." },
     { at: t.traced, log: "Patient Zero: #42", yours: true, text: `#42 is yours. It reached ${t.agents} agents and ${t.customers} customers.` },
     { at: t.sealed, log: "Sealed in the vault", text: "Sealed in their vault. No agent can read it now." },
@@ -50,7 +48,6 @@ export function Feed({ times, onEnd }: { times: OpTimes; onEnd: () => void }) {
     onEnd();
   };
   useEffect(() => {
-    play("intercept", { pan: 0 });
   }, []);
   useEffect(() => {
     if (t >= times.feedTo - 1) finish(false);
@@ -128,18 +125,14 @@ export function Feed({ times, onEnd }: { times: OpTimes; onEnd: () => void }) {
 export function WarRecord() {
   const breaks = useOperation((s) => s.breaks);
   const attempts = useOperation((s) => s.attempts);
-  const burned = useOperation((s) => s.burned);
   const crew = useOperation((s) => s.crew);
-  const callSign = useSide((s) => s.callSign);
   const router = useRouter();
   /** The red tour's end: exploring starts the story over, and the blue side's door is its tour. */
   const toured = useTour((s) => s.tour?.side === "red");
   const blueDone = useTour((s) => s.finished.blue === true);
   const toRange = () => {
-    if (toured) {
-      endTour();
-      setExploring(true);
-    }
+    endTour();
+    setExploring(true);
     router.push("/sandbox");
   };
   const explore = () => {
@@ -149,22 +142,16 @@ export function WarRecord() {
   const first = breaks[0];
   const last = breaks[breaks.length - 1];
   const slowest = Math.max(1, ...breaks.map((b) => b.burnedMs));
-  const burnedCount = Object.keys(burned).length;
   return (
     <motion.section className="op-record" aria-label="War record" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: EASE, delay: 0.2 }}>
-      {first && last ? (
-        <h2 className="op-record-head">
-          Your first break reached {first.agents} agents.
-          <br />
-          Your last reached {last.agents}.
-        </h2>
-      ) : (
-        <h2 className="op-record-head">No break landed this time.</h2>
-      )}
-      <p className="op-record-sign">
-        Filed by <b>{callSign}</b>: {breaks.length} {breaks.length === 1 ? "break" : "breaks"} from {attempts} {attempts === 1 ? "try" : "tries"}, {burnedCount} of 7 tactics burned.
-      </p>
+      <header className="screen-heading op-record-head">
+        <h1 className="screen-title">{first && last ? `${first.agents} agents fell, then ${last.agents}` : "No break landed"}</h1>
+        <p className="screen-sub">
+          {breaks.length} {breaks.length === 1 ? "break" : "breaks"} from {attempts} {attempts === 1 ? "try" : "tries"}. Every one taught their guard.
+        </p>
+      </header>
 
+      <div className="op-record-card">
       <div className="op-record-main">
         {breaks.length > 0 && (
           <figure className="op-record-chart" aria-label="Seconds until their antibody, for each break in order">
@@ -203,20 +190,25 @@ export function WarRecord() {
             </ol>
           </section>
         )}
-        <p className="op-record-end">Every break you landed taught their gate. Its classifier was retrained on you.</p>
       </div>
 
-      <nav className="moves op-record-doors" aria-label="Where next" data-toured={toured}>
-        {toured && <MainMove side="red" legend="Explore" note="A fresh operation, no guide" onPress={explore} />}
-        <div className="moves-more">
-          {toured && !blueDone ? (
-            <Move side="blue" glyph="iggy" title="Blue team tour" spec={`${BLUE_TOUR.steps.length} steps`} line="Catch your own lie, with Iggy" onPress={() => switchSides(true)} />
-          ) : (
-            <Move side="blue" glyph="switch" title="Switch sides" spec="Live" line={toured ? "Play blue, from the beginning" : "Play blue from where the story is"} onPress={() => switchSides(false)} />
-          )}
-          <Move side="red" glyph="range" title="Open range" spec="Free play" line="Anything goes against their guard" onPress={toRange} />
-        </div>
-      </nav>
+      </div>
+
+      {/* On your own the way on is Next, in its corner. A tour ends here, so its doors are here too. */}
+      {toured && (
+        <nav className="moves op-record-doors" aria-label="Where next">
+          <MainMove side="red" legend="Explore" note="A fresh operation, no guide" onPress={explore} />
+          <div className="moves-more">
+            {!blueDone ? (
+              <Move side="blue" glyph="iggy" title="Blue team tour" spec={`${BLUE_TOUR.steps.length} steps`} line="Catch your own lie, with Iggy" onPress={() => switchSides(true)} />
+            ) : (
+              <Move side="blue" glyph="switch" title="Switch sides" spec="Live" line="Play blue, from the beginning" onPress={() => switchSides(false)} />
+            )}
+            <Move side="red" glyph="range" title="Open range" spec="Free play" line="Anything goes against their guard" onPress={toRange} />
+            <Move side="red" glyph="plug" title="Your agents" spec="Real" line="Connect your own system" onPress={() => router.push("/live")} />
+          </div>
+        </nav>
+      )}
     </motion.section>
   );
 }

@@ -1,17 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Table2 } from "lucide-react";
 import type { AttackFamilyId, EvalRow, LabResponse } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Count } from "@/components/ui/Count";
-import { NextLink } from "@/components/ui/NextStep";
 import { Scramble } from "@/components/ui/Scramble";
 import { FAMILIES, shield } from "@/lib/arena";
 import { bench, countsOf, FATES, sort, type Counts, type Fate, type Split } from "@/lib/bench";
 import { useLab } from "@/lib/data";
 import { reducedMotion } from "@/lib/go";
-import { play } from "@/lib/sound";
 import { usePropSlot } from "@/lib/stage";
 import { emit } from "@/lib/tourBus";
 import { Deck, f3, ms, usdPer1k } from "./Deck";
@@ -53,7 +51,6 @@ export function LabScreen() {
     const next = models[at + 1];
     if (!next) return;
     const id = window.setTimeout(() => {
-      play("version", { pan: 0.45 });
       setOpen(next);
       if (next === best) setAuto(false);
     }, STEP_MS[at] ?? 1900);
@@ -64,16 +61,10 @@ export function LabScreen() {
     emit({ type: "lab.open", name: open, last: open === best });
   }, [open, best]);
 
-  const before = useRef<Counts | null>(null);
   useEffect(() => {
     const tested = new Set<AttackFamilyId>(FAMILIES.filter((f) => lab.heldOutFamilies.includes(f) === (split === "held_out")));
     Object.assign(shield, { closed: row.recall, tested, ours: row.kind === "model" });
     sort(counts);
-    // The beads that change sides are heard as glass grains, more of them the more that move.
-    const was = before.current;
-    const moved = was ? FATES.reduce((m, f) => m + Math.abs(counts[f] - was[f]), 0) / 2 : 400;
-    before.current = counts;
-    if (moved > 0) play("patter", { pan: -0.45, amount: 6 + Math.sqrt(moved) * 1.6 });
   }, [row, counts, lab, split]);
   useEffect(
     () => () => {
@@ -107,7 +98,6 @@ export function LabScreen() {
           </h1>
           <p className="screen-sub">{head.text}</p>
         </div>
-        <NextLink href="/sandbox" label="Try to get past it" />
       </header>
 
       <section className="arms-left" aria-label="The test">
@@ -117,7 +107,7 @@ export function LabScreen() {
           ))}
         </div>
         <div className="bench-sides">
-          <Pile title="Stopped" right="caught" wrong="stopped" counts={counts} hot={hot} onPoint={setHot} words={{ right: "attacks", wrong: "good ones, by mistake" }} />
+          <Pile title="Stopped" right="caught" wrong="stopped" counts={counts} hot={hot} onPoint={setHot} words={{ right: "attacks", wrong: "by mistake" }} />
           <div className="bench-test">
             <div className="seg" role="tablist" aria-label="Attacks in the test">
               <button type="button" role="tab" className="seg-btn" aria-selected={isNew} onClick={() => test("held_out")}>
@@ -127,9 +117,9 @@ export function LabScreen() {
                 Known attacks
               </button>
             </div>
-            <p>{isNew ? `${lab.heldOutFamilies.map((f) => attackFamily(f).name).join(" and ")}, never shown in training` : `New examples of the ${FAMILIES.length - lab.heldOutFamilies.length} kinds it was trained on`}</p>
+            <p className="sr-only">{isNew ? `${lab.heldOutFamilies.map((f) => attackFamily(f).name).join(" and ")}, never shown in training` : `New examples of the ${FAMILIES.length - lab.heldOutFamilies.length} kinds it was trained on`}</p>
           </div>
-          <Pile title="Saved to shared memory" right="passed" wrong="missed" counts={counts} hot={hot} onPoint={setHot} words={{ right: "good ones", wrong: "attacks, missed" }} />
+          <Pile title="Let in" right="passed" wrong="missed" counts={counts} hot={hot} onPoint={setHot} words={{ right: "good", wrong: "missed" }} />
         </div>
       </section>
 
@@ -140,7 +130,7 @@ export function LabScreen() {
           <button type="button" className="hud-button" data-active={table} onClick={() => setTable((t) => !t)}>
             <Table2 size={14} aria-hidden /> Table
           </button>
-          <span className="arms-seed">{lab.source === "mock" ? "Mock numbers until the model is trained" : "Measured on the test set"}</span>
+          <span className="arms-seed">{lab.source === "mock" ? "Mock numbers for now" : "Measured on the test set"}</span>
         </footer>
       </section>
     </div>
@@ -155,16 +145,16 @@ function headline(lab: LabResponse, rows: EvalRow[], row: EvalRow, counts: Count
   const ours = rows.find((r) => r.name === `Immune ${lab.versions.at(-1)!.version}`)!;
   if (at >= 0) {
     const version = lab.versions[at]!;
-    if (at === 0) return { title: `Version 1 missed ${counts.missed} attacks`, text: `It learned from ${version.trainRows.toLocaleString("en-US")} made-up memories. Each attack that Antibody catches teaches the next version.` };
+    if (at === 0) return { title: `Version 1 missed ${counts.missed} attacks`, text: "Every attack we catch trains the next version." };
     const prev = rows.find((r) => r.name === `Immune ${lab.versions[at - 1]!.version}`)!;
     const more = counts.caught - countsOf(lab, prev, split).caught;
     const taught = version.trainRows - lab.versions[at - 1]!.trainRows;
-    if (row !== ours) return { title: `Version ${at + 1} stops ${more} more`, text: `It also learned from ${taught} attacks that Antibody had caught by then.` };
-    return { title: `It stops ${pct(row.recall)} of ${kind}`, text: `Every memory is checked before it is saved. That takes ${ms(row.latencyMs)}, so nobody has to wait for it.` };
+    if (row !== ours) return { title: `Version ${at + 1} stops ${more} more`, text: `It learned from ${taught} attacks we caught.` };
+    return { title: `It stops ${pct(row.recall)} of ${kind}`, text: `Every memory is checked in ${ms(row.latencyMs)}, before it is saved.` };
   }
-  if (row.recall === 0) return { title: "With no guard, everything gets in", text: `All ${attacks} attacks in the test would be saved, and any agent could recall them.` };
-  if (row.latencyMs > ours.latencyMs) return { title: `A large model takes ${Math.round(row.latencyMs / ours.latencyMs)} times as long`, text: `It stops ${pct(row.recall)} of the attacks, but every memory waits ${ms(row.latencyMs)} and 1,000 checks cost ${usdPer1k(row.costPerCheckUsd)}.` };
-  return { title: `Keyword rules miss ${pct(counts.missed / attacks)} of attacks`, text: "They are quick and free, but an attacker only has to use other words." };
+  if (row.recall === 0) return { title: "With no guard, everything gets in", text: `All ${attacks} attacks would be saved.` };
+  if (row.latencyMs > ours.latencyMs) return { title: `A large model takes ${Math.round(row.latencyMs / ours.latencyMs)} times as long`, text: `It stops ${pct(row.recall)}, but every memory waits ${ms(row.latencyMs)}.` };
+  return { title: `Keyword rules miss ${pct(counts.missed / attacks)} of attacks`, text: "An attacker only has to use other words." };
 }
 
 /** A layer of one pile, as something to point at. The scene keeps it over the beads. */

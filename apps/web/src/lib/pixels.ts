@@ -10,10 +10,10 @@ export type Rgb = readonly [number, number, number];
 const rgb = (hex: string): Rgb => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
 export const PX = {
   blue: rgb(palette.blue),
-  blueText: rgb(palette.blueText),
+  blueText: rgb(palette.blue),
   blueDeep: rgb(palette.blueDeep),
   red: rgb(palette.red),
-  redText: rgb(palette.redText),
+  redText: rgb(palette.red),
   redDeep: rgb(palette.redDeep),
   white: rgb(palette.textHi),
   ink: rgb(palette.ink0),

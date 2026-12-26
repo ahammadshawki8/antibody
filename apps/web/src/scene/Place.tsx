@@ -3,6 +3,7 @@
 import { useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { CLEAR_MS, travel } from "@/lib/go";
 import { heldProps, PROP_DEPTH, type PropName } from "@/lib/stage";
 
 const eye = new THREE.Vector3();
@@ -28,7 +29,7 @@ export function standAt(g: THREE.Object3D, camera: THREE.Camera, size: { width: 
  * A prop that stands where the page keeps a place for it, facing the camera. Inside, one unit is the
  * height of that place, x runs right and y up from its middle. A scene that needs some width (`ratio`,
  * width over height) is drawn smaller in a place that is too narrow for it. When the page lets go of the
- * place, the prop draws back instead of blinking out.
+ * place, the prop slides off with the page and draws back, instead of blinking out.
  */
 export function Place({ name, ratio = 0, children }: { name: PropName; ratio?: number; children: ReactNode }) {
   const group = useRef<THREE.Group>(null);
@@ -39,8 +40,10 @@ export function Place({ name, ratio = 0, children }: { name: PropName; ratio?: n
     if (!g) return;
     const r = heldProps.get(name)?.el.getBoundingClientRect();
     const on = !!r && r.height > 1;
-    grown.current += ((on ? 1 : 0) - grown.current) * (1 - Math.exp(-Math.min(delta, 0.05) * (on ? 5 : 13)));
+    const wait = grown.current < 0.04 && performance.now() - travel.at < CLEAR_MS;
+    grown.current += ((on && !wait ? 1 : 0) - grown.current) * (1 - Math.exp(-Math.min(delta, 0.05) * (on ? 5 : 9)));
     if (on) last.current = { x: r.left + r.width / 2, y: r.top + r.height / 2, unit: unitOf(r, ratio) };
+    else last.current.x -= travel.dir * Math.min(delta, 0.05) * 260;
     g.visible = grown.current > 0.03;
     if (!g.visible) return;
     const px = standAt(g, camera, size, last.current.x, last.current.y);

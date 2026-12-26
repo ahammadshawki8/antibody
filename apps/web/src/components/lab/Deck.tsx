@@ -7,7 +7,6 @@ import { attackFamily } from "@antibody/contracts/mock";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { tilt } from "@/components/ui/Tilt";
 import type { Fate } from "@/lib/bench";
-import { panAt, play } from "@/lib/sound";
 
 export const f3 = (v: number) => v.toFixed(3).replace(/^0/, "");
 export const ms = (v: number) => (v < 1 ? `${v.toFixed(1)} ms` : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`);
@@ -48,7 +47,7 @@ function Card({ lab, row, rows, open, onOpen, onPoint }: { lab: LabResponse; row
   return (
     <article className="rcard" data-open={open} data-ours={!!version} data-none={row.f1 === 0} data-back={open && back} style={{ ["--score" as string]: row.f1 } as CSSProperties} {...(open ? tilt : {})}>
       {!open && (
-        <button type="button" className="rcard-spine" data-cue="open" onClick={() => onOpen(row.name)} aria-label={`${row.name}, score ${f3(row.f1)}. Put it on the bench`}>
+        <button type="button" className="rcard-spine" onClick={() => onOpen(row.name)} aria-label={`${row.name}, score ${f3(row.f1)}. Put it on the bench`}>
           <i className="rcard-bar" aria-hidden />
           <span className="pixel">{row.f1 ? f3(row.f1) : "0"}</span>
           <b>{short(row.name)}</b>
@@ -63,7 +62,7 @@ function Card({ lab, row, rows, open, onOpen, onPoint }: { lab: LabResponse; row
                 <p>{version ? (taught ? `Learned from ${taught} more attacks` : "Our first version") : WHAT[row.name]}</p>
               </div>
               {version && (
-                <button type="button" className="rcard-flip" data-cue="flip" onClick={() => setBack(true)} aria-label={`Turn the card over: how ${row.name} was trained`}>
+                <button type="button" className="rcard-flip" onClick={() => setBack(true)} aria-label={`Turn the card over: how ${row.name} was trained`}>
                   How it learned
                   <i className="rcard-flip-icon" aria-hidden />
                 </button>
@@ -118,9 +117,8 @@ function Rail({ name, of, scale = line, text, rows, row, onOpen, onPoint, onLeav
         setNear(null);
         onLeave?.();
       }}
-      onClick={(e) => {
+      onClick={() => {
         if (!near) return;
-        play("open", { pan: panAt(e.clientX) });
         onOpen(near.name);
       }}
     >
@@ -184,7 +182,7 @@ function Training({ lab, version, at, shown, onBack }: { lab: LabResponse; versi
           <h2>How {version.version} learned</h2>
           <p>Based on {version.base}</p>
         </div>
-        <button type="button" className="rcard-flip" data-cue="flip" onClick={onBack} aria-label="Turn the card back to its scores">
+        <button type="button" className="rcard-flip" onClick={onBack} aria-label="Turn the card back to its scores">
           <ArrowLeft size={14} aria-hidden />
           Scores
         </button>

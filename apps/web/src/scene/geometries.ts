@@ -1,18 +1,16 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
+import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { AgentRole } from "@antibody/contracts";
 
 /**
- * Totem silhouettes (Plan 7.3): role is read from the shape, never from colour,
- * so state colours (blue, greyed red, red, ice) stay unambiguous.
- * Each is a precision-cut gem: alternate tiers are rotated half a facet so faces become
- * triangles and kites (as in a brilliant cut) rather than flat low-poly bands.
- * - Triage: a lens prism (wide bipyramid) that "reads" every ticket
- * - Billing: a stack of twelve-sided coins with chamfered rims
- * - Account: a keyhole (faceted round head on a tapered body)
- * - Escalation: a tall stepped spire
- * - Attacker: a cluster of jagged dark shards
+ * The pieces (Plan 7.3): two sides on one board, so everything that stands is a chess piece. Role is read
+ * from the shape and side from the colour; state colours (blue, greyed red, red, ice) stay unambiguous.
+ * - Triage: bishop, Billing: rook, Account: knight, Escalation: queen
+ * - Shared memory, in the middle: the king, the one piece both sides play for
+ * - Attackers: the same set in red
  */
+export type Piece = "pawn" | "rook" | "knight" | "bishop" | "queen" | "king";
 type Profile = Array<[number, number]>;
 
 /**
@@ -88,93 +86,141 @@ function finish(g: THREE.BufferGeometry) {
   return g;
 }
 
-function triageProfile(): Profile {
-  return [[0, 0.12], [0.38, 0.52], [0.8, 1.1], [0.82, 1.18], [0.8, 1.26], [0.4, 1.78], [0, 2.15]];
-}
+const ROUND = 40;
+/** The turned foot every piece stands on, up to where its body starts. */
+const foot = (r: number): Profile => [[0, 0.08], [r, 0.08], [r, 0.2], [r * 0.95, 0.25], [r * 0.82, 0.29], [r * 0.82, 0.35], [r * 0.7, 0.44]];
 
-function billingProfile(): Profile {
-  // Five coins threaded on a thin spindle, so each coin reads on its own.
-  const pts: Profile = [[0, 0.08], [0.24, 0.08]];
-  for (let i = 0; i < 5; i++) {
-    const y = 0.12 + i * 0.38;
-    pts.push([0.24, y], [0.5, y + 0.01], [0.57, y + 0.06], [0.57, y + 0.2], [0.5, y + 0.25], [0.24, y + 0.26]);
-  }
-  pts.push([0.24, 2.0], [0.1, 2.1], [0, 2.14]);
-  return pts;
-}
-
-function accountProfile(): Profile {
-  const pts: Profile = [[0, 0.08], [0.44, 0.08], [0.5, 0.15], [0.4, 0.62], [0.26, 1.12], [0.17, 1.34]];
-  const cy = 1.82;
-  const r = 0.47;
-  for (const deg of [-68, -45, -22, 0, 22, 45, 68]) {
-    const t = (deg * Math.PI) / 180;
-    pts.push([Math.cos(t) * r, cy + Math.sin(t) * r]);
-  }
-  pts.push([0, cy + r]);
-  return pts;
-}
-
-function escalationProfile(): Profile {
-  return [
-    [0, 0.08], [0.42, 0.08], [0.46, 0.16], [0.38, 0.5], [0.3, 0.56], [0.3, 0.72],
-    [0.24, 1.5], [0.2, 1.58], [0.2, 1.74], [0.15, 2.2], [0.08, 2.6], [0, 2.92],
-  ];
-}
-
-function attackerCluster() {
-  const rand = (() => {
-    let s = 91;
-    return () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  })();
-  const parts: THREE.BufferGeometry[] = [];
-  const shards = [
-    { h: 2.6, r: 0.42, tilt: 0.05, yaw: 0 },
-    { h: 1.7, r: 0.3, tilt: 0.42, yaw: 1.2 },
-    { h: 1.4, r: 0.26, tilt: -0.5, yaw: 2.6 },
-    { h: 1.0, r: 0.22, tilt: 0.65, yaw: 4.1 },
-    { h: 0.8, r: 0.18, tilt: -0.75, yaw: 5.2 },
-  ];
-  for (const s of shards) {
-    const prof: Profile = [[0, 0], [s.r, s.h * 0.12], [s.r * 0.9, s.h * 0.62], [s.r * 0.35, s.h * 0.9], [0, s.h]];
-    const g = gem(prof, 5, true);
-    const p = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) {
-      const j = 0.85 + rand() * 0.3;
-      p.setXYZ(i, p.getX(i) * j, p.getY(i), p.getZ(i) * j);
+/** Parts of any make as one mesh: smooth where the lathe turned, crisp where an edge was cut. */
+function carve(parts: THREE.BufferGeometry[]) {
+  const plain = parts.map((part) => {
+    const g = part.index ? part.toNonIndexed() : part;
+    for (const name of Object.keys(g.attributes)) if (name !== "position" && name !== "uv") g.deleteAttribute(name);
+    if (!g.attributes.uv) {
+      const at = g.attributes.position as THREE.BufferAttribute;
+      const uv = new Float32Array(at.count * 2);
+      for (let i = 0; i < at.count; i++) uv.set([at.getX(i), at.getY(i)], i * 2);
+      g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     }
-    g.rotateZ(s.tilt);
-    g.rotateY(s.yaw);
-    parts.push(g);
-  }
-  const merged = mergeGeometries(parts)!;
-  merged.computeVertexNormals();
-  merged.translate(0, 0.05, 0);
-  return merged;
+    return g;
+  });
+  return finish(toCreasedNormals(mergeGeometries(plain)!, 0.6));
 }
 
-function build(role: AgentRole): THREE.BufferGeometry {
-  switch (role) {
-    case "triage":
-      return finish(gem(triageProfile(), 16));
-    case "billing":
-      return finish(gem(billingProfile(), 12, false));
-    case "account":
-      return finish(gem(accountProfile(), 14));
-    case "escalation":
-      return finish(gem(escalationProfile(), 8));
-    case "attacker":
-      return finish(attackerCluster());
-  }
+const turned = (profile: Profile) => gem(profile, ROUND, false);
+const ball = (r: number, x: number, y: number, z = 0) => new THREE.SphereGeometry(r, 16, 12).translate(x, y, z);
+
+function pawn() {
+  return carve([turned([...foot(0.48), [0.24, 0.78], [0.18, 1.08], [0.32, 1.13], [0.32, 1.2], [0.16, 1.24], [0, 1.24]]), new THREE.SphereGeometry(0.3, 28, 20).translate(0, 1.46, 0)]);
 }
 
-const cache = new Map<AgentRole, THREE.BufferGeometry>();
-export function totemGeometry(role: AgentRole) {
-  let g = cache.get(role);
-  if (!g) {
-    g = build(role);
-    cache.set(role, g);
+function rook() {
+  const body = turned([
+    ...foot(0.56), [0.35, 0.8], [0.32, 1.2], [0.42, 1.3], [0.42, 1.36], [0.5, 1.42], [0.5, 1.62], [0.33, 1.62], [0.33, 1.54], [0, 1.54],
+  ]);
+  const teeth = Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * Math.PI * 2;
+    const half = 0.34;
+    const shape = new THREE.Shape();
+    shape.absarc(0, 0, 0.5, a - half, a + half, false);
+    shape.absarc(0, 0, 0.33, a + half, a - half, true);
+    return new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false, curveSegments: 8 }).rotateX(-Math.PI / 2).translate(0, 1.62, 0);
+  });
+  return carve([body, ...teeth]);
+}
+
+/** The horse's head, cut from a side view and narrowed toward the ears and the muzzle. */
+function knight() {
+  const s = new THREE.Shape();
+  s.moveTo(0.32, 0.5);
+  s.quadraticCurveTo(0.42, 0.88, 0.2, 1.12);
+  s.quadraticCurveTo(0.12, 1.21, 0.17, 1.28);
+  s.quadraticCurveTo(0.3, 1.27, 0.4, 1.17);
+  s.quadraticCurveTo(0.5, 1.09, 0.57, 1.18);
+  s.quadraticCurveTo(0.65, 1.3, 0.57, 1.42);
+  s.quadraticCurveTo(0.42, 1.6, 0.3, 1.8);
+  s.lineTo(0.24, 2.08);
+  s.lineTo(0.08, 1.9);
+  s.quadraticCurveTo(-0.3, 1.84, -0.42, 1.4);
+  s.quadraticCurveTo(-0.52, 0.95, -0.36, 0.5);
+  s.closePath();
+  const head = new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.11, bevelSegments: 5, curveSegments: 14 });
+  head.translate(0, 0, -0.15);
+  const at = head.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < at.count; i++) {
+    const up = THREE.MathUtils.smoothstep(at.getY(i), 0.7, 2.05);
+    const out = THREE.MathUtils.smoothstep(at.getX(i), 0.1, 0.6) * THREE.MathUtils.smoothstep(at.getY(i), 1, 1.2);
+    at.setZ(i, at.getZ(i) * (1.12 - 0.42 * up) * (1 - 0.3 * out));
   }
+  return carve([turned([...foot(0.56), [0.44, 0.5], [0.44, 0.56], [0, 0.56]]), head, ball(0.045, 0.22, 1.6, 0.19), ball(0.045, 0.22, 1.6, -0.19)]);
+}
+
+/** The part of a convex solid on one side of a plane, itself convex. */
+function half(solid: THREE.BufferGeometry, plane: THREE.Plane) {
+  const at = solid.attributes.position as THREE.BufferAttribute;
+  const pts: THREE.Vector3[] = [];
+  const cut = new THREE.Vector3();
+  for (let i = 0; i < at.count; i += 3) {
+    const tri = [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(at, i + j));
+    tri.forEach((p, j) => {
+      if (plane.distanceToPoint(p) >= 0) pts.push(p);
+      if (plane.intersectLine(new THREE.Line3(p, tri[(j + 1) % 3]!), cut)) pts.push(cut.clone());
+    });
+  }
+  const seen = new Set<string>();
+  return new ConvexGeometry(pts.filter((p) => {
+    const key = `${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)}`;
+    return !seen.has(key) && seen.add(key);
+  }));
+}
+
+function bishop() {
+  const stem = turned([...foot(0.52), [0.26, 0.85], [0.18, 1.3], [0.35, 1.36], [0.35, 1.43], [0.22, 1.48], [0.22, 1.53], [0, 1.53]]);
+  // The mitre, with the slanted cut that tells a bishop from a pawn: everything below one plane or above another.
+  const mitre = turned([[0, 1.5], [0.2, 1.5], [0.29, 1.6], [0.33, 1.72], [0.32, 1.85], [0.27, 1.98], [0.18, 2.11], [0.09, 2.2], [0, 2.23]]);
+  const hinge = new THREE.Vector3(-0.02, 1.78, 0);
+  const slope = (deg: number, up: 1 | -1) => {
+    const a = THREE.MathUtils.degToRad(deg);
+    return new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(-Math.sin(a) * up, Math.cos(a) * up, 0), hinge);
+  };
+  return carve([stem, half(mitre, slope(32, -1)), half(mitre, slope(56, 1)), ball(0.09, 0, 2.28)]);
+}
+
+/** The queen's and the king's shared body, up to the collar. */
+const tall = (): Profile => [...foot(0.6), [0.31, 0.95], [0.21, 1.6], [0.4, 1.67], [0.4, 1.75], [0.24, 1.81]];
+
+function queen() {
+  const cup = turned([...tall(), [0.28, 2.05], [0.44, 2.36], [0.36, 2.36], [0.24, 2.42], [0.12, 2.52], [0, 2.54]]);
+  const points = Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2;
+    return ball(0.085, Math.cos(a) * 0.4, 2.42, Math.sin(a) * 0.4);
+  });
+  return carve([cup, ...points, ball(0.12, 0, 2.62)]);
+}
+
+function king() {
+  const body = turned([...tall(), [0.28, 2.05], [0.42, 2.34], [0.36, 2.42], [0.14, 2.52], [0, 2.52]]);
+  const bar = (w: number, h: number, y: number) => new THREE.BoxGeometry(w, h, 0.11).translate(0, y, 0);
+  return carve([body, bar(0.12, 0.44, 2.7), bar(0.34, 0.12, 2.74)]);
+}
+
+const MAKE: Record<Piece, () => THREE.BufferGeometry> = { pawn, rook, knight, bishop, queen, king };
+const pieces = new Map<Piece, THREE.BufferGeometry>();
+export function pieceGeometry(piece: Piece) {
+  let g = pieces.get(piece);
+  if (!g) pieces.set(piece, (g = MAKE[piece]()));
+  return g;
+}
+
+export const PIECE_OF: Record<AgentRole, Piece> = { triage: "bishop", billing: "rook", account: "knight", escalation: "queen", attacker: "pawn" };
+export const totemGeometry = (role: AgentRole) => pieceGeometry(PIECE_OF[role]);
+
+/** The three red pieces that wait at the edge of the board: the queen, with a knight and a bishop beside her. */
+export const RED_SET: Piece[] = ["knight", "queen", "bishop"];
+const outlines = new Map<Piece, THREE.EdgesGeometry>();
+/** Out in the dark there is no light to find a piece by, so its cut edges carry the shape. */
+export function pieceOutline(piece: Piece) {
+  let g = outlines.get(piece);
+  if (!g) outlines.set(piece, (g = new THREE.EdgesGeometry(pieceGeometry(piece), 24)));
   return g;
 }
 
@@ -221,15 +267,15 @@ export function plinthGeometry() {
   return plinth;
 }
 
-let beaconGem: THREE.BufferGeometry | null = null;
-/** The antibody beacon: a tall cut octahedral gem. */
+let kingPiece: THREE.BufferGeometry | null = null;
+/** Shared memory's piece: the king, centred on its middle so it can hang over the ring and turn. */
 export function beaconGeometry() {
-  if (!beaconGem) {
-    beaconGem = finish(
-      gem([[0, -0.85], [0.2, -0.5], [0.4, -0.08], [0.4, 0.06], [0.24, 0.45], [0, 0.85]], 6),
-    );
+  if (!kingPiece) {
+    const g = pieceGeometry("king").clone();
+    g.translate(0, -1.5, 0).scale(0.68, 0.68, 0.68);
+    kingPiece = finish(g);
   }
-  return beaconGem;
+  return kingPiece;
 }
 
 let hexPrism: THREE.BufferGeometry | null = null;

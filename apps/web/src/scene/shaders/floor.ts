@@ -94,7 +94,7 @@ void main() {
 
     // Base: deep ink with a faint pool of light under the hive's centre.
     float pool = pow(1.0 - radial, 3.0);
-    col = uInk * (0.75 + 0.5 * pool) + uHealthy * 0.018 * pool;
+    col = uInk * (0.75 + 0.5 * pool);
     // Edges vary in strength across the comb so it reads organic, never printed.
     float edgeVar = 0.25 + 0.95 * vnoise(vWorld.xz * 0.33 + 4.0);
     col += uLine * line * edgeVar * (0.04 + 0.1 * pool);
@@ -104,7 +104,7 @@ void main() {
     float sz = (R.z + 0.55) * 2.2;
     float strip = exp(-sz * sz) * smoothstep(0.1, 0.7, R.y);
     float key = pow(max(dot(N, normalize(V + normalize(vec3(-0.35, 1.0, -0.7)))), 0.0), 90.0);
-    col += vec3(0.5, 0.68, 1.0) * (strip * 0.16 + key * 0.5) * fres * (0.35 + 0.65 * pool) * (0.4 + 1.6 * bevel);
+    col += vec3(0.72) * (strip * 0.16 + key * 0.5) * fres * (0.35 + 0.65 * pool) * (0.4 + 1.6 * bevel);
 
     // Each totem pools its light on the floor (healthy blue, sick red, immune ice).
     for (int i = 0; i < 8; i++) {
@@ -112,54 +112,54 @@ void main() {
       float fall = exp(-dot(d, d) * 0.55) * uAgents[i].z;
       // Contact shadow: the plinth sits on the floor instead of floating over it.
       col *= 1.0 - 0.7 * exp(-dot(d, d) * 3.2) * uAgents[i].z;
-      col += uAgentCol[i] * fall * (0.022 + 0.3 * bevel * fres + 0.08 * line) * (1.0 - 0.6 * vInfect);
+      col += uAgentCol[i] * fall * (0.006 + 0.2 * bevel * fres + 0.12 * line) * (1.0 - 0.9 * vInfect);
     }
 
     // Cursor: a cool scanning light that catches the cell walls and chamfers around the pointer.
     if (uPointer.z > 0.001) {
       vec2 dp = vWorld.xz - uPointer.xy;
       float pg = exp(-dot(dp, dp) * 0.09) * uPointer.z;
-      col += uHealthy * pg * (0.025 + line * edgeVar * 0.55 + bevel * fres * 0.5);
+      col += mix(uHealthy, vec3(dot(uHealthy, vec3(0.3333))), min(1.0, vInfect * 3.0)) * pg * (0.01 + line * edgeVar * 0.55 + bevel * fres * 0.5);
     }
     // Click: a ring of light runs out through the comb from where you clicked.
     if (uPulse.z >= 0.0) {
       float front = uPulse.z * 9.0;
       float dr = (length(vWorld.xz - uPulse.xy) - front) / 0.8;
       float ring = exp(-dr * dr) * exp(-uPulse.z * 1.4);
-      col += uHealthy * ring * (0.08 + line * 1.4 + bevel * 0.4);
+      col += mix(uHealthy, vec3(dot(uHealthy, vec3(0.3333))), min(1.0, vInfect * 3.0)) * ring * (0.03 + line * 0.9 + bevel * 0.2);
     }
 
     // The film: each drop sends one ring out through the comb at the speed the crystals light (lib/film.ts).
     if (uDropBlue.z >= 0.0) {
       float dr = (length(vWorld.xz - uDropBlue.xy) - uDropBlue.z * 4.0) / 0.9;
       float ring = exp(-dr * dr) * exp(-uDropBlue.z * 0.45);
-      col += uHealthy * ring * (0.12 + line * 1.8 + bevel * 0.5);
+      col += uHealthy * ring * (0.05 + line * 1.0 + bevel * 0.2);
     }
     if (uDropRed.z >= 0.0) {
       float dr = (length(vWorld.xz - uDropRed.xy) - uDropRed.z * 4.0) / 0.9;
       float ring = exp(-dr * dr) * exp(-uDropRed.z * 0.35);
       col = mix(col, uInfected * 0.05, ring * 0.6);
-      col += uInfected * ring * (0.1 + line * 1.9 + bevel * 0.5);
+      col += uInfected * ring * (0.05 + line * 1.0 + bevel * 0.2);
     }
 
-    // Infection stain: ink-in-water. Patchy fill, glowing cell walls, slow drift.
+    // Infection stain: ink-in-water. A flat patchy fill, clear cell walls, slow drift.
     // Only infected cells pay for the noise.
     if (vInfect > 0.002) {
       float n = fbm(vWorld.xz * 0.5 + vec2(uTime * 0.05, -uTime * 0.04));
       float stain = smoothstep(0.3, 0.95, vInfect * (0.35 + n * 1.15));
-      float walls = pow(clamp(e, 0.0, 1.0), 7.0);
+      float walls = smoothstep(0.8, 0.9, e);
       float veins = smoothstep(0.47, 0.5, abs(fract(n * 5.0 + uTime * 0.06) - 0.5)) * stain;
-      col = mix(col, uInfected * 0.055, stain * 0.92);
+      col = mix(col, uInfected * 0.1, stain * 0.92);
       float patchy = 0.2 + 1.05 * smoothstep(0.35, 0.65, vnoise(vWorld.xz * 0.8 - uTime * 0.03));
-      col += uInfected * stain * ((walls * 0.9 + line * 1.4) * patchy + veins * 0.05);
+      col += uInfected * stain * ((walls * 0.16 + line * 0.6) * min(patchy, 1.0) + veins * 0.03);
     }
 
-    // Antibody ripple: an ice ring travelling outward, then a residual cool glow on the edges.
+    // Antibody ripple: an ice ring travelling outward, then a trace of it left on the edges.
     if (uRippleT >= 0.0) {
       float front = uRippleT * 7.5;
       float dr = (distC - front) / 0.9;
       float ring = exp(-dr * dr) * exp(-uRippleT * 0.25);
-      col += uAntibody * ring * (0.35 + line * 2.2);
+      col += uAntibody * ring * (0.05 + line * 0.8);
       float residual = smoothstep(0.0, 1.0, (front - distC) / 6.0) * exp(-uRippleT * 0.35);
       col += uAntibody * line * edgeVar * 0.08 * clamp(residual, 0.0, 1.0);
     }

@@ -1,13 +1,11 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Pause, PencilLine, Play, RotateCcw, Table2 } from "lucide-react";
 import type { ArmsRaceResponse, AttackFamilyId } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Scramble } from "@/components/ui/Scramble";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
-import { NextLink } from "@/components/ui/NextStep";
 import { tilt } from "@/components/ui/Tilt";
 import { arena, familyRecords, fire, roundMs, shutBy, type FamilyRecord } from "@/lib/arena";
 import { useArmsRace } from "@/lib/data";
@@ -15,7 +13,6 @@ import { field } from "@/lib/field";
 import { count } from "@/lib/plural";
 import { useShift } from "@/lib/shift";
 import { turningRound } from "@/lib/sketch";
-import { play } from "@/lib/sound";
 import { emit } from "@/lib/tourBus";
 import { ArenaView } from "./ArenaView";
 import { Forecast } from "./Forecast";
@@ -80,7 +77,6 @@ export function ArmsRaceScreen() {
       if (round >= n) {
         setPlaying(false);
         setOver(true);
-        play("finish", { pan: -0.3 });
       } else setRound(round + 1);
     }, roundMs(tried.length));
     return () => clearTimeout(id);
@@ -124,19 +120,9 @@ export function ArmsRaceScreen() {
     if (replay) emit({ type: "arms.round", round: shown, real, over });
   }, [replay, shown, real, over]);
 
-  // The replay is heard as it goes: a tick per round, a swell when the defenders take over, a bell at the call.
-  const heard = useRef(0);
-  useEffect(() => {
-    if (!replay || !playing || heard.current === shown) return;
-    heard.current = shown;
-    if (shown === real) play("turn");
-    else if (shown === called) play("call", { pan: -0.3 });
-    else play("round", { pan: -0.3 });
-  }, [replay, playing, shown, real, called]);
-
   const ahead = cur.attackSuccess >= 0.5;
   const head = !replay
-    ? { title: "Who wins the next 20 rounds?", text: `Both sides learn from every attack. In round 1, ${Math.round(data.rounds[0]!.attackSuccess * 100)}% got through. Call the round from which most attacks fail, or say they never do.` }
+    ? { title: "Who wins the next 20 rounds?", text: "Pick the round where the defenders take over." }
     : !over
       ? {
           title: ahead ? "The attackers are ahead" : "The defenders have taken over",
@@ -158,14 +144,6 @@ export function ArmsRaceScreen() {
           </h1>
           <p className="screen-sub">{head.text}</p>
         </div>
-        {replay &&
-          (over ? (
-            <NextLink href="/lab" label="Test what it learned" />
-          ) : (
-            <Link href="/lab" className="quiet-button arms-onward">
-              Test what it learned
-            </Link>
-          ))}
       </header>
 
       <div className="arms-left">
@@ -174,7 +152,7 @@ export function ArmsRaceScreen() {
           {replay ? (
             <>
               {done ? (
-                <button type="button" className="hud-button arms-again" onClick={start} data-cue="go">
+                <button type="button" className="hud-button arms-again" onClick={start}>
                   <RotateCcw size={14} aria-hidden /> Race again
                 </button>
               ) : (
@@ -193,9 +171,7 @@ export function ArmsRaceScreen() {
                 {done ? "Final" : `${String(shown).padStart(2, "0")}/${n}`}
               </span>
             </>
-          ) : (
-            <p>This is round 1, the only one you get to see first.</p>
-          )}
+          ) : null}
         </div>
       </div>
 
@@ -248,7 +224,6 @@ export function ArmsRaceScreen() {
                         setTactic(t.id);
                         setPage("tree");
                       }}
-                      data-cue="open"
                     >
                       <StrainGlyph family={t.family} color={t.survived ? "var(--infected)" : "var(--antibody)"} size={30} />
                       <span className="round-text">
@@ -297,7 +272,7 @@ export function ArmsRaceScreen() {
                 <Table2 size={14} aria-hidden /> Table
               </button>
             ) : null}
-            <span className="arms-seed">Pre-run with seed {data.seed}, replayed here</span>
+            <span className="arms-seed">Replay, seed {data.seed}</span>
           </footer>
         </section>
       )}

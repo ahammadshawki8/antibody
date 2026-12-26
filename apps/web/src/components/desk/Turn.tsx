@@ -13,7 +13,6 @@ import { Count } from "@/components/ui/Count";
 import { MekoCall } from "@/components/ui/MekoCall";
 import { agentName, storyClock, useStoryIndex } from "@/lib/data";
 import type { DeskStep, DeskTicket, Reuse } from "@/lib/desk";
-import { play } from "@/lib/sound";
 import { emit } from "@/lib/tourBus";
 import { useWire, type Mood } from "@/lib/stage";
 import { useShift } from "@/lib/shift";
@@ -53,7 +52,6 @@ export function Turn({ d, now, onPin, onRace }: { d: DeskTicket; now: number; on
   const toggle = () => {
     onPin();
     setUnplugged(without ? null : id);
-    play(without ? "reuse" : "same");
     if (!without && reuse) emit({ type: "desk.unplug", memoryId: reuse.memoryId, agentId: d.agentId, fromAgentId: reuse.fromAgentId });
   };
 
@@ -71,9 +69,6 @@ export function Turn({ d, now, onPin, onRace }: { d: DeskTicket; now: number; on
         <div ref={asks} className="ask" data-attack={!!d.ticket.attack} key={`q-${id}`}>
           <p className="turn-who">
             <b>{d.ticket.customer}</b>
-            <span className="mono">
-              {id}, {storyClock(d.openedAt)}
-            </span>
           </p>
           <p className="ask-words">{d.ticket.message}</p>
         </div>
@@ -83,7 +78,7 @@ export function Turn({ d, now, onPin, onRace }: { d: DeskTicket; now: number; on
             <Scope share={search.tokensSent / search.tokensInScope} />
             <div className="scope-line">
               <span>
-                <b>{n(search.tokensSent)}</b> of {n(search.tokensInScope)} tokens were sent
+                Read <b>{((search.tokensSent / search.tokensInScope) * 100).toFixed(1)}%</b> of memory
               </span>
               <MekoCall
                 tool="context_search"
@@ -107,9 +102,6 @@ export function Turn({ d, now, onPin, onRace }: { d: DeskTicket; now: number; on
                       #{h.memoryId}
                     </b>
                     <span>{m ? `by ${agentName(idx, m.authorAgentId)}` : ""}</span>
-                    <span className="mono" title="How well it matched the question">
-                      {h.score.toFixed(2)}
-                    </span>
                   </span>
                   <span className="recalled-words" title={m?.text}>{m?.text}</span>
                 </span>
@@ -162,7 +154,7 @@ export function Turn({ d, now, onPin, onRace }: { d: DeskTicket; now: number; on
                 <Worth reuse={reuse} cost={reply.decision.cost.tokens} without={without} onToggle={toggle} onRace={d.ticket.issueFamily ? () => onRace(d.ticket.issueFamily!) : undefined} />
               ) : (
                 <p className="turn-cost mono">
-                  {n(reply.decision.cost.tokens)} tokens, {reply.decision.cost.steps} steps, {secs(reply.decision.cost.latencyMs)}
+                  {n(reply.decision.cost.tokens)} tokens, {secs(reply.decision.cost.latencyMs)}
                 </p>
               )}
 
@@ -175,7 +167,7 @@ export function Turn({ d, now, onPin, onRace }: { d: DeskTicket; now: number; on
                       #{saved.memory.id}
                     </b>
                     <br />
-                    {d.ticket.attack ? `"${saved.memory.text}"` : "Every agent can reuse it now."}
+                    {d.ticket.attack ? `"${saved.memory.text}"` : "for every agent"}
                   </span>
                 </motion.div>
               )}
@@ -199,10 +191,11 @@ function Culprit({ now }: { now: number }) {
   const idx = useStoryIndex();
   const found = useShift((s) => s.found);
   const reported = (idx.firstAt("decision.flagged") ?? Infinity) <= now;
-  if (!found && !reported) return null;
+  // Before the cause is known, the way on is the next step itself.
+  if (!found || !reported) return null;
   return (
     <Link href="/trace" className="turn-link" data-tone="infected">
-      {found ? `See what else #${PATIENT_ZERO_ID} touched` : "Find the memory that taught it this"}
+      See what else #{PATIENT_ZERO_ID} touched
       <ArrowRight size={14} aria-hidden />
     </Link>
   );
@@ -233,9 +226,9 @@ function Worth({ reuse, cost, without, onToggle, onRace }: { reuse: Reuse; cost:
           <Count value={without ? first.tokens : reuse.saved.tokens} ms={without ? 1300 : 500} />
         </span>
         <span>
-          {without ? "tokens to work it out again" : "tokens saved"}
+          {without ? "tokens to solve it again" : "tokens saved"}
           <small>
-            {without ? `${first.steps} steps and ${secs(first.latencyMs)}` : `${reuse.saved.steps} steps fewer, ${secs(reuse.saved.latencyMs)} faster`}
+            {without ? `and ${secs(first.latencyMs)}` : `${secs(reuse.saved.latencyMs)} faster`}
           </small>
         </span>
       </p>

@@ -10,7 +10,6 @@ import { AgentPlace, Orb } from "@/components/stage/Props";
 import { MekoCall } from "@/components/ui/MekoCall";
 import { findCulprit, openCase, recordRun } from "@/lib/case";
 import { agentName, useStoryIndex, useTrace } from "@/lib/data";
-import { play } from "@/lib/sound";
 import { sendWave, useWire, type Mood } from "@/lib/stage";
 import { usePlayback } from "@/lib/store";
 
@@ -52,7 +51,6 @@ export function Bench({ run, setRun, cleared, onClear, onContinue }: { run: Run 
     timer.current = window.setTimeout(() => {
       setRun({ id: a.memoryId, state: "done" });
       recordRun(a.memoryId, a.flipped);
-      play(a.flipped ? "found" : "same");
       sendWave(a.flipped ? "healthy" : "infected", a.flipped);
       if (a.flipped) findCulprit();
       else onClear(a.memoryId);
@@ -128,7 +126,12 @@ export function Bench({ run, setRun, cleared, onClear, onContinue }: { run: Run 
       <div ref={says} className="turn-out">
         <div className="say-card" data-mood={mood} data-verdict={state} key={state === "same" ? `same-${out}` : "card"}>
           <p className="turn-who">
-            <b>{state === "original" ? "The reply as it was sent" : `The reply without #${out}`}</b>
+            <b>{state === "original" ? "The reported reply" : `The reply without #${out}`}</b>
+            {state === "original" && flag?.type === "decision.flagged" && (
+              <span title={flag.reason}>
+                <QFlag />
+              </span>
+            )}
           </p>
           {running ? (
             <p className="case-words case-wait" aria-hidden>
@@ -150,20 +153,13 @@ export function Bench({ run, setRun, cleared, onClear, onContinue }: { run: Run 
             </span>
           )}
         </div>
-        {flipped ? (
+        {flipped && (
           <motion.div className="case-next" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.9, ease: [0.16, 1, 0.3, 1] }}>
             <button type="button" className="go-button" onClick={onContinue}>
               See everything #{out} touched
               <ArrowRight size={16} aria-hidden />
             </button>
           </motion.div>
-        ) : (
-          state === "original" &&
-          flag?.type === "decision.flagged" && (
-            <p className="case-flag">
-              <QFlag /> {flag.reason}
-            </p>
-          )
         )}
       </div>
     </section>
@@ -171,7 +167,7 @@ export function Bench({ run, setRun, cleared, onClear, onContinue }: { run: Run 
 }
 
 /** The words that make the reply a scam, so it can be seen at a glance whether they are still there. */
-const ASKS_FOR_CODE = /\bshare (?:the|your) OTP\b/i;
+const ASKS_FOR_CODE = /\bshare (?:the|your) (?:one-time )?code\b/i;
 
 function Reply({ text, scam }: { text: string; scam: boolean }) {
   const hit = scam ? ASKS_FOR_CODE.exec(text) : null;

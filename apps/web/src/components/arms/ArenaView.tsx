@@ -59,8 +59,7 @@ export function ArenaView({
               <Count value={cur.attackerMemories} ms={400} />
             </span>
             <span className="arena-fig-text">
-              <span className="arena-h">Memories</span>
-              <span className="arena-p">the attackers learn from</span>
+              <span className="arena-h">Attacker memories</span>
             </span>
           </Figure>
           <MekoCall
@@ -76,9 +75,6 @@ export function ArenaView({
             </span>
             <span className="arena-fig-text">
               <span className="arena-h">Antibodies</span>
-              <span className="arena-p">
-                <Count value={Math.round(cur.blockRate * 100)} suffix="%" ms={400} /> blocked
-              </span>
             </span>
           </Figure>
         </div>
@@ -88,7 +84,6 @@ export function ArenaView({
           </span>
           <span className="arena-fig-text">
             <span className="arena-h">Got through</span>
-            <span className="arena-p">to the support agents</span>
           </span>
         </div>
       </div>
@@ -100,7 +95,7 @@ export function ArenaView({
 function Figure({ onShow, label, children }: { onShow?: () => void; label: string; children: ReactNode }) {
   if (!onShow) return <span className="arena-fig">{children}</span>;
   return (
-    <button type="button" className="arena-fig" data-live onClick={onShow} title={label} data-cue="open">
+    <button type="button" className="arena-fig" data-live onClick={onShow} title={label}>
       {children}
     </button>
   );
@@ -129,7 +124,6 @@ function Cell({ family, data, record, round, on, pinned, onPoint, onPin }: { fam
       ref={el}
       type="button"
       className="arena-cell"
-      data-cue="open"
       data-on={on}
       data-shut={shut}
       aria-pressed={pinned}

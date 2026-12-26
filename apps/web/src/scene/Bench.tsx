@@ -128,7 +128,7 @@ function Beads() {
   );
   const bad = useMemo(() => makeBeads(sharp, mat), [mat]);
   const good = useMemo(() => makeBeads(round, mat), [mat]);
-  const metal = useMemo(() => studioMetal("#52657a", { brushed: 0 }), []);
+  const metal = useMemo(() => studioMetal("#6a6a70", { brushed: 0 }), []);
   const tmp = useMemo(() => ({ p: new THREE.Vector3(), q: new THREE.Vector3(), turn: new THREE.Matrix4() }), []);
 
   /** Give every bead its place under these results, and send it there. */

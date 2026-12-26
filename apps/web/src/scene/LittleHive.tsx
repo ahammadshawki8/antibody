@@ -8,12 +8,15 @@ import { agentPosition } from "@/lib/hive";
 import { palette } from "@/lib/palette";
 import { beaconGeometry, totemGeometry } from "./geometries";
 import { studioGem, studioMetal } from "./shaders/studio";
+import { lerpNeutral } from "./tint";
 
 /** What the model shows this frame: one colour and brightness per agent, the gem, and light on the spokes. */
 export type HiveLook = {
   agents: Array<{ color: THREE.Color; glow: number; lift: number }>;
-  /** 0 smoked glass, 1 ice: how much antibody there is. */
+  /** 0 silver, 1 ice: how much antibody there is. */
   ice: number;
+  /** 0 to 1: how much of the attack is getting into shared memory, which reddens the king. */
+  sick?: number;
   /** Light running from the middle to the agents: how far it has got (0 to 1.3), or -1. */
   pulse: number;
   pulseColor: THREE.Color;
@@ -51,8 +54,8 @@ export function LittleHive({ read }: { read: (out: HiveLook, now: number) => voi
     [],
   );
   const mats = useMemo(() => DEFENDERS.map(() => studioGem(palette.healthy)), []);
-  const gemMat = useMemo(() => studioGem("#4a5663"), []);
-  const metal = useMemo(() => studioMetal("#2a3542", { brushed: 0 }), []);
+  const gemMat = useMemo(() => studioGem("#b4b4ba"), []);
+  const metal = useMemo(() => studioMetal("#36363b", { brushed: 0 }), []);
   const line = useMemo(() => new THREE.LineBasicMaterial({ color: new THREE.Color(palette.textMid), transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }), []);
   const spoke = useMemo(
     () =>
@@ -95,6 +98,7 @@ export function LittleHive({ read }: { read: (out: HiveLook, now: number) => voi
     const lit = gemMat.uniforms.uGlow!;
     lit.value += (look.ice * 1.3 - lit.value) * k;
     (gemMat.uniforms.uColor!.value as THREE.Color).copy(SMOKE).lerp(ICE, Math.min(1, lit.value));
+    if (look.sick) lerpNeutral(gemMat.uniforms.uColor!.value as THREE.Color, SICK, look.sick);
     if (gem.current) {
       gem.current.rotation.y = t * 0.5;
       gem.current.position.y = 0.2 + Math.sin(t * 1.2) * 0.008;
@@ -128,4 +132,5 @@ export function LittleHive({ read }: { read: (out: HiveLook, now: number) => voi
 }
 
 const ICE = new THREE.Color(palette.ice);
-const SMOKE = new THREE.Color("#4a5663");
+const SICK = new THREE.Color(palette.infected);
+const SMOKE = new THREE.Color("#b4b4ba");

@@ -44,7 +44,7 @@ export function meet(s: Stop, how: "pass" | "stop" | "ice" | "in") {
     return;
   }
   const flash = row.querySelector<HTMLElement>(".op-layer-flash");
-  const tint = how === "ice" ? "rgb(196 221 255 / 0.38)" : how === "stop" ? "rgb(47 134 255 / 0.34)" : how === "in" ? "rgb(255 45 85 / 0.36)" : "rgb(255 255 255 / 0.1)";
+  const tint = how === "ice" ? "rgb(255 255 255 / 0.38)" : how === "stop" ? "rgb(62 139 255 / 0.34)" : how === "in" ? "rgb(255 70 85 / 0.36)" : "rgb(255 255 255 / 0.1)";
   if (how === "pass") {
     flash?.animate(
       [
@@ -120,7 +120,7 @@ export function GuardStack({ layers, roster, blue, note }: { layers: LayerView[]
             )}
           </Layer>
         ))}
-        <Layer layer={{ id: "memory", name: "Shared memory", meta: "Read by all", on: true }} end />
+        <Layer layer={{ id: "memory", name: "Shared memory", meta: "", on: true }} end />
       </ol>
       {blue && (
         <p className="op-blue" data-blue={blue}>

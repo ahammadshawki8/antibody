@@ -111,7 +111,7 @@ export function PulseField({ kind, color }: { kind: Texture; color: string }) {
       if (kind !== "split") return sig;
       const k = Math.min(1, Math.max(0, x / w));
       // Red to blue through a pale seam, never through purple.
-      const S = [205, 214, 222] as const;
+      const S = [214, 214, 216] as const;
       const [p, q, u] = k < 0.5 ? [A, S, k * 2] : [S, B, k * 2 - 1];
       return [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, p[2] + (q[2] - p[2]) * u] as const;
     };
@@ -139,7 +139,7 @@ export function PulseField({ kind, color }: { kind: Texture; color: string }) {
       b.clearRect(0, 0, w, h);
       b.lineWidth = 1;
       for (const c of cells) {
-        const [r, g, bl] = kind === "split" ? tint(c.x) : [36, 50, 65];
+        const [r, g, bl] = kind === "split" ? tint(c.x) : [44, 44, 48];
         const a = kind === "split" ? 0.16 : kind === "dots" ? 0.55 : 0.42;
         b.strokeStyle = `rgba(${r},${g},${bl},${a})`;
         b.fillStyle = `rgba(${r},${g},${bl},${a})`;

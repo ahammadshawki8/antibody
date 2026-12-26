@@ -11,7 +11,7 @@ import { usePlayback } from "@/lib/store";
 const SNAP = 92;
 export const TONE: Record<Mood, string> = { healthy: "var(--healthy)", suspect: "var(--suspicious)", infected: "var(--infected)", immune: "var(--antibody)", blank: "var(--text-mid)" };
 
-/** Where the agent's crystal stands, with what it is called underneath. */
+/** Where the agent's piece stands, with what it is called underneath. */
 export function AgentPlace({ agentId, mood, busy, children }: { agentId: string; mood: Mood; busy: boolean; children: ReactNode }) {
   const slot = useAgentSlot(agentId, mood, busy);
   return (

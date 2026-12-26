@@ -65,6 +65,9 @@ const DEFENDER_SLOTS: Record<string, Axial> = {
 /** The eight support agents, in no particular order. */
 export const DEFENDERS = Object.keys(DEFENDER_SLOTS);
 
+/** The order a connected system's agents take the eight places in: spread round the king from the first few on. */
+export const SEATS = ["triage-2", "triage-1", "account-2", "account-1", "billing-2", "billing-1", "billing-3", "escalation-1"];
+
 export const VAULT_HEX: Axial = { q: HIVE_RADIUS, r: 0 };
 
 export function agentPosition(id: string): [number, number, number] {
@@ -105,6 +108,17 @@ export function customerPosition(index: number): [number, number, number] {
   const R = CUSTOMER_RING + Math.floor(index / PER_ROW) * 1.3;
   return [Math.cos(a) * R, 0.15, Math.sin(a) * R];
 }
+
+/**
+ * A connected system has customers without end, so there they share one row: each place shows the latest customer
+ * to stand on it. In the story every customer keeps a place of their own.
+ */
+export const customerPlace = (index: number, live: boolean) => (live ? index % PER_ROW : index);
+export const customerAt = <C>(customers: C[], place: number, live: boolean): C | undefined => {
+  if (!live) return customers[place];
+  if (place < 0 || place >= PER_ROW || place >= customers.length) return undefined;
+  return customers[place + Math.floor((customers.length - 1 - place) / PER_ROW) * PER_ROW];
+};
 
 /** Hex tile index lookups for the floor. */
 export const FLOOR_HEXES = hexesWithin(HIVE_RADIUS);

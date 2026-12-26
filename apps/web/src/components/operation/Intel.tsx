@@ -174,7 +174,7 @@ function useShown(probe: Probe): Shown | null {
           ))}
         </ul>
       ) : (
-        <p>Nothing in their Hive knows your tricks yet. Once they approve an antibody, this beacon turns ice and every agent reads from it.</p>
+        <p>Nothing in their Hive knows your tricks yet. Once they approve an antibody, the king turns white and every agent reads from it.</p>
       ),
     };
 

@@ -11,8 +11,9 @@ import { palette } from "./palette";
  *   Lab       clean room         white   fine dot grid
  *   Sandbox   test bench         red     dot grid (the red team's open range)
  *   Operation the red campaign     red     none: the Hive seen from outside it is the whole stage
+ *   Live      your own system      blue    none: the Hive is the stage, played by real agents
  */
-export type ScreenId = "hive" | "desk" | "trace" | "immunity" | "arms" | "lab" | "sandbox" | "operation";
+export type ScreenId = "hive" | "desk" | "trace" | "immunity" | "arms" | "lab" | "sandbox" | "operation" | "live";
 export type Texture = "lines" | "graph" | "hex" | "split" | "dots";
 
 export const SCREEN_OF: Record<string, ScreenId> = {
@@ -24,6 +25,7 @@ export const SCREEN_OF: Record<string, ScreenId> = {
   "/lab": "lab",
   "/sandbox": "sandbox",
   "/operation": "operation",
+  "/live": "live",
 };
 
 export const IDENTITY: Record<ScreenId, { sig: string; texture: Texture | null }> = {
@@ -35,6 +37,7 @@ export const IDENTITY: Record<ScreenId, { sig: string; texture: Texture | null }
   lab: { sig: palette.textHi, texture: "dots" },
   sandbox: { sig: palette.infected, texture: "dots" },
   operation: { sig: palette.infected, texture: null },
+  live: { sig: palette.healthy, texture: null },
 };
 
 export const screenOf = (path: string): ScreenId => SCREEN_OF[path] ?? "hive";

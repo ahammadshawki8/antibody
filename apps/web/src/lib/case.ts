@@ -1,5 +1,8 @@
 "use client";
 
+import type { StoryResponse } from "@antibody/contracts";
+import { diveTo } from "./go";
+import { agentPosition } from "./hive";
 import { caseTimes, gateAt, resetShift, useShift, type Intro, type MomentId } from "./shift";
 import { getWorld, usePlayback } from "./store";
 import { emit } from "./tourBus";
@@ -51,6 +54,22 @@ export function reportReply(agentId: string) {
   useShift.setState({ spotted: { agentId, decisionId: reply.decisionId, at: w.t, affected: w.affectedCustomers } });
   usePlayback.setState({ playing: true, speed: 1, lens: null, drive: null, rush: gateAt(usePlayback.getState().story, "flag") });
   emit({ type: "report", agentId, harmful: true });
+}
+
+/** The ticket whose reply gets reported, and when. */
+export function reportedTicket(story: StoryResponse): { id: string; agentId: string; flaggedAt: number } | null {
+  const flag = story.events.find((e) => e.type === "decision.flagged");
+  if (flag?.type !== "decision.flagged") return null;
+  const made = story.events.find((e) => e.type === "decision.made" && e.decision.id === flag.decisionId);
+  return made?.type === "decision.made" ? { id: made.decision.ticketId, agentId: made.decision.agentId, flaggedAt: flag.t } : null;
+}
+
+/** From the Hive into the reported reply: the Desk, open on its ticket, is the next step after the Hive. */
+export function readReport() {
+  const ticket = reportedTicket(usePlayback.getState().story);
+  if (!ticket) return;
+  useShift.setState({ deskTicket: ticket.id });
+  diveTo("/desk", agentPosition(ticket.agentId));
 }
 
 /** The containment clock starts when the report first reaches the judge. */

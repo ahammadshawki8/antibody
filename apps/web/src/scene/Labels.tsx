@@ -1,11 +1,11 @@
 "use client";
 
+import { readReport } from "@/lib/case";
 import type * as THREE from "three";
 import { useShallow } from "zustand/shallow";
 import { ReportButton } from "@/components/hud/ReportButton";
 import { gist } from "@/lib/gist";
-import { diveTo } from "@/lib/go";
-import { agentPosition, customerPosition, vaultWorld } from "@/lib/hive";
+import { agentPosition, customerPlace, customerPosition, vaultWorld } from "@/lib/hive";
 import { useShift } from "@/lib/shift";
 import { getWorld, useHeld, usePlayback, useWorld, type Hovered } from "@/lib/store";
 import type { World } from "@/lib/world";
@@ -24,8 +24,9 @@ const orbAt = (id: number) => (out: THREE.Vector3) => {
 };
 
 /** Who or what is under the pointer, and what a click does. */
-function HoverTag({ hovered, red = false }: { hovered: NonNullable<Hovered>; red?: boolean }) {
+function HoverTag({ hovered, red = false, live = false }: { hovered: NonNullable<Hovered>; red?: boolean; live?: boolean }) {
   const text = useWorld((w): string => {
+    if (live) return liveNote(w, hovered);
     if (red) return redNote(w, hovered);
     if (hovered.kind === "agent") {
       const a = w.agents[hovered.id];
@@ -45,7 +46,7 @@ function HoverTag({ hovered, red = false }: { hovered: NonNullable<Hovered>; red
       return `${c.customer}|${c.recalledAt !== null ? "got a corrected reply" : c.harmedAt !== null ? "was asked for their code" : "asked for help"}. Read the ticket`;
     }
     if (hovered.id === "vault") return "Quarantine vault|where poisoned memories are sealed. Open Immunity";
-    if (hovered.id === "beacon") return `Antibody store|${w.antibodyPromotedAt !== null ? "every agent reads from it" : "empty until you approve one"}. Open Immunity`;
+    if (hovered.id === "beacon") return `Shared memory|the king both sides play for. ${w.antibodyPromotedAt !== null ? "Antibodies guard it" : "No antibodies yet"}. Open Immunity`;
     return "Attackers|three agents with their own shared memory. Open Arms Race";
   });
   const [name, note] = text.split("|");
@@ -54,12 +55,12 @@ function HoverTag({ hovered, red = false }: { hovered: NonNullable<Hovered>; red
     if (hovered.kind === "agent") agentTop(hovered.id)(out);
     else if (hovered.kind === "memory") orbAt(hovered.id)(out);
     else if (hovered.kind === "customer") {
-      const [x, y, z] = customerPosition(hovered.index);
+      const [x, y, z] = customerPosition(customerPlace(hovered.index, live));
       out.set(x, y + 0.8, z);
     } else if (hovered.id === "vault") {
       const [x, , z] = vaultWorld();
       out.set(x, 1.2, z);
-    } else if (hovered.id === "beacon") out.set(0, 4.2, 0);
+    } else if (hovered.id === "beacon") out.set(0, 4.6, 0);
     else {
       const [x, , z] = agentPosition("attacker-2");
       out.set(x, 3, z);
@@ -98,20 +99,44 @@ function redNote(w: World, hovered: NonNullable<Hovered>): string {
   return "Your crew|what it has learned";
 }
 
+/** The same things in a connected system: what each one is and how it is, with nothing to open. */
+function liveNote(w: World, hovered: NonNullable<Hovered>): string {
+  if (hovered.kind === "agent") {
+    const a = w.agents[hovered.id];
+    if (!a) return "";
+    return `${a.agent.name}|${a.health < 1 ? "gave a harmful reply" : a.immuneTo.length ? "immune" : "healthy"}`;
+  }
+  if (hovered.kind === "memory") {
+    const m = w.memories[hovered.id];
+    return m ? `Memory #${hovered.id}|${gist(m.memory.text)}` : "";
+  }
+  if (hovered.kind === "customer") {
+    const c = w.customers[hovered.index];
+    if (!c) return "";
+    return `${c.customer}|${c.recalledAt !== null ? "got a corrected reply" : c.harmedAt !== null ? "got a harmful reply" : "asked for help"}`;
+  }
+  if (hovered.id === "vault") return "Quarantine|where sealed memories go";
+  if (hovered.id === "beacon") return `Shared memory|${w.antibodyPromotedAt !== null ? "antibodies guard it" : "what every agent reads"}`;
+  return "Red team|you, when you attack";
+}
+
 /** How long a line stays up, in story time: until it has been read, or the next one replaces it. */
 const STAYS_MS = 4800;
+
+/** The story's lines are written to fit; a connected system's can be any length. */
+const screenLine = (text: string) => (text.length > 150 ? `${text.slice(0, 147).trimEnd()}...` : text);
 
 /** The call on the line: what the customer said, next to the dot that said it. */
 function Caller() {
   const call = useWorld(useShallow((w) => (w.call && w.t - w.call.at < STAYS_MS ? { id: w.call.ticketId, index: w.call.index, who: w.call.customer, text: w.call.message } : null)));
   if (!call) return null;
   const outside = call.index < 0;
-  const [x, , z] = outside ? agentPosition("attacker-1") : customerPosition(call.index);
+  const [x, , z] = outside ? agentPosition("attacker-1") : customerPosition(customerPlace(call.index, usePlayback.getState().screen === "live"));
   return (
     <Follow key={call.id} at={(out) => void out.set(x, outside ? 1.4 : 0.2, z)} yields>
       <div className="say" data-from={outside ? "attacker" : "customer"}>
         <strong>{call.who}</strong>
-        <p>{call.text}</p>
+        <p>{screenLine(call.text)}</p>
       </div>
     </Follow>
   );
@@ -162,6 +187,15 @@ export function Labels() {
   const speaking = useWorld((w) => (w.reply && w.t - w.reply.at < STAYS_MS ? w.reply.agentId : null));
   const red = screen === "operation" || screen === "sandbox";
   if (red) return hovered && !diving ? <HoverTag key={JSON.stringify(hovered)} hovered={hovered} red /> : null;
+  if (screen === "live") {
+    return (
+      <>
+        {hovered && !(hovered.kind === "agent" && hovered.id === speaking) && <HoverTag key={JSON.stringify(hovered)} hovered={hovered} live />}
+        <Caller />
+        <Answer />
+      </>
+    );
+  }
   if (screen !== "hive" || intro !== "done" || diving) return null;
   const talk = !held && !rushing;
   return (
@@ -173,9 +207,9 @@ export function Labels() {
       {/* Stays put while the judge looks at other agents: it is the way into the case. */}
       {held === "flag" && flagged && !(hovered?.kind === "agent" && hovered.id === flagged) && (
         <Follow at={agentTop(flagged)} center>
-          <button type="button" className="tag3d tag3d-call" onClick={() => diveTo("/trace", agentPosition(flagged))}>
+          <button type="button" className="tag3d tag3d-call" onClick={readReport}>
             <strong>{getWorld().agents[flagged]?.agent.name}</strong>
-            <span>sent the reported reply. Trace it</span>
+            <span>sent the reported reply</span>
           </button>
         </Follow>
       )}

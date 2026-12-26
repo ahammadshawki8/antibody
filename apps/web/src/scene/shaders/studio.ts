@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { palette } from "@/lib/palette";
+import { noiseGLSL } from "./noise";
 
 /**
  * Materials for props that stand on a page instead of in the Hive. They carry their own studio: a soft
@@ -47,14 +48,14 @@ export function studioMetal(color: string, { brushed = 1 }: { brushed?: number }
         float wedge = pow(0.5 + 0.5 * cos(a * 2.0 - 2.1), 5.0) * uBrush;
         // Darker toward the bottom right, the way one lamp leaves a thing.
         float fall = 0.55 + 0.75 * smoothstep(-0.55, 0.5, vLocal.y * 0.8 - vLocal.x * 0.45);
-        vec3 col = uColor * (0.07 + s.x * 0.5 + s.y * 0.22 + wedge * 0.4 + s.w * 0.35) * mix(1.0, fall, uBrush) + vec3(0.75, 0.88, 1.0) * s.z * 0.24;
+        vec3 col = uColor * (0.07 + s.x * 0.5 + s.y * 0.22 + wedge * 0.4 + s.w * 0.35) * mix(1.0, fall, uBrush) + vec3(0.9) * s.z * 0.24;
         col += uHot * uHeat * (0.1 + 0.5 * smoothstep(0.46, 0.34, d));
         gl_FragColor = vec4(min(col, vec3(0.9)), 1.0);
       }`,
   });
 }
 
-/** Cut glass with a light inside: dark in the body, bright on its edges, hard white where a strip lands. */
+/** A solid satin piece, lit by white lamps only: its own colour in the light, the same colour darker out of it. */
 export function studioGem(color: string) {
   return new THREE.ShaderMaterial({
     uniforms: { uColor: { value: new THREE.Color(color) }, uGlow: { value: 0.4 }, uBody: { value: 1 } },
@@ -64,13 +65,51 @@ export function studioGem(color: string) {
       ${light}
       void main() {
         vec3 v = normalize(-vPos);
-        vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
+        vec3 n = normalize(vN);
         vec4 s = studio(n, v);
-        float round = pow(clamp(dot(normalize(vN), v), 0.0, 1.0), 3.0);
-        vec3 deep = uColor * uColor;
-        vec3 col = deep * (0.1 + s.x * 0.42) * uBody + uColor * (s.x * 0.06 + s.y * 0.07 + s.w * 0.7 + round * uGlow * 0.4);
-        col += mix(uColor, vec3(1.0), 0.6) * s.z * 0.42;
-        gl_FragColor = vec4(min(col, vec3(0.95)), 1.0);
+        vec3 col = uColor * (0.12 + s.x * 0.72 * uBody + s.y * 0.2 + s.w * 0.12 + uGlow * 0.14) + vec3(s.z * 0.1);
+        gl_FragColor = vec4(min(col, vec3(0.96)), 1.0);
+      }`,
+  });
+}
+
+/**
+ * A chess piece of the big board: solid and satin, lit by the same white lamps. Its colour is its state.
+ * `uInfect` takes it from its own colour through grey to red, clouding in from noise; `uImmune` turns it white
+ * from the foot up; `uLift` brightens it for a moment when it works or blocks something.
+ */
+export function studioPiece(color: string, height: number) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uInfected: { value: new THREE.Color(palette.infected) },
+      uImmuneColor: { value: new THREE.Color(palette.antibody) },
+      uInfect: { value: 0 },
+      uImmune: { value: 0 },
+      uLift: { value: 0 },
+      uHeight: { value: height },
+      uTime: { value: 0 },
+    },
+    vertexShader,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor; uniform vec3 uInfected; uniform vec3 uImmuneColor;
+      uniform float uInfect; uniform float uImmune; uniform float uLift; uniform float uHeight; uniform float uTime;
+      ${light}
+      ${noiseGLSL}
+      void main() {
+        vec3 v = normalize(-vPos);
+        vec4 s = studio(normalize(vN), v);
+        float h = clamp(vLocal.y / uHeight, 0.0, 1.0);
+        vec3 body = uColor;
+        if (uInfect > 0.002) {
+          float n = vnoise3(vLocal * 2.2 + vec3(0.0, -uTime * 0.2, 0.0));
+          float ill = smoothstep(0.0, 1.0, uInfect * 1.7 - n * 0.7);
+          body = ill < 0.5 ? mix(body, vec3(0.36), ill * 2.0) : mix(vec3(0.36), uInfected, ill * 2.0 - 1.0);
+        }
+        body = mix(body, uImmuneColor, uImmune > 0.001 ? smoothstep(-0.05, 0.05, uImmune * 1.12 - h) : 0.0);
+        vec3 col = body * (0.13 + s.x * 0.74 + s.y * 0.22 + s.w * 0.14) * (0.72 + 0.28 * smoothstep(0.0, 0.35, h));
+        col += vec3(s.z * 0.07) + body * uLift * 0.22;
+        gl_FragColor = vec4(min(col, vec3(0.96)), 1.0);
       }`,
   });
 }

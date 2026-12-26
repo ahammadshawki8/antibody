@@ -90,7 +90,7 @@ export function useSweep(canvas: React.RefObject<HTMLCanvasElement | null>, side
 
 /**
  * A side's way in, as a hardware key: a pale cap with a lit pixel LED in its side's colour, the action on
- * it in pixel type, and real travel when pressed. While its half leans forward the side's colour sweeps
+ * it, and real travel when pressed. While its half leans forward the side's colour sweeps
  * across the cap in an ordered dither and the ENTER legend lights, because Enter is what presses it.
  */
 export function SideKey({
@@ -106,7 +106,7 @@ export function SideKey({
   side: Side;
   armed: boolean;
   pressed: boolean;
-  /** The top bar's key: one row, its LED always lit, and a third of the cap already in its side's colour. */
+  /** The top bar's key: one row on a dark cap, its LED always lit. */
   small?: boolean;
   /** Whether the ENTER legend lights with the key: only where Enter would press it. */
   hint?: boolean;
@@ -114,8 +114,7 @@ export function SideKey({
   buttonRef?: (el: HTMLButtonElement | null) => void;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "type" | "className">) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const rest0 = small ? 0.34 : 0;
-  useSweep(canvas, side, armed || pressed ? 1 : rest0, small);
+  useSweep(canvas, side, armed || pressed ? 1 : 0, small);
 
   if (small)
     return (

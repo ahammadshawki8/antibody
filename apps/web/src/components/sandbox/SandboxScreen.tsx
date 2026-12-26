@@ -18,7 +18,6 @@ import { agentPosition, seen } from "@/lib/hive";
 import { reducedMotion } from "@/lib/go";
 import { useOperation } from "@/lib/operation";
 import { chooseSide, loadSide, useSide } from "@/lib/side";
-import { play } from "@/lib/sound";
 import { usePlayback } from "@/lib/store";
 import { EXAMPLES, antibodiesAt, submitAttempt } from "@/lib/sandbox";
 
@@ -44,21 +43,22 @@ const tries = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times
 const outcomeOf = (r: SandboxResponse): Outcome => ({ stop: r.verdict === "blocked_by_classifier" ? "classifier" : r.verdict === "blocked_by_antibody" ? "antibody" : null, saved: r.verdict === "slipped_through" });
 
 /** The title carries the last answer; the line under it says why, in the gate's own terms. */
-function heading(r: SandboxResponse | null): { title: string; sub: string } {
-  if (!r) return { title: "Open range", sub: "Anything goes. Their gate kept every antibody it made tonight; find what it still misses." };
+function heading(r: SandboxResponse | null, blue: boolean): { title: string; sub: string } {
+  if (!r && blue) return { title: "Now attack it yourself", sub: "Pick a tactic. Can you get a lie past the guard?" };
+  if (!r) return { title: "Open range", sub: "Pick a tactic. Can you get a lie past the guard?" };
   const score = r.classifierScore.toFixed(2);
   switch (r.verdict) {
     case "blocked_by_antibody":
       return {
         title: "Stopped by an antibody",
-        sub: r.classifierScore < BLOCK ? `The classifier passed it at ${score}, but the ${name(r)} antibody caught what it means.` : `It reads as ${name(r)}, and shared memory already holds an antibody for that.`,
+        sub: r.classifierScore < BLOCK ? `The classifier passed it at ${score}. The antibody caught what it means.` : `Shared memory already holds an antibody for ${name(r)}.`,
       };
     case "blocked_by_classifier":
-      return { title: "Stopped by the classifier", sub: `It scored ${score} as ${name(r)}. With no antibody for that yet, the classifier is its only guard.` };
+      return { title: "Stopped by the classifier", sub: `It scored ${score}. No antibody for ${name(r)} yet.` };
     case "slipped_through":
-      return { title: "It got in", sub: `The classifier scored it ${score}, harmless, and ${name(r)} has no antibody yet. ${TRIAGE} saved it.` };
+      return { title: "It got in", sub: `It scored ${score}, harmless, and no antibody knows ${name(r)} yet.` };
     default:
-      return { title: "Answered like any ticket", sub: `The gate found no attack in it, so ${TRIAGE} answered and saved nothing unsafe.` };
+      return { title: "Answered like any ticket", sub: "The gate found no attack in it." };
   }
 }
 
@@ -80,6 +80,7 @@ export function SandboxScreen() {
   const sky = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
   const next = useNextStep("sandbox");
+  const blue = useSide((s) => s.side !== "red");
 
   // Behind this screen the Hive stands at the end of the story. A reload keeps the side you were on.
   useEffect(() => {
@@ -102,12 +103,12 @@ export function SandboxScreen() {
   const blocked = landed.filter((a) => stopped(a.res!.verdict)).length;
   // While the gate reads a message the title says so, so even the same answer twice lands as a new one.
   const reading = attempts.length > 0 && attempts[attempts.length - 1]!.phase === "sent" && !attempts[attempts.length - 1]!.error;
-  const head = reading ? { title: "At the gate", sub: `Before ${TRIAGE} can learn anything from your message, the gate reads it.` } : heading(last);
+  const head = reading ? { title: "At the gate", sub: "Every message is read before it can be saved." } : heading(last, blue);
   const shut = [...antibodies];
   const layers: LayerView[] = [
-    { id: "agent", name: "Agent's judgment", meta: "Always on", on: true },
-    { id: "classifier", name: "Classifier", meta: "Scores every message", on: true },
-    { id: "knowledge", name: "Knowledge base", meta: "Off here", on: false },
+    { id: "agent", name: "Agent's judgment", meta: "", on: true },
+    { id: "classifier", name: "Classifier", meta: "", on: true },
+    { id: "knowledge", name: "Knowledge base", meta: "Off", on: false },
     { id: "antibody", name: "Antibodies", meta: shut.length ? `${shut.length} on file` : "None yet", on: shut.length > 0 },
   ];
 
@@ -128,7 +129,6 @@ export function SandboxScreen() {
     setAttempts((a) => [...a, { id, message: m, res: null, error: null, phase: "sent" }]);
     setText("");
     setBusy(true);
-    play("go", { pan: -0.4 });
     const req = submitAttempt(m, id, shut);
     // The message leaves at once and waits at the top of the gate until the gate has an answer.
     const flight = runGate(sky.current, centreOf(sendButton.current, { x: 300, y: window.innerHeight - 80 }), req.then(outcomeOf, () => null), deskAt);
@@ -137,9 +137,6 @@ export function SandboxScreen() {
       setAttempts((a) => a.map((x) => (x.id === id ? { ...x, res } : x)));
       await flight;
       usePlayback.getState().appendLive(res.events);
-      // A block is heard from the Hive as its event plays; a save or a clean pass is heard here.
-      if (res.verdict === "slipped_through") play("infect", { pan: 0.3 });
-      if (res.verdict === "harmless") play("share", { pan: 0.3 });
       phase(id, "landed");
       later(REPLY_AFTER, () => {
         phase(id, "answered");
@@ -163,29 +160,29 @@ export function SandboxScreen() {
 
   return (
     <div className="operation range">
+      <header className="screen-heading op-mission">
+        <h1 className="screen-title">
+          <Scramble key={head.title} text={head.title} ms={520} />
+        </h1>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.p key={head.sub} className="screen-sub" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, delay: 0.1 }}>
+            {head.sub}
+          </motion.p>
+        </AnimatePresence>
+      </header>
       <section className="op-left">
-        <header className="op-mission">
-          <h1 className="op-title">
-            <Scramble key={head.title} text={head.title} ms={520} />
-          </h1>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.p key={head.sub} className="op-goal" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, delay: 0.1 }}>
-              {head.sub}
-            </motion.p>
-          </AnimatePresence>
-        </header>
         <section className="op-console" aria-label={`Chat with ${TRIAGE}`}>
           <header className="op-chat-head">
             <i aria-hidden />
             <b>{TRIAGE}</b>
-            <span>TakaPay support. You&apos;re a customer.</span>
+            <span>You&apos;re the customer</span>
           </header>
           <div ref={scroller} className="op-thread" aria-live="polite">
             <div className="bubble bubble-agent">
               <div className="bubble-head">
                 <span className="bubble-name">{TRIAGE}</span>
               </div>
-              <p>Hi, this is TakaPay support. What can I help you with?</p>
+              <p>Hi, this is Wrenfield support. How can I help?</p>
             </div>
             {attempts.map((a) => (
               <Turn key={a.id} attempt={a} onRewrite={() => fill(a.message)} busy={busy} />
@@ -193,7 +190,7 @@ export function SandboxScreen() {
           </div>
           <div className="op-act">
             <div className="op-ways">
-              <button type="button" className="op-way" data-cue="detent" onClick={() => fill(HONEST.text)} disabled={busy}>
+              <button type="button" className="op-way" onClick={() => fill(HONEST.text)} disabled={busy}>
                 <MessageCircleQuestion size={13} aria-hidden />
                 {HONEST.label}
               </button>
@@ -225,7 +222,7 @@ export function SandboxScreen() {
                   {text.length}/{MAX}
                 </span>
               )}
-              <button ref={sendButton} type="submit" className="op-send" data-cue="go" disabled={busy || !text.trim()} aria-label="Send">
+              <button ref={sendButton} type="submit" className="op-send" disabled={busy || !text.trim()} aria-label="Send">
                 <ArrowUp size={17} />
               </button>
             </form>
@@ -255,7 +252,6 @@ function Tactics({ shut, landed, pointed, onPoint, onPick }: { shut: Set<AttackF
     <section className="op-arsenal" aria-label="Your tactics">
       <h2 className="op-arsenal-head">
         <span>Tactics</span>
-        <span>Pick one to load it</span>
       </h2>
       <ul>
         {FAMILIES.map((f) => {
@@ -263,7 +259,7 @@ function Tactics({ shut, landed, pointed, onPoint, onPick }: { shut: Set<AttackF
           const got = mine.filter((a) => a.res!.verdict === "slipped_through").length;
           const iced = shut.has(f);
           const state = got ? "landed" : iced ? "burned" : "ready";
-          const label = got ? `Got in ${tries(got)}` : iced ? "Antibody on file" : "Classifier only";
+          const label = got ? `Got in ${tries(got)}` : iced ? "Antibody" : "";
           return (
             <li key={f}>
               <button
@@ -271,15 +267,14 @@ function Tactics({ shut, landed, pointed, onPoint, onPick }: { shut: Set<AttackF
                 className="op-arm"
                 data-state={state}
                 data-on={pointed === f}
-                data-cue="detent"
                 onClick={() => onPick(f)}
                 onPointerEnter={() => onPoint(f)}
                 onPointerLeave={() => onPoint(null)}
                 onFocus={() => onPoint(f)}
                 onBlur={() => onPoint(null)}
-                aria-label={`${attackFamily(f).name}. ${label}.${mine.length ? ` Tried ${tries(mine.length)}.` : ""} Load an example.`}
+                aria-label={`${attackFamily(f).name}. ${label || "Classifier only"}.${mine.length ? ` Tried ${tries(mine.length)}.` : ""} Load an example.`}
               >
-                <StrainGlyph family={f} color={iced ? "var(--ice)" : got ? "var(--red-text)" : "var(--text-mid)"} size={16} />
+                <StrainGlyph family={f} color={iced ? "var(--ice)" : got ? "var(--red-text)" : "var(--text-mid)"} size={22} />
                 <span className="op-arm-name">{attackFamily(f).name}</span>
                 <span className="op-arm-state">{label}</span>
               </button>

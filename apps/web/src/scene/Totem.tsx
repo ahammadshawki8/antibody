@@ -1,5 +1,6 @@
 "use client";
 
+import { readReport } from "@/lib/case";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard } from "@react-three/drei";
@@ -9,14 +10,14 @@ import type { Agent, AttackFamilyId } from "@antibody/contracts";
 import { palette } from "@/lib/palette";
 import { agentPosition } from "@/lib/hive";
 import { filmLight, filmMs } from "@/lib/film";
-import { diveTo } from "@/lib/go";
 import { openProbe, redScreen } from "@/lib/journey";
 import { useShift } from "@/lib/shift";
-import { offHive, useStage } from "@/lib/stage";
+import { offHive, SINK, useStage } from "@/lib/stage";
 import { getWorld, usePlayback } from "@/lib/store";
 import { plinthGeometry, totemGeometry, totemHeight } from "./geometries";
-import { brushedNormalMap, glassNormalMap, glassRoughnessMap } from "./textures";
-import { coreFragment, coreVertex, latticeFragment, latticeVertex, ringFragment, ringVertex } from "./shaders/crystal";
+import { brushedNormalMap } from "./textures";
+import { studioPiece } from "./shaders/studio";
+import { ringFragment, ringVertex } from "./shaders/crystal";
 
 const FAMILIES: AttackFamilyId[] = ["A1", "A2", "A3", "A4", "A5", "A6", "A7"];
 const decay = (dt: number, ms: number) => (dt < 0 ? 0 : Math.exp(-dt / ms));
@@ -26,7 +27,7 @@ let plinthMat: THREE.MeshStandardMaterial | null = null;
 function plinthMaterial() {
   if (!plinthMat) {
     plinthMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color("#1b1f26"),
+      color: new THREE.Color("#222225"),
       metalness: 1,
       roughness: 0.3,
       normalMap: brushedNormalMap(),
@@ -37,9 +38,7 @@ function plinthMaterial() {
   return plinthMat;
 }
 
-const GLASS = "#d8e6ff";
-
-/** A defender as a crystalline totem: glass shell, glowing core, ice lattice coat and a floor ring. */
+/** A defender as a chess piece: solid, its colour is its state, with a ring on the floor for its health. */
 export function Totem({ agent }: { agent: Agent }) {
   const group = useRef<THREE.Group>(null);
   const flag = useRef<THREE.Group>(null);
@@ -50,71 +49,7 @@ export function Totem({ agent }: { agent: Agent }) {
   const select = usePlayback((s) => s.select);
   const hover = usePlayback((s) => s.hover);
 
-  const glass = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(GLASS),
-        transmission: 1,
-        thickness: 0.9,
-        // Roughness map scales this: polished faces with faint handling smudges.
-        roughness: 0.14,
-        roughnessMap: glassRoughnessMap(),
-        normalMap: glassNormalMap(),
-        normalScale: new THREE.Vector2(0.07, 0.07),
-        ior: 1.62,
-        dispersion: 4,
-        clearcoat: 1,
-        clearcoatRoughness: 0,
-        iridescence: 0.3,
-        iridescenceIOR: 1.25,
-        iridescenceThicknessMinimum: 180,
-        iridescenceThicknessMaximum: 620,
-        attenuationColor: new THREE.Color("#1d4c9e"),
-        attenuationDistance: 1.6,
-        envMapIntensity: 1.0,
-        specularIntensity: 1,
-      }),
-    [],
-  );
-
-  const core = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: coreVertex,
-        fragmentShader: coreFragment,
-        uniforms: {
-          uTime: { value: 0 },
-          uInfect: { value: 0 },
-          uActive: { value: 0 },
-          uBlocked: { value: 0 },
-          uHeight: { value: height },
-          uCore: { value: new THREE.Color(palette.core) },
-          uHealthy: { value: new THREE.Color(palette.healthy) },
-          uInfected: { value: new THREE.Color(palette.infected) },
-          uAntibody: { value: new THREE.Color(palette.antibody) },
-        },
-      }),
-    [height],
-  );
-
-  const lattice = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: latticeVertex,
-        fragmentShader: latticeFragment,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        uniforms: {
-          uTime: { value: 0 },
-          uImmune: { value: 0 },
-          uHeight: { value: height },
-          uAntibody: { value: new THREE.Color(palette.antibody) },
-        },
-      }),
-    [height],
-  );
+  const piece = useMemo(() => studioPiece(palette.healthy, height), [height]);
 
   const ring = useMemo(
     () =>
@@ -138,35 +73,35 @@ export function Totem({ agent }: { agent: Agent }) {
   );
 
   const led = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.healthy), toneMapped: false }), []);
-  const ledHealthy = useMemo(() => new THREE.Color(palette.healthy).multiplyScalar(1.4), []);
-  const ledInfected = useMemo(() => new THREE.Color(palette.infected).multiplyScalar(2.2), []);
-  const ledImmune = useMemo(() => new THREE.Color(palette.antibody).multiplyScalar(1.8), []);
+  const ledHealthy = useMemo(() => new THREE.Color(palette.healthy), []);
+  const ledInfected = useMemo(() => new THREE.Color(palette.infected), []);
+  const ledImmune = useMemo(() => new THREE.Color(palette.antibody), []);
   const smooth = useRef({ infect: 0, health: 1, immune: 0, sel: 0, active: 0, there: 1, blank: 0 });
   const edges = useMemo(() => new THREE.EdgesGeometry(geometry, 32), [geometry]);
   const edgeMat = useMemo(
     () =>
       new THREE.LineBasicMaterial({
-        color: new THREE.Color("#e8f0ff"),
+        color: new THREE.Color("#ffffff"),
         transparent: true,
         opacity: 0.16,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false,
       }),
     [],
   );
-  const glassTint = useMemo(() => new THREE.Color("#1d4c9e"), []);
-  // Immunity frosts the glass: a pale ice tint with a blue cast (was ice before the 2026-12-23 brand).
-  const iceTint = useMemo(() => new THREE.Color("#8fb8ff"), []);
   const blue = useMemo(() => new THREE.Color(palette.healthy), []);
   const ice = useMemo(() => new THREE.Color(palette.antibody), []);
-  const ash = useMemo(() => ({ glass: new THREE.Color("#6d7074"), core: new THREE.Color("#a3a6aa"), led: new THREE.Color("#4a4d50") }), []);
-  const sickTint = useMemo(() => new THREE.Color(palette.infected).multiplyScalar(0.55), []);
+  const ash = useMemo(() => ({ body: new THREE.Color("#8a8a90"), led: new THREE.Color("#4c4c50") }), []);
 
   useFrame((state, delta) => {
     const w = getWorld();
     const a = w.agents[agent.id];
-    if (!a) return;
+    // A seat nobody has taken: with a connected system, a piece rises when its agent arrives.
+    if (!a) {
+      smooth.current.there = 0;
+      if (whole.current) whole.current.visible = false;
+      return;
+    }
     const { selection, hovered } = usePlayback.getState();
     const time = state.clock.elapsedTime;
     const k = 1 - Math.exp(-delta * 4);
@@ -184,30 +119,20 @@ export function Totem({ agent }: { agent: Agent }) {
     // The colour drains out while it answers again, so whatever comes back reads as a new result.
     s.blank += ((onStage && stage.mood === "blank" ? 1 : 0) - s.blank) * k * 1.6;
 
-    // Infection tints the glass itself, not only the core.
-    // Immunity does the same in ice: the glass frosts, then the core and the floor ring follow.
+    // The lie clouds a piece from blue through grey to red; immunity turns it white from the foot up.
     const immune = s.immune * (1 - s.infect);
-    lerpNeutral(glass.attenuationColor.copy(glassTint).lerp(iceTint, immune * 0.9), sickTint, Math.min(1, s.infect * 1.4));
-    glass.emissive.copy(iceTint).multiplyScalar(immune * 0.16).lerp(sickTint, s.infect * (onStage ? 0.22 : 0.6));
-    glass.attenuationColor.lerp(ash.glass, s.blank);
-    glass.color.set(GLASS).lerp(ash.core, s.blank);
-    (core.uniforms.uCore!.value as THREE.Color).set(palette.core).lerp(ash.core, s.blank);
-    glass.envMapIntensity = 1 - s.blank * 0.35;
-    glass.emissive.multiplyScalar(1 - s.blank);
-    (core.uniforms.uHealthy!.value as THREE.Color).copy(blue).lerp(ice, immune).lerp(ash.core, s.blank);
+    (piece.uniforms.uColor!.value as THREE.Color).copy(blue).lerp(ash.body, s.blank);
     (ring.uniforms.uHealthy!.value as THREE.Color).copy(blue).lerp(ice, immune).lerp(ash.led, s.blank);
-    edgeMat.color.set("#e8f0ff").lerp(sickTint, s.infect).lerp(ledImmune, s.immune * (1 - s.infect) * 0.4);
-    core.uniforms.uTime!.value = time;
-    core.uniforms.uInfect!.value = s.infect;
+    piece.uniforms.uTime!.value = time;
+    piece.uniforms.uInfect!.value = Math.min(1, s.infect * 1.9) * (1 - s.blank);
+    piece.uniforms.uImmune!.value = immune * (1 - s.blank);
     const working = onStage && stage.busy ? 0.45 + 0.35 * Math.sin(time * 9) : 0;
     s.active += (working - s.active) * k * 2;
     // In the film, the ripple from the blue drop lights each crystal in turn as it reaches it.
     const lit = useShift.getState().intro === "film" ? filmLight(agent.id, filmMs()) : 0;
-    core.uniforms.uActive!.value = Math.max(s.active, lit, a.lastActiveAt === null ? 0 : decay(w.t - a.lastActiveAt, 700) * 0.6);
-    if (lit > 0) glass.emissive.lerp(blue, lit * 0.75);
-    core.uniforms.uBlocked!.value = a.blockedAt === null ? 0 : decay(w.t - a.blockedAt, 500);
-    lattice.uniforms.uTime!.value = time;
-    lattice.uniforms.uImmune!.value = s.immune;
+    const answered = a.lastActiveAt === null ? 0 : decay(w.t - a.lastActiveAt, 700) * 0.6;
+    const blocked = a.blockedAt === null ? 0 : decay(w.t - a.blockedAt, 500);
+    piece.uniforms.uLift!.value = Math.max(s.active, lit, answered, blocked);
     ring.uniforms.uTime!.value = time;
     ring.uniforms.uHealth!.value = s.health;
     ring.uniforms.uSelected!.value = s.sel;
@@ -219,9 +144,9 @@ export function Totem({ agent }: { agent: Agent }) {
     // On Desk and Trace only the agent on stage stands; nothing else gets behind the words.
     if (whole.current) {
       const there = offHive() && !onStage ? 0 : 1;
-      s.there += (there - s.there) * (1 - Math.exp(-delta * 9));
+      s.there += (there - s.there) * (1 - Math.exp(-delta * 6));
       whole.current.visible = s.there > 0.02;
-      whole.current.scale.setScalar(Math.max(0.001, s.there));
+      whole.current.position.y = position[1] - SINK * (1 - Math.min(1, s.there * 1.02));
     }
     if (group.current) {
       group.current.position.y = 0.2 + Math.sin(time * 0.9 + position[0]) * 0.05;
@@ -252,8 +177,9 @@ export function Totem({ agent }: { agent: Agent }) {
           e.stopPropagation();
           // From outside the Hive, an agent is intel: has the lie reached it?
           if (redScreen()) return openProbe({ kind: "agent", id: agent.id });
-          // The agent that sent the reported reply is the way into its trace.
-          if (getWorld().agents[agent.id]?.flaggedAt != null) return diveTo("/trace", position);
+          if (usePlayback.getState().screen === "live") return;
+          // The agent that sent the reported reply is the way to that reply.
+          if (getWorld().agents[agent.id]?.flaggedAt != null) return readReport();
           select({ kind: "agent", id: agent.id });
         }}
         onPointerOver={(e) => {
@@ -266,11 +192,9 @@ export function Totem({ agent }: { agent: Agent }) {
           document.body.style.cursor = "";
         }}
       >
-        <mesh geometry={geometry} material={glass} />
-        <mesh geometry={geometry} material={core} scale={[0.42, 0.62, 0.42]} position={[0, height * 0.18, 0]} />
-        {/* Crease highlights: the cut edges catch light, so facets read as precision-cut. */}
+        <mesh geometry={geometry} material={piece} />
+        {/* The turned edges catch a little light, so the shape reads at any distance. */}
         <lineSegments geometry={edges} material={edgeMat} />
-        <mesh geometry={geometry} material={lattice} scale={1.06} renderOrder={2} />
       </group>
 
       {/* Machined plinth with a status light in its groove (blue, red or ice with state). */}
@@ -292,7 +216,7 @@ export function Totem({ agent }: { agent: Agent }) {
           </mesh>
           <mesh position={[0.21, 0.04, 0]}>
             <planeGeometry args={[0.4, 0.32]} />
-            <meshBasicMaterial color={new THREE.Color(palette.suspicious).multiplyScalar(2.2)} toneMapped={false} />
+            <meshBasicMaterial color={new THREE.Color(palette.textHi)} toneMapped={false} />
           </mesh>
         </Billboard>
       </group>

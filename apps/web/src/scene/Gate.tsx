@@ -41,17 +41,20 @@ function readShared(out: HiveLook, now: number) {
   out.pulseColor.copy(COLORS[gate.sharedTone]);
   out.wake = Math.max(near, beat * 0.35);
   let ice = 0;
+  let sick = 0;
   CREW.forEach((id, i) => {
     const a = w.agents[id];
     const o = out.agents[i]!;
     if (!a) return;
     const immune = a.immuneTo.length > 0;
     if (immune) ice++;
+    if (a.health < 0.6 || (gate.poisoned && since > 620)) sick++;
     o.color.copy(gate.poisoned && since > 620 ? COLORS.infected : a.health < 0.6 ? COLORS.infected : immune ? COLORS.immune : COLORS.healthy);
     o.glow = 0.34 + near * 0.35 + (since > 620 ? decay(since - 620, 500) * 1.1 : 0);
     o.lift = near * 0.02;
   });
   out.ice = Math.max(ice / CREW.length, gate.calls === "shared" ? 0.25 + beat * 0.35 : 0, gate.sharedTone === "immune" ? decay(since, 2400) : 0);
+  out.sick = (sick / CREW.length) * 0.8;
 }
 
 const OUT = 0.485;
@@ -119,8 +122,8 @@ function Vault() {
       new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
     const wire = () => new THREE.LineBasicMaterial({ color: new THREE.Color(palette.infected), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
     return {
-      metal: studioMetal("#46586b"),
-      blade: studioMetal("#38485a"),
+      metal: studioMetal("#5a5a60"),
+      blade: studioMetal("#48484e"),
       led: basic(palette.textLo, false),
       seam: new THREE.LineBasicMaterial({ color: new THREE.Color(palette.ink0), toneMapped: false }),
       rim: wire(),
@@ -136,13 +139,13 @@ function Vault() {
           uniform vec3 uColor; uniform float uOn; uniform float uTime; varying vec2 vP;
           void main(){
             float d = length(vP) / 0.37;
-            float a = (exp(-d * d * 5.0) * 0.5 + 0.05) * (0.9 + 0.1 * sin(uTime * 3.0)) * uOn;
+            float a = (0.1 * (1.0 - smoothstep(0.9, 1.0, d))) * (0.9 + 0.1 * sin(uTime * 3.0)) * uOn;
             gl_FragColor = vec4(min(uColor * a, vec3(0.7)), 1.0);
           }`,
       }),
     };
   }, []);
-  const tint = useMemo(() => ({ idle: new THREE.Color("#51606f"), hot: new THREE.Color(palette.infected) }), []);
+  const tint = useMemo(() => ({ idle: new THREE.Color("#606066"), hot: new THREE.Color(palette.infected) }), []);
 
   useFrame(({ clock }, delta) => {
     const now = performance.now();
@@ -188,7 +191,7 @@ function Vault() {
       </mesh>
       <mesh position={[0, 0, -0.66]}>
         <circleGeometry args={[IN + 0.04, 6, Math.PI / 2]} />
-        <meshBasicMaterial color="#0b0206" />
+        <meshBasicMaterial color="#050506" />
       </mesh>
       <mesh position={[0, 0, -0.3]} material={m.glow} renderOrder={6}>
         <circleGeometry args={[IN, 6, Math.PI / 2]} />
