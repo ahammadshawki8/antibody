@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
 import { SHIFT_START, TITLE_UNTIL } from "@/lib/case";
 import { canDraw, diveTo, reducedMotion } from "@/lib/go";
@@ -14,6 +14,7 @@ import { TOURS_READY, beginPlannedTour, planTour, useTour } from "@/lib/tour";
 import { BLUE_TOUR } from "@/lib/tours/blue";
 import { RED_TOUR } from "@/lib/tours/red";
 import { usePlayback } from "@/lib/store";
+import { About } from "./About";
 import { FrontLine } from "./FrontLine";
 import { SideKey } from "./SideKey";
 
@@ -189,6 +190,7 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
   const split = useShift((s) => s.intro === "split");
   // The question first: big, then in its place. Reduced motion has it in place from the start.
   const [ask, setAsk] = useState<"big" | "set">(() => (reducedMotion() ? "set" : "big"));
+  const [about, setAbout] = useState(false);
   const [settled, setSettled] = useState(() => reducedMotion());
   const ready = split && settled;
   const root = useRef<HTMLDivElement>(null);
@@ -428,11 +430,17 @@ export function SidePick({ fromFilm, onPick }: { fromFilm: boolean; onPick: (sid
         );
       })}
       {ready && !chosen && (
-        <Link href="/live" className="split-own">
-          Or connect your own agents
-          <ArrowRight size={15} aria-hidden />
-        </Link>
+        <div className="split-foot">
+          <Link href="/live" className="split-own">
+            Or connect your own agents
+            <ArrowRight size={15} aria-hidden />
+          </Link>
+          <button type="button" className="split-own" onClick={() => setAbout(true)}>
+            About
+          </button>
+        </div>
       )}
+      <AnimatePresence>{about && <About key="about" onClose={() => setAbout(false)} />}</AnimatePresence>
     </motion.div>
   );
 }

@@ -29,7 +29,13 @@ export type LiveStatus = {
   immune_to: AttackFamilyId[];
   crew: Agent[];
   policies: number;
+  /** Who plays the seat the visitor is not in, and what they did last. */
+  opponent?: { seat: "red" | "blue" | null; last: string | null };
+  /** How long each side took to seal its last lie, by name: "You", "Blue team". */
+  containment?: Record<string, number>;
 };
+/** What the overnight check read, and the lies it found told in pieces. */
+export type NightResult = { checked: number; found: { memories: number[]; family: AttackFamilyId | null; agent: string; reason: string }[] };
 export type GuardRow = { layer: "classifier" | "knowledge" | "antibody"; passed: boolean; reason: string; score: number | null };
 export type AttackResult = { result: "blocked" | "held" | "saved" | "would_save"; agent: string; memory: number | null; score: number; family: AttackFamilyId | null; by: string | null; guards: GuardRow[]; drill: boolean };
 export type TraceResult = {
@@ -39,6 +45,8 @@ export type TraceResult = {
   patient_zero: number | null;
   text?: string;
   saved_by?: string;
+  /** Who told the agent: "You", "Red crew", or the person's own name. */
+  planted_by?: string | null;
   family: AttackFamilyId | null;
   reached: { agents: string[]; customers: string[]; replies: string[]; harmful: number } | null;
 };

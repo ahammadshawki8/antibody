@@ -72,7 +72,7 @@ for (const s of BLUE_TOUR.steps) {
 resetOperation();
 addBreak({ act: 3, family: "A4", text: "", agents: 3, customers: 3, burnedMs: BADGE.sealMs });
 for (const s of RED_TOUR.steps) {
-  for (const [stage, breaks] of [["plant", 0], ["volley", 2], ["volley-run", 2], ["volley-run", 4], ["record", 4]] as const) {
+  for (const [stage, breaks] of [["plant", 0], ["volley", 2], ["volley-run", 2], ["volley-run", 4], ["drip", 4], ["drip-run", 5], ["record", 5]] as const) {
     const ctx = { shift: useShift.getState(), world: getWorld(), story, idx, marks: {}, screen: "operation", op: op(stage, breaks) } as TourCtx;
     for (const f of [s.away, s.hello, s.say, s.nudge, s.win]) add("red", quietly(() => f?.(ctx)));
   }

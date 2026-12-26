@@ -56,6 +56,12 @@ function Because() {
           </li>
         )}
       </ul>
+      {trace.lineageSql && (
+        <details className="case-query">
+          <summary>Show the query</summary>
+          <pre>{trace.lineageSql}</pre>
+        </details>
+      )}
     </>
   );
 }

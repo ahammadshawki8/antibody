@@ -962,3 +962,42 @@
 .talk-mute + .talk-x {
   margin-left: 0;
 }
+
+/* The slow drip: night falls on the board while the notes are read together. */
+.op-night {
+  position: fixed;
+  inset: 0;
+  left: calc(var(--op-left) + var(--op-mid) + 24px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  padding-bottom: 96px;
+  background: linear-gradient(90deg, transparent, rgb(5 7 12 / 0.6) 18%);
+  color: var(--text-hi);
+  font: 600 20px var(--font-text);
+  pointer-events: none;
+}
+.op-night svg {
+  translate: 0 4px;
+}
+.op-together {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-left: 2px solid var(--blue);
+  background: var(--ink-2);
+}
+.op-together b {
+  font-size: 16px;
+}
+.op-together span {
+  font-size: 15px;
+  color: var(--text-read);
+}
+/* The three pieces are read in full: what each one says is the trick. */
+.op-drafts[data-full="true"] li span {
+  overflow: visible;
+  white-space: normal;
+}

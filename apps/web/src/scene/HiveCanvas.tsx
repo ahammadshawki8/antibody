@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { FlatHive } from "./FlatHive";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CameraControls, Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import { EffectComposer, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
@@ -400,6 +401,9 @@ function Post() {
   return <EffectComposer multisampling={4}>{effects}</EffectComposer>;
 }
 
+/** The screens the Hive itself is on. */
+const FLAT = new Set<string>(["hive", "operation", "sandbox", "live"]);
+
 /** Where the scene would be, when it cannot be drawn: the screens and their panels still work around it. */
 function NoScene() {
   useEffect(() => useShift.setState({ ready: true }), []);
@@ -415,12 +419,14 @@ function NoScene() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
-  // Only the Hive is nothing but the scene; every other screen still reads in full without it.
-  const hive = usePlayback((s) => s.screen === "hive");
+  // Where the Hive is what you look at, it is drawn flat; the other screens read in full without it.
+  const screen = usePlayback((s) => s.screen);
+  const split = useShift((s) => s.intro !== "done");
   return (
-    <div className="no-scene" role="note">
-      <p hidden={!hive}>
-        <b>The 3D view could not start.</b> It needs WebGL: turn on graphics acceleration in your browser settings, then reload.
+    <div className="no-scene" data-screen={screen}>
+      {!split && FLAT.has(screen) && <FlatHive />}
+      <p hidden={split || screen !== "hive"} role="note">
+        Drawn flat: your browser has 3D graphics turned off.
       </p>
     </div>
   );

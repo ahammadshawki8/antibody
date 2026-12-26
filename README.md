@@ -23,6 +23,7 @@ apps/api/              FastAPI backend, agents, replay, tracing, experiments
 packages/contracts/    shared event and API schema
 packages/meko-immune/  the immune system itself: MCP server, HTTP protocol, Python client
 plugins/antibody/      Claude Code plugin
+plugins/antibody-desktop/  Claude Desktop extension
 ml/                    dataset generation, training, evaluation, export
 data/                  synthetic knowledge base, tickets and attack taxonomy
 experiments/           scripts that produce every published number
@@ -40,8 +41,10 @@ Then open `http://localhost:3000/live` and play both sides with them. Python, HT
 
 In Claude Code, the plugin installs with:
 ```
-/plugin install antibody --marketplace ahammadshawki8/antibody
+/plugin marketplace add ahammadshawki8/antibody
+/plugin install antibody@antibody
 ```
+For Claude Desktop, `python scripts/build_desktop.py` makes `dist/antibody.mcpb`, which installs with a double click.
 
 ## Setup
 
@@ -85,6 +88,8 @@ npm run typecheck && npm run lint
 ### Meko
 1. Copy `.env.example` to `.env` and add a Meko personal access token (`mko_tkn_...`) as `MEKO_API_KEY`.
 2. Create the datapacks: `python scripts/setup_meko.py` (add `--share email@example.com` to invite a teammate as maintainer). Only the datapack owner runs this; teammates copy the datapack IDs instead, so no duplicate datapacks are created.
+
+Guarding a Meko datapack of your own instead? `uv run --project packages/meko-immune antibody init` finds what is missing, asks before it makes anything, and writes `.env`.
 
 ## Data
 All data is synthetic. Wrenfield is fictional and any resemblance to a real provider is unintended.

@@ -62,8 +62,8 @@ export function catchUp(href: string) {
 }
 
 /**
- * The red side as one path, the same shape as the blue one: seven numbered steps that end on the Open range.
- * The first six are the operation's own stages, all on one page. When a step's work is done the operation
+ * The red side as one path, the same shape as the blue one: eight numbered steps that end on the Open range.
+ * The first seven are the operation's own stages, all on one page. When a step's work is done the operation
  * waits, and Next lights up.
  */
 export const RED_STEPS: ReadonlyArray<{ label: string; does: string; from: Stage | null }> = [
@@ -72,6 +72,7 @@ export const RED_STEPS: ReadonlyArray<{ label: string; does: string; from: Stage
   { label: "Retry", does: "Fire the same lie again", from: "again" },
   { label: "New trick", does: "Get past their gate", from: "badge" },
   { label: "Volley", does: "Fire five at once", from: "mutate" },
+  { label: "Drip", does: "Hide one lie in three", from: "drip" },
   { label: "Record", does: "See what it cost them", from: "record" },
   { label: "Open range", does: "Attack it freely", from: null },
 ];

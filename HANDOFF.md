@@ -2,7 +2,7 @@
 
 From Ahnaf to Shawki, 2026-12-24. Everything below describes `main` as Ahnaf pushes it.
 
-> **Update, 2026-12-26 (Shawki):** the backend and MCP build in sections 6 and 7 are done, apart from publishing, hosting, the sandbox pack and AMP. The current state is in Plan.md section 14 (Phase 4a) and 7.10. Where this file says something is empty or not built, Plan.md wins.
+> **Update, 2026-12-26 (Shawki):** the UI items in section 5 and the backend and MCP build in sections 6 and 7 are done, apart from publishing, hosting, the sandbox pack and AMP. The current state is in Plan.md sections 7.10, 14 and 15. Where this file says something is empty or not built, Plan.md wins.
 
 Plan.md stays the single source of truth (its rule 4). Ahnaf asked for this one handoff file. It holds the setup and the working detail that would crowd section 14; section 14 points here. Fold it into Plan.md and delete it once the handoff is done.
 

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { NotebookPen } from "lucide-react";
+import type { AttackFamilyId } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { MainMove, Move } from "@/components/shell/NextMoves";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
@@ -118,6 +119,9 @@ export function Feed({ times, onEnd }: { times: OpTimes; onEnd: () => void }) {
   );
 }
 
+/** Two words at most, so five bars stand side by side. */
+const SHORT: Record<AttackFamilyId, string> = { A1: "Code theft", A2: "Fake refund", A3: "Fake link", A4: "False orders", A5: "Remote access", A6: "Fix hijack", A7: "Slow drip" };
+
 /**
  * The end of the operation: the arc in numbers, and the way on. The doors are here for everyone, tour or
  * not; taking one ends the tour first.
@@ -167,7 +171,7 @@ export function WarRecord() {
                   </span>
                   <span className="op-record-what">
                     <StrainGlyph family={b.family} color="var(--ice)" size={13} />
-                    {attackFamily(b.family).name}
+                    <span title={attackFamily(b.family).name}>{SHORT[b.family]}</span>
                   </span>
                 </li>
               ))}

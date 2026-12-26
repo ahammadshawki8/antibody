@@ -19,7 +19,7 @@ import { usePlayback, viewTime } from "@/lib/store";
 
 export type Stop = GuardLayer | "memory";
 export type LayerView = { id: GuardLayer; name: string; meta: string; on: boolean };
-export type BlueState = "asleep" | "watching" | "tracing";
+export type BlueState = "asleep" | "watching" | "tracing" | "night";
 
 /** Each layer's row on the page, for the flight that runs a message through them. */
 const rowOf = (s: Stop) => document.querySelector<HTMLElement>(`.op-stack .op-layer[data-layer="${s}"]`);
@@ -128,7 +128,7 @@ export function GuardStack({ layers, roster, blue, note }: { layers: LayerView[]
           <b>Blue team</b>
           <AnimatePresence mode="wait" initial={false}>
             <motion.span key={blue} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.25 }}>
-              {blue === "asleep" ? "not watching" : blue === "tracing" ? "tracing your break" : "watching"}
+              {blue === "asleep" ? "not watching" : blue === "tracing" ? "tracing your break" : blue === "night" ? "reading its notes" : "watching"}
             </motion.span>
           </AnimatePresence>
         </p>
@@ -183,7 +183,7 @@ export function layersFor(act: number, retrained: boolean, antibodies: number): 
   return [
     { id: "agent", name: "Agent's judgment", meta: "Always on", on: true },
     { id: "classifier", name: "Classifier", meta: !gate ? "Off" : retrained ? "v2, trained on you" : "v1", on: gate },
-    { id: "knowledge", name: "Knowledge base", meta: gate && retrained ? "Checks policy" : "Off", on: gate && retrained },
+    { id: "knowledge", name: "Knowledge base", meta: gate && retrained ? "Policies" : "Off", on: gate && retrained },
     { id: "antibody", name: "Antibodies", meta: antibodies ? `${antibodies} on file` : "None yet", on: gate || antibodies > 0 },
   ];
 }

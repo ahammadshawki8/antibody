@@ -2,7 +2,7 @@
 
 import { AttemptResponse, MutateResponse, type AttackFamilyId } from "@antibody/contracts";
 import { useTour } from "./tour";
-import { gateJudge, mutate, plantJudge, type OpResult, type Variant } from "@antibody/contracts/mock";
+import { dripJudge, gateJudge, mutate, plantJudge, type OpResult, type Together, type Variant } from "@antibody/contracts/mock";
 
 /**
  * Who judges the red team's messages in the operation. By default the page itself, so it plays offline; in api
@@ -38,3 +38,8 @@ export const judgePlant = (text: string) => one("1", text, [], () => plantJudge(
 export const judgeGate = (text: string, antibodies: AttackFamilyId[], act: "3a" | "3b") => one(act, text, antibodies, () => gateJudge(text, antibodies));
 export const draft = async (last: AttackFamilyId | null, antibodies: AttackFamilyId[]): Promise<Variant[]> =>
   (await ask("/operation/mutate", { sessionId: sessionId(), family: last, antibodies }, MutateResponse))?.variants ?? mutate(last, antibodies);
+/** The pieces one by one at the gate, then together, as the overnight check reads them. */
+export async function judgeDrip(variants: string[], antibodies: AttackFamilyId[]): Promise<{ results: OpResult[]; together: Together }> {
+  const r = await ask("/operation/attempt", { act: "5", sessionId: sessionId(), variants, antibodies }, AttemptResponse);
+  return r?.together && r.results.length === variants.length ? { results: r.results, together: r.together } : dripJudge(variants);
+}

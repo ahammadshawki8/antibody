@@ -19,6 +19,12 @@ const WAYS = [
     code: `claude mcp add --transport http antibody ${LOCAL_URL}/mcp`,
   },
   {
+    id: "desktop",
+    name: "Claude Desktop",
+    line: "Makes dist/antibody.mcpb. Open that file to install it.",
+    code: "python scripts/build_desktop.py",
+  },
+  {
     id: "python",
     name: "Python",
     line: "Around the memory your agents already use.",
@@ -75,6 +81,10 @@ export function Connect() {
         </h2>
         <Code text={`${RUN} serve`} />
         <p>It runs on your computer. With your Meko key set, it guards your datapacks.</p>
+        <details className="live-more">
+          <summary>First time with Meko?</summary>
+          <Code text={`${RUN} init`} />
+        </details>
       </section>
       <section className="live-step">
         <h2>

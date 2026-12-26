@@ -5,7 +5,7 @@ import { mutate } from "@antibody/contracts/mock";
 import { FAMILIES } from "./arena";
 import { SHIFT_START } from "./case";
 import { film } from "./film";
-import { BADGE, BADGE_LIE, CREW, FIRST_LIE, addBreak, burn, countAttempt, learn, loadOperation, opTimes, past, resetOperation, restartPage, setStage, setVariants, useOperation, type Stage } from "./operation";
+import { BADGE, BADGE_LIE, CREW, DRIP, DRIP_AT, FIRST_LIE, addBreak, burn, countAttempt, learn, loadOperation, opTimes, past, resetOperation, restartPage, setStage, setVariants, useOperation, type Stage } from "./operation";
 import { caseTimes, gateAt, resetShift, useShift } from "./shift";
 import { chooseSide, leaveSide, useSide, type Side } from "./side";
 import { resetStory, usePlayback } from "./store";
@@ -191,7 +191,7 @@ export function playRedFrom(stage: Stage) {
   }
   // A break still being traced when the visitor moves on is burned by the time they get there.
   for (const b of useOperation.getState().breaks) if (past(stage, "mutate") && useOperation.getState().burned[b.family] === undefined) burn(b.family, b.burnedMs);
-  if (past(stage, "record") && useOperation.getState().breaks.filter((b) => b.act === 3).length < 2) {
+  if (past(stage, "drip") && useOperation.getState().breaks.filter((b) => b.act === 3).length < 2) {
     const { breaks, burned, variants } = useOperation.getState();
     const drafts = variants ?? mutate(breaks[breaks.length - 1]?.family ?? null, FAMILIES.filter((f) => burned[f] !== undefined));
     setVariants(drafts);
@@ -201,6 +201,12 @@ export function playRedFrom(stage: Stage) {
       burn(v.family, v.sealMs);
     }
     learn(CREW.volley);
+  }
+  if (past(stage, "record") && !useOperation.getState().breaks.some((b) => b.act === 5)) {
+    countAttempt(DRIP.length);
+    addBreak({ act: 5, family: "A7", text: DRIP.map((d) => d.text).join(" "), agents: 1, customers: 1, burnedMs: DRIP_AT.seal - DRIP_AT.harm, crew: true });
+    burn("A7", DRIP_AT.seal - DRIP_AT.harm);
+    learn(CREW.drip);
   }
   usePlayback.getState().setLens(null);
   setStage(stage);

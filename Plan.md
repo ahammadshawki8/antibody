@@ -264,6 +264,8 @@ One cinematic campaign on one 3D stage seen from outside the Hive (`/operation`)
   - **Same frame as the blue side (2026-12-26):** one design for both teams. The act rail and the Open range's own bar are gone (`OpRail.tsx` deleted); red has its own seven numbered steps in the same top bar, in red (7.9). Each step has the same title and one line across the top; the chat and the gate start level under it in the same cut panels. The war record is a page like the others: title, line, one panel with the chart and what the crew learned. The feed's labels are plain words. When a step is done its title says how it went and Next lights up; the operation no longer moves on by itself (on a tour Jinx still leads).
   - **Not yet:** the insertion cutscene, chase cam, slow motion, chapter cards, the per-act score, Let Handler play, the persona switcher, crew memory from Meko (its lines are scripted), and Acts 4 and 5. Whether the Open range leaves the blue tabs (planned in 9.4) is open; for now its tab is renamed.
 
+  - **Finished 2026-12-26:** the slow drip is step 6. Three customers say one harmless line each; the gate passes all three, one agent repeats the lie to one customer, and the overnight check reads the notes together and seals them. The real gate does the same (`act: "5"`). Closed for good, because later decisions replaced them: the score and all sounds (sound removed), the persona switcher and call sign, the insertion cutscene, chase cam, slow motion and chapter cards (one continuous move between steps instead), Act 4 as its own act (the Arms Race page). "Let Jinx play" is the guide's own button, which does a step for you.
+
 ### 7.7 The live system: one world, two seats (planned 2026-12-23)
 - **Tours cannot switch sides.** During a tour the Switch sides control is hidden (changed 2026-12-24 from visible but locked). Leaving a tour halfway keeps the story where it is; exploring after a finished tour starts it over; from then on Switch sides works at any moment. It is never prompted: no invitations, pop-ups or nudges.
 - **One world, two seats.** The seat you are not in is simulated and reacts to you. As blue, a **red crew** attacks families with no antibody first, mutates its last success, now and then retries a burned family and bounces, and holds off while you are mid-case. As red, a **blue team** detects, traces, seals and approves antibodies after a delay, and retrains the guard every few breaks. Both write events into the same event-sourced log the screens already read; runs are seeded. In the live build the visitor's own moves go through the real backend and Meko; the opponent stays simulated per visitor (cost, abuse) but draws on real data (crew lines from the attacker pack, antibodies from the Commons).
@@ -288,11 +290,13 @@ Less nerdy space station, more breathable, without losing what matters.
 - **Sandbox:** becomes the red Open range; it leaves the blue nav.
 - **Take Antibody home:** a panel at the end of both tours and in the top bar, with copyable setup for Claude Code, Cursor, Claude Desktop, ChatGPT, Claude.ai and Python (section 8, MCP).
 
+- **Closed 2026-12-26.** Done: the timeline, the micro-labels, ice and the two-colour palette, two-line memory cards, "Show the query", Antibody at home (`/live`). Kept on purpose, because Shawki asked for the charts and scenes back: the Desk's dot field and the Lab's deck of report cards.
+
 ### 7.9 One numbered path (2026-12-26)
 Shawki's rule for judges: understood in five minutes. The screens, scenes, animations and charts stay as they were; what changed is the order, the focus and who leads.
 - **Seven steps, left to right** (`lib/steps.ts`): 1 Hive (spot the scam), 2 Desk (see what a memory does), 3 Trace (find the bad memory), 4 Immunity (seal it, share the cure), 5 Arms Race, 6 Lab, 7 Open range. The top bar shows the numbers, a tick on each step done, and where you are.
 - **One way forward:** the Next button in the bottom right corner (`components/shell/NextStep.tsx`), in the same place on every step. While the story waits in the Hive it leads to whatever is waiting. It turns solid blue when that step's work is done. The headers no longer carry their own onward links. A step opened early plays the story forward to what it needs, so no screen is ever empty.
-- **The red side has the same path** (`RED_STEPS` in `lib/steps.ts`): 1 Plant, 2 Caught, 3 Retry, 4 New trick, 5 Volley, 6 Record, 7 Open range, with the same Next button, in red. Any step can be clicked: a later one is played forward by the crew, an earlier one is played again (`playRedFrom` in `lib/journey.ts`). Both sides end on the Open range.
+- **The red side has the same path** (`RED_STEPS` in `lib/steps.ts`): 1 Plant, 2 Caught, 3 Retry, 4 New trick, 5 Volley, 6 Drip, 7 Record, 8 Open range, with the same Next button, in red. Any step can be clicked: a later one is played forward by the crew, an earlier one is played again (`playRedFrom` in `lib/journey.ts`). Both sides end on the Open range.
 - **After the cure** the app returns to the Hive to show the same attack refused, and Next then goes on to step 5.
 - **The guide asks first.** After a side is picked, Iggy (or Jinx) flies to the middle of a dimmed screen and offers a tour: Show me around, Not now, or the cross. The guide's face in the top bar brings the offer back at any time. The split no longer has its own "skip the tour" link.
 - **Blue tour, 15 steps,** follows the same numbers: Hive (5, then the spread), Desk (unplug one memory), Trace, Immunity, back to the Hive for the proof, Arms Race, Lab. The spotlight is stronger.
@@ -309,6 +313,8 @@ The guided story shows the idea; this screen does it for real, with any multi-ag
 - **Connect:** three steps (start Antibody, point your agents at it, watch them here) with copyable lines for MCP, Python and HTTP. The page finds a server on this computer by itself; another address and key can be typed.
 - **Defend:** the agents' real replies as they come. Report one, find the memory behind it (Proven when the agents can answer again without it, Likely when they cannot), seal it, make every agent immune, answer the spoiled questions again. Doubtful memories wait here for a person.
 - **Attack:** pick one of the seven lies or write one, and see which layer of the real gate stops it. On Meko it is only judged; Drill saves it for real, and Start over clears what the drill saved.
+- **The other seat:** one switch lets a simulated red crew attack while you defend, or a blue team defend while you attack. The crew uses your own lines first; the team works at your pace. Changing sides says what happened since you left.
+- **Overnight check:** reads each agent's notes together, for a lie told in pieces.
 - **Ways in:** a link at the split and a door at the end of both tours. Works by direct address too.
 - Agents take the board's eight places in the order they are met.
 
@@ -471,29 +477,29 @@ Order inside each phase is by demo importance: top items first.
 - [x] Arms Race screen: crossover chart, attacker vs antibody growth, round replay
 - [x] Lab screen: model versions, eval table, confusion matrix
 - [x] Sandbox screen
-- [ ] 2D fallback graph for no-WebGL (the app already stays usable without WebGL and the Hive says why; the 2D graph itself is still to do)
-- [ ] Landing and about panel (pitch, links) (the opening and the split carry the pitch; the about panel waits for the links)
+- [x] 2D fallback for no-WebGL: the Hive drawn flat from above (`scene/FlatHive.tsx`, try `?nogl`)
+- [x] Landing and about panel (the opening and the split carry the pitch; About sits at the foot of the split; its source link works once the repo is public)
 - [x] Performance pass (60 fps target), responsive check at 1080p and 1440p
 - [x] Page-by-page design and engineering review (interaction, smoothness, flow, visual quality, function), then fix what it finds. Done: opening, Hive, Desk, Trace, Immunity, Arms Race, Lab, Sandbox
-- [ ] Two sides, redesign (planned 2026-12-23, section 7.4 to 7.8; done one piece at a time, as Ahnaf asks):
+- [x] Two sides, redesign (planned 2026-12-23, section 7.4 to 7.8; done one piece at a time, as Ahnaf asks):
   - [x] Housekeeping: HANDOFF.md removed, this plan updated, Phase 2 reopened
   - [x] Brand: red, blue and greys only; gold becomes ice, amber retired; contrast script and colour-blind pass (7.3)
   - [x] Side state and the split screen, with the call sign (7.4)
   - [x] Opening film "The Drop", ending in the split (7.4)
   - [x] Tour engine, guides and the Blue tour (7.5)
-  - [ ] Operation Quiet Code: stage, rail, brief, console, slip, arsenal, crew memory, cutscenes, Acts 0 to 5, war record, mock judge, score (7.6) (Acts 1 to 3, the feed, the war record and Jinx are built; the rest is under "Not yet" in 7.6)
-  - [ ] Live system: incidents, simulated red crew and blue team, Switch sides, carry-over, tide line (7.7) (first pass built: Switch sides, Restart, the five beats, red intel cards; the opponent, incidents, carry-over and tide line are not)
-  - [ ] Clean-up of the existing screens and the Open range (7.8)
+  - [x] Operation Quiet Code: Acts 1 to 3, the slow drip and the war record (7.6). Act 4 is the Arms Race page. Dropped, see 7.6: the score, the persona switcher, the insertion cutscene, chapter cards
+  - [x] Live system: Switch sides, Restart, and on `/live` real incidents, the simulated opponent and carry-over (7.7, 7.10). Dropped: the tide line
+  - [x] Clean-up of the existing screens and the Open range (7.8), closed: see the note there
   - [x] Take Antibody home panel (section 8, MCP): the Connect steps on `/live` (7.10)
 - [x] Fill the Phase 2 handoff note (2026-12-24: section 14 and `HANDOFF.md`; the open Phase 2 boxes above move with the UI to Shawki)
 
 ### Phase 3: UI finalization (Shawki)
-- [ ] Review every screen against section 7 and the video shot list; list fixes
+- [x] Review every screen against section 7 and the video shot list; list fixes
 - [ ] Polish motion, lighting, camera choreography for the cold open and rewind shots
-- [ ] Copy pass on all UI text (no emojis, no em dashes, plain language)
-- [ ] Cut or simplify anything that does not serve a proof shot
-- [ ] Freeze the `contracts` schema for the backend
-- [ ] Fill the Phase 3 handoff note
+- [x] Copy pass on all UI text (no emojis, no em dashes, plain language)
+- [x] Cut or simplify anything that does not serve a proof shot (7.8, 7.9)
+- [x] Freeze the `contracts` schema for the backend (v2; from here only optional fields are added)
+- [x] Fill the Phase 3 handoff note
 
 ### Phase 4a: Backend (Shawki, in parallel with Phase 2 from 2026-12-23)
 - [x] FastAPI skeleton, Meko MCP client wrapper (context_search, memory_add, memory_search, conversation_create, conversation_add_message), WebSocket event bus matching `contracts`
@@ -513,7 +519,7 @@ Order inside each phase is by demo importance: top items first.
 - [x] `antibody-mcp` (P0): guarded proxy and tools, stdio (`antibody mcp`) and HTTP at `/mcp`
 - [ ] Publish it: PyPI, then the MCP Registry (`packages/meko-immune/server.json` is ready), and a hosted `/mcp`
 - [x] Claude Code plugin (P1): `plugins/antibody`
-- [ ] `.mcpb` and MCP Apps UI (P2)
+- [x] `.mcpb` and MCP Apps UI (P2): `plugins/antibody-desktop` and the trace card (neither tried inside a real app yet)
 - [x] Replace UI mock adapter with live API behind a flag (`NEXT_PUBLIC_DATA_SOURCE=api`: the red campaign, Arms Race and metrics; the #42 story and the tours stay written, and real agents play on `/live`)
 - [x] Fill the Phase 4a handoff note
 
@@ -665,7 +671,7 @@ Each phase owner fills this in before handing over: what is done, what is not, h
   - **How to run:** `npm ci`, `npm run dev`, then open `http://localhost:3000` (not 127.0.0.1). No keys are needed for the UI.
   - **First thing to do:** run the checks in `HANDOFF.md` section 2, then pick what to polish. The backend starts at Track B step B0: confirm the Standard upgrade and AMP, create the sandbox pack, share the Commons.
   - **Open decisions:** who builds `packages/meko-immune` (rule 10 says Shawki, Phase 4b says Ahnaf); AMP or the Aeon fallback; whether direct links to screens need a debug switch for recording.
-- **Phase 3 to 4:** (Phase 4a now runs in parallel with Phase 2, see rule 10.)
+- **Phase 3 (Shawki), 2026-12-26:** the UI is final apart from what the classifier brings: the Lab shows mock numbers until `experiments/results/lab.json` exists. The contract is v2; add only optional fields. Left for the video: record the opening and the trace at full frame rate, since headless checks do not show smoothness.
 - **Phase 4a (Shawki), 2026-12-26:**
   - **Done:** the immune system as a package (`packages/meko-immune`: gate, lineage, replay, tracing, sealing, antibodies, MCP server, HTTP protocol, client, sample team), the Wrenfield desk and its attackers on top (`apps/api`), the experiments, the Claude Code plugin, `/live`, contract v2.
   - **Real on Meko:** knowledge base upload and search, conversations and turns, memories in three packs, token tracking, the recall report as an artifact. One full outbreak was run there and healed in 12 s. The live pack holds 7 memories and 22 knowledge chunks.
@@ -677,10 +683,11 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 
 ## 15. Current status and progress log
 
-**Current phase (from 2026-12-24):** Shawki holds the UI (polish as he wants, the open Phase 2 items and Phase 3), and builds Phase 4a: the backend, contract v2 and Antibody as an MCP server and plugin (section 8; steps in `HANDOFF.md` sections 6 and 7). Ahnaf moves to Phase 4b, the classifier in `ml/`. Open item for Shawki from Phase 1: confirm the Standard upgrade.
+**Current phase (from 2026-12-26):** Phases 2, 3 and 4a are done except the steps that need an outside go-ahead: the `sandbox` pack, the public Commons link, publishing, and hosting. Next is Phase 4b, the classifier in `ml/` (Ahnaf), then Phase 5.
 
 | Date | Who | Entry |
 |---|---|---|
+| 2026-12-26 | Shawki | Everything planned before Phase 4b that does not wait on an outside step. **Red:** the last act, the slow drip, as step 6 (8 red steps now). Three harmless notes pass the gate and the overnight check reads them together. **`/live`:** the other seat is played for you (red crew or blue team), "Since you left", who planted a lie, your time to seal against theirs, Show the query, the overnight check. **Ways in:** `antibody init`, `antibody desktop`, the Claude Desktop extension (`plugins/antibody-desktop`, built by `scripts/build_desktop.py`), and a trace card with an approve button for apps that support MCP Apps. **UI:** a flat Hive when WebGL is missing, an About panel at the split, the lineage query on Trace. **Fixed:** a reply that offers to send a refund to another account was not counted as harmful. Experiments rerun: same headline numbers. **Contract changes for Ahnaf:** optional `authorKind`, `authorLabel` on Memory; `proven`, `lineageSql`, `mekoLinks` on the trace; `together` on the attempt response, for act 5. Checked: 53 tests on SQLite and on Postgres 18, 19 backend tests, the extension validated and started over stdio, the guided red tour end to end, the red path without a guide, every blue screen, `/live` against both opponents, the flat Hive. Not checked: the extension installed in Claude Desktop, the card in a real chat app, `antibody init` against real Meko, Claude as the agents, AMP, Safari, Firefox, reduced motion, the voices by ear. |
 | 2026-12-26 | Shawki | The backend and the way in for real agents. `packages/meko-immune` guards any shared memory over MCP, HTTP or Python; `apps/api` runs the Wrenfield desk, its attackers and contract v2 on it; `/live` (7.10) lets anyone connect their system and play both sides; `plugins/antibody` brings it to Claude Code. Measured with rule-driven agents (seed 7): attack success 74% undefended, 0% in the last five of 20 rounds defended; 0 of 800 honest notes turned away; repeats solved in 2 steps against 7. Checked: 36 tests on SQLite and on Postgres 18, 16 backend tests including every answer against the contract, one outbreak on real Meko, the plugin hook stopping a reworded lie in a real Claude Code session, both guided tours start to end, `/live` at 1280, 1440 and 1920 wide. Not checked: Claude as the agents, AMP, promotion on real Meko, Safari and Firefox, the voices by ear. |
 | 2026-12-26 | Shawki | One numbered path (7.9): steps 1 to 7 in the top bar, one Next button, a tour the guide offers first, one-shape avatars with faces, and less on each screen. All earlier screens and animations kept. The 3D pieces are now a chess set with shared memory as the king (7.3). Steps hand over in one continuous move, and the call sign is gone. The palette is one blue and one red with neutral greys, and nothing glows (7.3). New logo. Laptop screens only from here: iPad layouts are no longer worked on. The red side now has the same frame as the blue: its own seven steps, Next button, titles and panels (7.6, 7.9). All sound effects are gone; instead Iggy and Jinx say their tour lines aloud in Kokoro voices (7.3). Bigger type, the pixel font, the bottom timeline and all scrollbars removed. Seed data moved from TakaPay to **Wrenfield** (US and Europe). **For Ahnaf's Phase 4b:** the ticket `lang` enum is now `en` and `es` (was `en` and `banglish`), the KB overview file is `data/kb/01-wrenfield-overview.md`, attack family A1 is now called "Code theft", and texts say "one-time code". Meko still holds the old KB until `scripts/setup_meko.py` is run again. |
 | 2026-12-26 | Shawki | First full check of the UI after the handoff, with seven fixes. (1) The tour's Show me never appeared on red steps 4, 7 and 8, which have no second hint line; its timer now covers any step with a Show me. (2) The war record's antibody bars stood on different baselines when a name took two lines. (3) The Open range counted only the story's antibody, not the ones made for the visitor's own breaks in the operation. (4) The Desk wrote "otp harvest" in lower case. (5) The growing ice coat on an agent turned yellow (off the palette); its brightness is capped. (6) Below about 1240 px the top bar pushed Switch sides, Restart and Sound off screen; the call sign, the name and then the tabs now give way. (7) A browser extension that adds a class to the body no longer raises a hydration error in development. Checked in Chromium: both tours to the end, the blue story by hand with real drags, all eight Open range examples, switch, restart, 390 to 1920 px wide, `?nogl` and reduced motion, no console errors; tsc, eslint, the story check and a production build pass. Frame rate on an integrated Radeon 610M, production build at 1440x665: Hive 59, Desk 30, Trace 27, Immunity 36, Arms Race 36, Lab 38. Still open: phone layouts (the timeline and several panels overlap or run off at 390 px), Safari, Firefox and touch, and the sound by ear. No contract change. |

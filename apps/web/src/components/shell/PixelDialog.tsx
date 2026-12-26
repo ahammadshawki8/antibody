@@ -77,7 +77,7 @@ export function PixelDialog({
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const el = panel.current;
-    const buttons = () => [...(el?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? [])];
+    const buttons = () => [...(el?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])") ?? [])];
     (el?.querySelector<HTMLElement>("[data-autofocus]") ?? buttons()[0])?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {

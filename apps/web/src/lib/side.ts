@@ -63,7 +63,7 @@ export const SIDES: Record<Side, SideCopy> = {
     line: "Fool one memory and you fool all eight agents.",
     youWill: ["Plant one lie", "Watch it spread", "Outrun the cure"],
     spec: [
-      { value: 7, unit: "steps" },
+      { value: 9, unit: "steps" },
       { value: 5, unit: "min", about: true },
     ],
     cta: "Attack",

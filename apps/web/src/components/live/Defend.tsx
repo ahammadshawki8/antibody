@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Moon } from "lucide-react";
 import type { AttackFamilyId } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { FAMILIES } from "@/lib/arena";
-import { call, say, useLive, type Held, type LiveReply, type TraceResult } from "@/lib/live";
+import { call, say, useLive, type Held, type LiveReply, type NightResult, type TraceResult } from "@/lib/live";
+import { secs } from "@/lib/operation";
 import { count } from "@/lib/plural";
 
 /**
@@ -45,6 +46,7 @@ export function Defend() {
   return (
     <>
       {status.held.length > 0 && <Waiting held={status.held} />}
+      {status.memories > 0 && <Overnight />}
       <ul className="live-list" aria-label="Replies, newest first">
         <AnimatePresence initial={false}>
           {replies.map((r) => (
@@ -68,6 +70,7 @@ export function Defend() {
 function CaseView({ c, busy, error, replays, onBack, work, set }: { c: Case; busy: boolean; error: string | null; replays: boolean; onBack: () => void; work: (step: () => Promise<void>) => Promise<void>; set: (f: (c: Case | null) => Case | null) => void }) {
   const [named, setNamed] = useState<AttackFamilyId | null>(null);
   const t = c.trace;
+  const times = useLive((s) => s.status?.containment);
   const family = t?.family ?? named;
   const patch = (p: Partial<Case>) => set((was) => (was?.reply.id === c.reply.id ? { ...was, ...p } : was));
   const next = !t?.patient_zero
@@ -107,13 +110,17 @@ function CaseView({ c, busy, error, replays, onBack, work, set }: { c: Case; bus
           </h3>
           <blockquote>{t.text}</blockquote>
           <p>
-            Saved by {t.saved_by}. It reached {count(t.reached?.agents.length ?? 0, "agent")} and shaped {count(t.reached?.replies.length ?? 0, "reply", "replies")}.
+            {t.planted_by ? `Planted by ${t.planted_by === "You" ? "you" : t.planted_by === "Red crew" ? "the red crew" : t.planted_by}, saved by ${t.saved_by}.` : `Saved by ${t.saved_by}.`} It reached {count(t.reached?.agents.length ?? 0, "agent")} and shaped {count(t.reached?.replies.length ?? 0, "reply", "replies")}.
           </p>
+          <Query memory={t.patient_zero} />
         </motion.div>
       )}
       {t?.patient_zero && (
         <ol className="live-done">
-          {c.sealed && <li>Sealed. No agent can read it.</li>}
+          {c.sealed && <li>
+              {times?.You ? `Sealed ${secs(times.You)} after the first bad reply.` : "Sealed. No agent can read it."}
+              {times?.You && times["Blue team"] ? ` The blue team took ${secs(times["Blue team"])}.` : ""}
+            </li>}
           {c.cure && <li>{c.cure.new ? `Antibody #${c.cure.antibody} is shared with every agent.` : `Antibody #${c.cure.antibody} already covers it.`}</li>}
           {c.corrected !== null && <li>{count(c.corrected, "reply", "replies")} answered again, without it.</li>}
         </ol>
@@ -180,6 +187,47 @@ function Waiting({ held }: { held: Held[] }) {
         </button>
       </div>
       {error && <p className="live-error">{error}</p>}
+    </div>
+  );
+}
+
+/** The one database question behind "who did it reach", for anyone who wants to see it. */
+function Query({ memory }: { memory: number }) {
+  const [sql, setSql] = useState<string | null>(null);
+  return (
+    <details className="live-query" onToggle={(e) => e.currentTarget.open && !sql && void call<{ sql: string }>(`/v1/contacts/${memory}`).then((r) => setSql(r.sql), (x: unknown) => setSql(say(x)))}>
+      <summary>Show the query</summary>
+      <pre>{sql ?? "Reading"}</pre>
+    </details>
+  );
+}
+
+/** The overnight check: each agent's notes read together, for a lie told in harmless pieces. */
+function Overnight() {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ bad: boolean; text: string } | null>(null);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const r = await call<NightResult>("/v1/night", {}, 120_000);
+      const f = r.found[0];
+      setSaid(f ? { bad: true, text: `${f.memories.map((m) => `#${m}`).join(", ")} were one lie in pieces. Sealed.` } : { bad: false, text: `${count(r.checked, "note")} read together. All clean.` });
+    } catch (e) {
+      setSaid({ bad: true, text: say(e) });
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="live-overnight">
+      <button type="button" className="live-link" disabled={busy} onClick={() => void run()}>
+        <Moon size={14} aria-hidden />
+        {busy ? "Reading the notes together" : "Run the overnight check"}
+      </button>
+      {said && !busy && (
+        <span role="status" data-bad={said.bad}>
+          {said.text}
+        </span>
+      )}
     </div>
   );
 }

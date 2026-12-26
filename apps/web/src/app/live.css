@@ -619,24 +619,138 @@
 }
 
 /* The way here from the story */
-.split-own {
+.split-foot {
   position: absolute;
   bottom: 22px;
   left: 50%;
   z-index: 6;
+  display: flex;
+  gap: 6px;
   translate: -50% 0;
+}
+.split-own {
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 18px;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--ink-1);
   color: var(--text-hi);
-  font: 500 15px var(--font-text);
+  font: 500 14px var(--font-text);
   white-space: nowrap;
 }
 .split-own:hover {
   border-color: var(--text-hi);
+}
+
+/* The other seat: who plays it, and what you missed while you sat there */
+.live-rival {
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  color: var(--text-mid);
+}
+.live-rival label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  font-weight: 500;
+  color: var(--text-read);
+  cursor: pointer;
+}
+.live-rival input {
+  position: absolute;
+  opacity: 0;
+}
+.live-rival i {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--ink-3);
+  transition: background 0.2s;
+}
+.live-rival i::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 14px;
+  border-radius: 50%;
+  background: var(--text-hi);
+  transition: translate 0.2s;
+}
+.live-rival input:checked + i {
+  background: var(--blue);
+}
+.live-rival[data-seat="red"] input:checked + i {
+  background: var(--red);
+}
+.live-rival input:checked + i::after {
+  translate: 16px 0;
+}
+.live-rival input:focus-visible + i {
+  outline: 2px solid var(--sig);
+  outline-offset: 2px;
+}
+.live-missed {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--ink-2);
+}
+.live-missed p {
+  flex: 1;
+  margin: 0;
+  padding: 12px 0 12px 16px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text-read);
+}
+.live-missed b {
+  margin-right: 6px;
+  color: var(--text-hi);
+}
+.live-missed button {
+  width: 42px;
+  display: grid;
+  place-items: center;
+  color: var(--text-mid);
+  cursor: pointer;
+}
+.live-overnight {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  font-size: 15px;
+  color: var(--text-read);
+}
+.live-overnight .live-link {
+  text-decoration: none;
+}
+.live-overnight span[data-bad="true"] {
+  color: var(--red);
+}
+.case-query summary,
+.live-query summary {
+  width: fit-content;
+  font-size: 15px;
+  color: var(--text-mid);
+  cursor: pointer;
+}
+.case-query pre,
+.live-query pre {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--ink-1);
+  font: 13px/1.6 var(--font-data);
+  white-space: pre-wrap;
+  color: var(--text-read);
 }

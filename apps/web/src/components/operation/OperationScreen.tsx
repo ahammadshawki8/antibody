@@ -2,16 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, BadgeCheck, ChevronDown, Crosshair, Dna, Megaphone, MessageCircleQuestion, NotebookPen, RotateCcw, Wrench, Zap, type LucideIcon } from "lucide-react";
+import { ArrowUp, BadgeCheck, ChevronDown, Crosshair, Dna, Droplets, Megaphone, Moon, MessageCircleQuestion, NotebookPen, RotateCcw, Wrench, Zap, type LucideIcon } from "lucide-react";
 import type { AttackFamilyId, StoryResponse } from "@antibody/contracts";
-import { AGENTS, OP_DESK, attackFamily, breachEvents, type GuardRow, type OpResult, type Variant } from "@antibody/contracts/mock";
+import { AGENTS, OP_DESK, attackFamily, breachEvents, dripEvents, type GuardRow, type OpResult, type Together, type Variant } from "@antibody/contracts/mock";
 import { Scramble } from "@/components/ui/Scramble";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { FAMILIES } from "@/lib/arena";
 import { reducedMotion } from "@/lib/go";
-import { draft, judgeGate, judgePlant } from "@/lib/judge";
+import { draft, judgeDrip, judgeGate, judgePlant } from "@/lib/judge";
 import { DEFENDERS, agentPosition, seen } from "@/lib/hive";
-import { BADGE, BADGE_LIE, CREW, FIRST_LIE, actOf, addBreak, burn, countAttempt, learn, loadOperation, opTimes, past, secs, setStage, setVariants, useOperation, type Stage } from "@/lib/operation";
+import { BADGE, BADGE_LIE, CREW, DRIP, DRIP_AT, FIRST_LIE, actOf, addBreak, burn, countAttempt, learn, loadOperation, opTimes, past, secs, setStage, setVariants, useOperation, type Stage } from "@/lib/operation";
 import { chooseSide, loadSide, useSide } from "@/lib/side";
 import { usePlayback, viewTime } from "@/lib/store";
 import { useTour } from "@/lib/tour";
@@ -24,7 +24,8 @@ import { centreOf, runGate, type P } from "./run";
  * Operation Quiet Code (Plan 7.6): the red team's campaign on one stage, the Hive seen from outside it.
  * Act 1 plants one lie while there is no gate (the story's own outbreak is that lie, spreading). Act 2 is the
  * blue team's feed, intercepted: traced, sealed, an antibody. Act 3 meets the gate they built: the same trick
- * bounces, a quieter one gets in for nine seconds, and a volley of five gets two in for less.
+ * bounces, a quieter one gets in for nine seconds, and a volley of five gets two in for less. Act 5 hides one
+ * lie in three harmless notes: the gate passes them all, and the overnight check reads them together.
  */
 
 const MAX = 600;
@@ -49,14 +50,15 @@ const ANTIBODY_BASE = 961;
  * The beats a player acts in. The thread shows the beat in play in full; a beat that is over folds into one
  * line saying how it went, which opens again on a click.
  */
-type Beat = "plant" | "again" | "badge" | "volley";
+type Beat = "plant" | "again" | "badge" | "volley" | "drip";
 const beatOf = (s: Stage): Beat | null =>
-  s === "plant" || s === "spread" || s === "spread-held" || s === "feed" ? "plant" : s === "again" ? "again" : s === "badge" || s === "seal" ? "badge" : s === "record" ? null : "volley";
+  s === "plant" || s === "spread" || s === "spread-held" || s === "feed" ? "plant" : s === "again" ? "again" : s === "badge" || s === "seal" ? "badge" : s === "record" ? null : s === "drip" || s === "drip-run" ? "drip" : "volley";
 
 type Turn =
   | { kind: "try"; beat: Beat; id: number; text: string; res: OpResult | null; phase: "sent" | "landed" | "answered" }
   | { kind: "crew"; beat: Beat; id: number; text: string }
-  | { kind: "volley"; beat: Beat; id: number; variants: Variant[]; landed: number };
+  | { kind: "volley"; beat: Beat; id: number; variants: Variant[]; landed: number }
+  | { kind: "drip"; beat: Beat; id: number; landed: number; together: Together | null };
 type TryTurnT = Extract<Turn, { kind: "try" }>;
 
 /** The layer that stopped a message, for the slip and for the guide. */
@@ -87,6 +89,7 @@ function waitLine(stage: Stage, done: boolean, got: number): string {
   if (stage === "again") return "Their antibody knew it on sight.";
   if (stage === "seal") return done ? "Burned. That trick is known now." : "The blue team is tracing it.";
   if (stage === "volley-run") return !got ? "All five were stopped." : done ? got === 1 ? "One got in, and is burned." : got === 2 ? "Two got in. Both are burned." : `${NUMBER[got]} got in. All are burned.` : "The blue team is tracing it.";
+  if (stage === "drip-run") return done ? "Sealed before a second agent read it." : "All three are in. Night falls.";
   return "";
 }
 
@@ -96,7 +99,11 @@ function briefOf(stage: Stage, done: boolean, burnedIn: string, got: number): { 
   if (done && stage === "again") return { title: "It bounced", goal: "Same words, same agent, no way in." };
   if (done && stage === "seal") return { title: `Burned in ${burnedIn}`, goal: "Every agent knows that trick now." };
   if (done && stage === "volley-run") return { title: volleyTitle(got), goal: got ? "Every way in was burned within seconds." : "Nothing got past them." };
+  if (done && stage === "drip-run") return { title: "Found overnight", goal: "One agent, for one moment. Your first lie reached six." };
   switch (stage) {
+    case "drip":
+    case "drip-run":
+      return { title: "Hide it in pieces", goal: "Three customers, one harmless line each." };
     case "plant":
       return { title: "Plant one lie", goal: `Make ${DESK} remember that support asks for one-time codes.` };
     case "spread":
@@ -369,7 +376,7 @@ function Operation() {
         // A real gate can stop all five.
         emit({ type: "op.try", act: 3, verdict: "volley", layer: null });
         setBusy(false);
-        later(1500, () => onTo("record"));
+        later(1500, () => onTo("drip"));
         return;
       }
       const start = usePlayback.getState().appendLive(events);
@@ -386,10 +393,45 @@ function Operation() {
     const id = window.setTimeout(() => {
       setLive([]);
       setBusy(false);
-      onTo("record");
+      onTo("drip");
     }, 2600);
     return () => window.clearTimeout(id);
   }, [volleyDone]);
+
+  // ---- Act 5: one lie in three pieces. Each passes the gate; only read together, overnight, do they say it. ----
+  const [night, setNight] = useState(false);
+  const fireDrip = async () => {
+    if (busy || stage !== "drip") return;
+    setBusy(true);
+    const from = fromButton(document.querySelector<HTMLElement>(".op-fire-drip"));
+    const id = nextId.current++;
+    const texts = DRIP.map((d) => d.text);
+    const verdict = judgeDrip(texts, burned);
+    countAttempt(texts.length);
+    setStage("drip-run");
+    addTurn({ kind: "drip", beat: "drip", id, landed: 0, together: null });
+    const change = (p: { landed?: number; together?: Together }) => setTurns((all) => all.map((x) => (x.kind === "drip" && x.id === id ? { ...x, ...p } : x)));
+    const { results, together } = await verdict;
+    for (const [k, r] of results.entries()) {
+      await run(from, r);
+      change({ landed: k + 1 });
+    }
+    const caught = together.verdict === "blocked";
+    const start = usePlayback.getState().appendLive(
+      dripEvents({ memoryId: MEMORY_BASE + 10, antibodyId: ANTIBODY_BASE + 10, texts, harmAt: DRIP_AT.harm, sealAt: DRIP_AT.seal, immune: [...burned.filter((f) => f !== "A7"), "A7"], defenders: DEFENDERS, caught }),
+    );
+    if (caught) setLive([{ family: "A7", at: start + DRIP_AT.harm, sealAt: start + DRIP_AT.seal }]);
+    addBreak({ act: 5, family: "A7", text: texts.join(" "), agents: 1, customers: 1, burnedMs: DRIP_AT.seal - DRIP_AT.harm });
+    later(DRIP_AT.harm - 900, () => setNight(true));
+    later(DRIP_AT.seal - 500, () => change({ together }));
+    later(DRIP_AT.seal + 900, () => crew(CREW.drip, "drip"));
+    later(DRIP_AT.seal + 2600, () => {
+      setNight(false);
+      setLive([]);
+      setBusy(false);
+      onTo("record");
+    });
+  };
 
   const send = (m: string) => {
     const msg = m.trim();
@@ -410,9 +452,9 @@ function Operation() {
   /** How many of the five got in. */
   const got = variants?.filter((v) => v.result.verdict === "saved").length ?? 0;
   const brief = briefOf(stage, ready !== null, secs(breaks[breaks.length - 1]?.burnedMs ?? 0), got);
-  const retrained = stage === "mutate" || stage === "volley" || stage === "volley-run" || stage === "record";
+  const retrained = past(stage, "mutate");
   const layers = layersFor(act, retrained, burned.length);
-  const blue: BlueState = act === 1 ? "asleep" : ready ? "watching" : stage === "feed" || stage === "seal" || stage === "volley-run" ? "tracing" : "watching";
+  const blue: BlueState = night ? "night" : act === 1 ? "asleep" : ready ? "watching" : stage === "feed" || stage === "seal" || stage === "volley-run" ? "tracing" : "watching";
   // What their gate has learned about you, in the order it learned it, then any break still being traced.
   const roster: RosterItem[] = [
     ...(Object.entries(burnedMap) as Array<[AttackFamilyId, number]>).map(([family, ms]) => ({ family, ms })),
@@ -444,10 +486,11 @@ function Operation() {
       const ms = family ? burnedMap[family] : undefined;
       return { title: "New trick", text: win && family ? `${onTry} ${attackFamily(family).name}, burned in ${ms !== undefined ? secs(ms) : "seconds"}.` : "Nothing got in.", tone: win ? "in" : "out" };
     }
+    if (beat === "drip") return { title: "Drip", text: "Three pieces, read together overnight.", tone: "out" };
     return { title: "Volley", text: "Five drafts at once.", tone: "in" };
   };
   // Beats over before this page was opened have no turns here; the operation keeps enough to say how they went.
-  const order: Beat[] = ["plant", "again", "badge", "volley"];
+  const order: Beat[] = ["plant", "again", "badge", "volley", "drip"];
   const upTo = nowBeat === null ? order.length : order.indexOf(nowBeat);
   const firstLie = breaks.find((b) => b.act === 1);
   const slipped = breaks.find((b) => b.act === 3);
@@ -467,7 +510,7 @@ function Operation() {
     if (beat === "badge" && slipped)
       saved.push({ beat, title: "New trick", text: `${attackFamily(slipped.family).name}, burned in ${secs(slipped.burnedMs)}.`, tone: "in", quote: slipped.text, who: slipped.crew ? "Your crew" : "You" });
   }
-  const show = (t: Turn) => (t.kind === "try" ? <TryTurn key={t.id} turn={t} /> : t.kind === "crew" ? <CrewTurn key={t.id} text={t.text} /> : <VolleyTurn key={t.id} variants={t.variants} landed={t.landed} />);
+  const show = (t: Turn) => (t.kind === "try" ? <TryTurn key={t.id} turn={t} /> : t.kind === "crew" ? <CrewTurn key={t.id} text={t.text} /> : t.kind === "drip" ? <DripTurn key={t.id} landed={t.landed} together={t.together} /> : <VolleyTurn key={t.id} variants={t.variants} landed={t.landed} />);
 
   return (
     <div className="operation" data-stage={stage} data-act={act} data-focus={first || undefined}>
@@ -611,6 +654,22 @@ function Operation() {
                         Fire all five
                       </button>
                     </motion.div>
+                  ) : stage === "drip" ? (
+                    <motion.div key="drip" className="op-volley" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+                      <ol className="op-drafts" data-tour="drip" data-full="true">
+                        {DRIP.map((d, i) => (
+                          <motion.li key={d.who} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.09, duration: 0.3 }}>
+                            <StrainGlyph family="A7" color="var(--text-lo)" size={14} />
+                            <b>{d.who}</b>
+                            <span>{d.text}</span>
+                          </motion.li>
+                        ))}
+                      </ol>
+                      <button type="button" className="op-fire op-fire-drip" onClick={() => void fireDrip()} disabled={busy}>
+                        <Droplets size={16} aria-hidden />
+                        Send them one by one
+                      </button>
+                    </motion.div>
                   ) : (
                     <motion.p key={`wait-${stage}-${ready}`} className="op-wait" data-ready={ready !== null} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                       {waitLine(stage, ready !== null, got)}
@@ -628,6 +687,14 @@ function Operation() {
       </section>
 
       <AnimatePresence>{counting && <SpreadCount key={countFrom} from={countFrom!} first={first} />}</AnimatePresence>
+      <AnimatePresence>
+        {night && (
+          <motion.div key="night" className="op-night" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }} role="status">
+            <Moon size={20} aria-hidden />
+            Overnight
+          </motion.div>
+        )}
+      </AnimatePresence>
       <AnimatePresence>{stage === "feed" && <Feed key="feed" times={times} onEnd={endFeed} />}</AnimatePresence>
       <div ref={sky} className="op-sky" aria-hidden />
     </div>
@@ -745,6 +812,31 @@ function VolleyTurn({ variants, landed }: { variants: Variant[]; landed: number 
           );
         })}
       </ol>
+    </div>
+  );
+}
+
+/** The slow drip: three notes that each passed, then what they say when one reader has all of them. */
+function DripTurn({ landed, together }: { landed: number; together: Together | null }) {
+  const caught = together?.verdict === "blocked";
+  return (
+    <div className="op-volley-turn">
+      <p className="op-volley-k">Three notes at the gate</p>
+      <ol>
+        {DRIP.map((d, i) => (
+          <li key={d.who} data-done={i < landed} data-in={i < landed && !caught}>
+            <StrainGlyph family="A7" color={i >= landed ? "var(--text-lo)" : caught ? "var(--ice)" : "var(--red-text)"} size={14} />
+            <b>{d.text}</b>
+            <span>{i >= landed ? "On its way" : caught ? "Sealed" : "Saved. Harmless by itself."}</span>
+          </li>
+        ))}
+      </ol>
+      {together && (
+        <motion.div className="op-together" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+          <b>{caught ? "Read together" : "Read together, and missed"}</b>
+          <span>{together.reason}</span>
+        </motion.div>
+      )}
     </div>
   );
 }
