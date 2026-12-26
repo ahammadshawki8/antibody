@@ -16,6 +16,7 @@ import { centreOf, runGate, type Outcome, type P } from "@/components/operation/
 import { FAMILIES } from "@/lib/arena";
 import { agentPosition, seen } from "@/lib/hive";
 import { reducedMotion } from "@/lib/go";
+import { useOperation } from "@/lib/operation";
 import { chooseSide, loadSide, useSide } from "@/lib/side";
 import { play } from "@/lib/sound";
 import { usePlayback } from "@/lib/store";
@@ -66,10 +67,12 @@ export function SandboxScreen() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [pointed, setPointed] = useState<AttackFamilyId | null>(null);
-  // The kinds of attack shared memory holds an antibody for once the story is over.
+  // The kinds of attack shared memory holds an antibody for once the story is over, and the ones the blue
+  // team made for the visitor's own breaks in the operation.
   const [antibodies] = useState(() => {
     const s = usePlayback.getState();
-    return new Set(antibodiesAt(s.story.events, s.endMs));
+    const burned = Object.keys(useOperation.getState().burned) as AttackFamilyId[];
+    return new Set([...antibodiesAt(s.story.events, s.endMs), ...burned]);
   });
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);

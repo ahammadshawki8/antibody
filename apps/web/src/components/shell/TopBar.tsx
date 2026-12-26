@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
@@ -28,6 +29,11 @@ export function TopBar() {
   const sound = useSound((s) => s.on);
   const side = useSide((s) => s.side);
   const callSign = useSide((s) => s.callSign);
+  // On a narrow window the tabs scroll, so the open one is kept in view.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [path]);
   return (
     <header className="topbar">
       <Link href="/" className="wordmark" aria-label="Antibody home">
@@ -39,7 +45,7 @@ export function TopBar() {
       ) : path === "/sandbox" && side === "red" ? (
         <RangeRail />
       ) : (
-      <nav className="nav" aria-label="Screens">
+      <nav ref={nav} className="nav" aria-label="Screens">
         {SCREENS.map((s) => {
           // A tab only speaks up when something is waiting behind it, and never about itself.
           const note = path === s.href ? undefined : notes[s.href];

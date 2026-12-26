@@ -479,18 +479,32 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
   margin-left: auto;
 }
-/* On a narrow window the mark alone names the product, so nothing at the far end is pushed out. */
-@media (max-width: 960px) {
-  .topbar {
-    gap: var(--gap-3);
-  }
-  .wordmark > span {
+/* As the window narrows the bar gives way in turn: the call sign, the name beside the mark, then the tabs
+   scroll. The controls at the far end are never pushed out. */
+@media (max-width: 1240px) {
+  .side-badge b {
     display: none;
   }
   .nav-link {
     white-space: nowrap;
+  }
+  .nav,
+  .op-rail {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+@media (max-width: 960px) {
+  .topbar {
+    gap: var(--gap-3);
+  }
+  .wordmark > span,
+  .topbar-end .side-badge {
+    display: none;
   }
 }
 .sound-toggle {
@@ -10094,6 +10108,7 @@ body:has(.op-feed) .bud-layer {
 }
 .op-record-chart ol {
   display: grid;
+  grid-template-rows: auto 1fr auto;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   height: 196px;
@@ -10101,9 +10116,11 @@ body:has(.op-feed) .bud-layer {
   padding: 0;
   list-style: none;
 }
+/* The rows are shared, so every bar stands on one line however many lines its name takes. */
 .op-record-chart li {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
   justify-items: center;
   min-width: 0;
   height: 100%;

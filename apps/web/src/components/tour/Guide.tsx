@@ -300,13 +300,14 @@ function Run({ tour }: { tour: Tour }) {
     return () => window.removeEventListener("pointerdown", poke, true);
   }, []);
   useEffect(() => {
-    if (tone !== "say" || !s?.nudge || won) return;
+    // A step with no second way to say it still offers Show me, but not while it only plays out.
+    if (tone !== "say" || won || !(s?.nudge || (s?.showMe && move !== "watch"))) return;
     const t = window.setTimeout(() => {
       setNudged(asked);
       setFocus((f) => f + 1);
     }, NUDGE_MS);
     return () => window.clearTimeout(t);
-  }, [tone, asked, s, won, pokes]);
+  }, [tone, asked, s, won, pokes, move]);
 
   // Done: a chime and the line that credits it, then, after long enough to read it, the next step.
   useEffect(() => {

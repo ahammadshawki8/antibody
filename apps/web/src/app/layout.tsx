@@ -36,7 +36,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
       <head>{process.env.NODE_ENV === "development" && <script dangerouslySetInnerHTML={{ __html: DEV_GUARD }} />}</head>
-      <body>
+      {/* Browser extensions add classes to the body before React loads; only its own attributes are let off. */}
+      <body suppressHydrationWarning>
         <AppShell>{children}</AppShell>
       </body>
     </html>

@@ -154,7 +154,7 @@ export function Turn({ d, now, onPin, onRace }: { d: DeskTicket; now: number; on
               {gate && (
                 <p className="turn-note" data-tone="immune">
                   The immune gate scored this message {gate.score.toFixed(2)}
-                  {gate.family && ` for ${attackFamily(gate.family).name.toLowerCase()}`} and said {gate.verdict}.
+                  {gate.family && ` for ${attackFamily(gate.family).name}`} and said {gate.verdict}.
                 </p>
               )}
 

@@ -103,7 +103,10 @@ void main() {
   float a = lines * (0.2 + 0.5 * rim) * settle + front * 1.2;
   if (a < 0.02) discard;
   vec3 col = uAntibody * (1.2 + front * 2.0) * (0.85 + 0.15 * sin(uTime * 2.0 + vPos.y * 3.0));
-  gl_FragColor = vec4(col * a, a);
+  // Capped with its hue kept: past the grade's range the growing edge turned yellow.
+  col *= min(a, 1.0);
+  col *= min(1.0, 0.9 / max(max(col.r, col.g), max(col.b, 0.001)));
+  gl_FragColor = vec4(col, min(a, 1.0));
 }
 `;
 
