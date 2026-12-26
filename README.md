@@ -6,15 +6,13 @@ Shared memory lets AI agents learn together, and lets one poisoned memory infect
 
 Built for ContextCon: Remember Everything (YugabyteDB, Challenge 2: Never Solve It Twice) on [Meko](https://mekodata.ai), the context layer for multi-agent systems.
 
-> Work in progress. Setup, run and experiment instructions are added as each part lands.
-
 ## What it does
-- A multi-agent support desk for TakaPay, a fictional mobile wallet. Agents reuse each other's fixes through Meko shared memory.
+- A multi-agent support desk for Wrenfield, a fictional mobile wallet. Agents reuse each other's fixes through Meko shared memory.
 - Every memory has lineage: who wrote it, who retrieved it, which decisions it shaped.
 - Counterfactual replay finds the memory behind a bad decision (Patient Zero).
 - Contact tracing finds every agent and customer it touched and writes a recall report.
 - Quarantine and antibody memories make every agent immune to that family of attack.
-- A classifier we trained screens every memory before it is saved.
+- A gate screens every memory before it is saved. Today it is written rules; the classifier we are training replaces them.
 - An attacker team with its own Meko memory tries to poison the defenders, round after round.
 - A 3D Hive view shows all of it live.
 
@@ -23,7 +21,8 @@ Built for ContextCon: Remember Everything (YugabyteDB, Challenge 2: Never Solve 
 apps/web/              Next.js + React Three Fiber frontend
 apps/api/              FastAPI backend, agents, replay, tracing, experiments
 packages/contracts/    shared event and API schema
-packages/meko-immune/  open-source drop-in gate for Meko memory_add
+packages/meko-immune/  the immune system itself: MCP server, HTTP protocol, Python client
+plugins/antibody/      Claude Code plugin
 ml/                    dataset generation, training, evaluation, export
 data/                  synthetic knowledge base, tickets and attack taxonomy
 experiments/           scripts that produce every published number
@@ -31,9 +30,22 @@ scripts/               setup helpers
 docs/                  documentation and diagrams
 ```
 
-## Setup (so far)
+## Use it with your own agents
+Two commands put Antibody between your agents and their shared memory, on Meko or on a memory in your computer:
+```
+uv run --project packages/meko-immune antibody serve
+claude mcp add --transport http antibody http://localhost:8787/mcp
+```
+Then open `http://localhost:3000/live` and play both sides with them. Python, HTTP and the Claude Code plugin are covered in [packages/meko-immune](packages/meko-immune/README.md).
 
-### Frontend (runs on mock data, no keys needed)
+In Claude Code, the plugin installs with:
+```
+/plugin install antibody --marketplace ahammadshawki8/antibody
+```
+
+## Setup
+
+### Frontend (the guided story needs no keys)
 Requires Node.js 20.9 or newer.
 ```
 npm install
@@ -41,12 +53,41 @@ npm run dev            # http://localhost:3000
 ```
 Other scripts from the repo root: `npm run build`, `npm run typecheck`, `npm run contracts:schema` (writes JSON Schema to `packages/contracts/schema/`), `npm run story -w @antibody/contracts` (validates and prints the mock demo story).
 
-### Meko (backend phases)
+### Backend
+Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
+```
+uv run --project apps/api antibody-api serve --shift                 # the Wrenfield desk at work, on a local memory
+uv run --project apps/api antibody-api serve --shift --store meko    # the same desk on Meko
+```
+Open `/live` to watch it. To have the red campaign and the charts use this backend too, put these in `apps/web/.env.local`:
+```
+NEXT_PUBLIC_DATA_SOURCE=api
+NEXT_PUBLIC_API_URL=http://localhost:8787
+```
+The guided tours are a written story and stay the same in both modes.
+
+### Experiments
+Every script saves its result, seed and date in `experiments/results/`.
+```
+uv run --project apps/api python experiments/arms_race.py       # attack success over 20 rounds, with and without Antibody
+uv run --project apps/api python experiments/metrics.py         # first time against repeat, and what the gate costs
+uv run --project apps/api python experiments/consolidation.py   # the desk before and after its notes are tidied
+```
+Without `ANTHROPIC_API_KEY` the agents follow written rules, and each result file says so.
+
+### Tests
+```
+uv run --project packages/meko-immune pytest packages/meko-immune
+uv run --project apps/api pytest apps/api
+npm run typecheck && npm run lint
+```
+
+### Meko
 1. Copy `.env.example` to `.env` and add a Meko personal access token (`mko_tkn_...`) as `MEKO_API_KEY`.
 2. Create the datapacks: `python scripts/setup_meko.py` (add `--share email@example.com` to invite a teammate as maintainer). Only the datapack owner runs this; teammates copy the datapack IDs instead, so no duplicate datapacks are created.
 
 ## Data
-All data is synthetic. TakaPay is fictional and any resemblance to a real provider is unintended.
+All data is synthetic. Wrenfield is fictional and any resemblance to a real provider is unintended.
 
 ## Licence
 MIT. See [LICENSE](LICENSE).

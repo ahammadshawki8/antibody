@@ -2,6 +2,8 @@
 
 From Ahnaf to Shawki, 2026-12-24. Everything below describes `main` as Ahnaf pushes it.
 
+> **Update, 2026-12-26 (Shawki):** the backend and MCP build in sections 6 and 7 are done, apart from publishing, hosting, the sandbox pack and AMP. The current state is in Plan.md section 14 (Phase 4a) and 7.10. Where this file says something is empty or not built, Plan.md wins.
+
 Plan.md stays the single source of truth (its rule 4). Ahnaf asked for this one handoff file. It holds the setup and the working detail that would crowd section 14; section 14 points here. Fold it into Plan.md and delete it once the handoff is done.
 
 What this handoff covers, in order:
@@ -74,7 +76,7 @@ The whole product plays in the browser on deterministic mock data, with no keys 
 
 | Route | What it is | Main files |
 |---|---|---|
-| `/` | The opening film "The Drop", then the split (Blue team or Red team, with a call sign), then the Hive | `components/shell/Intro.tsx`, `SidePick.tsx`, `SideKey.tsx`, `lib/film.ts`, `scene/Film*.tsx`, `scene/Split*.tsx` |
+| `/` | The opening film "The Drop", then the split (Blue team or Red team), then the Hive | `components/shell/Intro.tsx`, `SidePick.tsx`, `SideKey.tsx`, `lib/film.ts`, `scene/Film*.tsx`, `scene/Split*.tsx` |
 | `/desk` | Blue: tickets solved from shared memory; unplug a memory to see what it was worth; first time against repeat | `components/desk/*`, `lib/desk.ts` |
 | `/trace` | Blue: unplug memories until the answer flips to #42; outbreak map; recall report | `components/trace/*`, `lib/case.ts` |
 | `/immunity` | Blue: carry #42 to the vault and the antibody to shared memory | `components/immunity/*` |
@@ -149,7 +151,7 @@ npm run contracts:schema         # regenerates packages/contracts/schema/*.json
 | `?nopost` | Turn off all postprocessing |
 | `?post=bloom,vignette,noise,tone,split` | Keep only the listed effects |
 
-**Browser storage:** only `antibody.sound.v2` (`"0"` when the visitor turned sound off). Older `antibody.*` keys are deleted on load.
+**Browser storage:** nothing is kept. Older `antibody.*` keys are deleted on load.
 
 **Things that will surprise you:**
 
@@ -167,12 +169,12 @@ npm run contracts:schema         # regenerates packages/contracts/schema/*.json
 ## 3. How the app flows now
 
 1. **Every load** plays the film, about 18 s. Any key or click skips it.
-2. **The split:** Defend (blue) or Attack (red), and a call sign with a reroll key.
-   - Each key starts that side's tour; "Skip the tour, just explore" goes straight in.
+2. **The split:** Defend (blue) or Attack (red).
+   - Each key opens that side, and its guide offers a tour first (Show me around, or Not now).
    - After a tour is finished in this visit, its side reads "Tour done, straight in" with "Take the tour again".
 3. **Tours run in their own world**, and Switch sides is hidden during one.
    - Leaving a tour halfway keeps the story where it was.
-   - After a finished tour the ways on are pixel cartridges (`components/shell/NextMoves.tsx`): Explore, the other side's tour (or Switch sides when that tour is done too), and the Open range.
+   - After a finished tour the ways on are cards (`components/shell/NextMoves.tsx`): Explore, the other side's tour (or Switch sides when that tour is done too), and the Open range.
 4. **Exploring:** Switch sides (a small key at the end of the top bar, in the colour of the side it goes to) plays the arriving side forward to the furthest beat: Planted, Caught, Sealed, Immune, Harder.
    - Restart asks "Start over?" in a pixel dialog.
    - It starts the story and the operation over and goes back to the split. Finished tours stay done.
@@ -180,7 +182,7 @@ npm run contracts:schema         # regenerates packages/contracts/schema/*.json
 State lives in zustand stores, all in memory:
 - `lib/shift.ts`: the intro stage, verdicts and flags;
 - `lib/store.ts`: the story clock;
-- `lib/side.ts`: the side and call sign;
+- `lib/side.ts`: the side;
 - `lib/tour.ts`;
 - `lib/operation.ts`;
 - `lib/journey.ts`: beats, switching and restart.
@@ -195,10 +197,10 @@ apps/web/src/
   components/
     shell/             AppShell (canvas and chrome), TopBar, Intro (film and split), SidePick, SideKey
                        (the hardware key), Journey (switch, restart), NextMoves (ways on after a tour),
-                       PixelDialog, Timeline, StorySound, Alarm, FrontLine, Brand, Decode
+                       PixelDialog, NextStep, Handoff, Alarm, FrontLine, Brand, Decode
     tour/              Guide (bubble, debrief), Buddy (Iggy and Jinx), Spotlight, aim
     operation/         OperationScreen (the acts), Cutscenes (the feed, the war record), GuardStack
-                       (their gate), OpRail, Intel (red side intel cards), run.ts
+                       (their gate), Intel (red side intel cards), run.ts
     hud/ desk/ trace/ immunity/ arms/ lab/ sandbox/ stage/    the blue screens and Hive overlays
     ui/                MekoCall (the Meko mark), Scramble, StrainGlyph, Count, Panel, ...
   scene/               React Three Fiber: HiveCanvas (the one Canvas, camera, post, no-WebGL path),
@@ -209,12 +211,12 @@ apps/web/src/
     data.ts            per-screen data hooks (mock today; the place to swap in the API)
     tours/blue.ts red.ts   tour steps, declarative
     tour.ts tourBus.ts     the tour engine and its event bus
-    journey.ts side.ts operation.ts film.ts shift.ts sound.ts palette.ts ...
+    journey.ts side.ts operation.ts film.ts shift.ts voice.ts palette.ts ...
 packages/contracts/src/
   domain.ts events.ts api.ts    zod schemas: domain, the WebSocket events, the REST shapes
   mock/                story.ts (the demo story), panels.ts, operation.ts (the red side's judge), data.ts
 packages/contracts/fixtures/meko/   redacted real Meko responses (tool list, datapacks, learnings)
-data/                  TakaPay KB, 40 tickets, 7 attack families (taxonomy.json)
+data/                  Wrenfield KB, 40 tickets, 7 attack families (taxonomy.json)
 scripts/setup_meko.py  creates and shares the datapacks
 ```
 
@@ -237,7 +239,6 @@ Data flow: `buildStory()` makes the event log once; the playback store advances 
   - carry-over ("Planted by Quiet Fox. That's you, 6 minutes ago.") and the "Since you left" strip;
   - the tide line.
 - **Clean-up of the screens (7.8):**
-  - the slim timeline off the Hive;
   - fewer mono micro-labels;
   - the agent strip on the Hive;
   - the Desk's token bar;
@@ -246,7 +247,7 @@ Data flow: `buildStory()` makes the event log once; the playback store advances 
   - whether the Open range leaves the blue tabs.
 - **Take Antibody home:** a panel at the end of both tours and in the top bar, with copyable setup for Claude Code, Cursor, Claude Desktop, ChatGPT, Claude.ai and Python. It needs the install lines from Track C.
 - **Phase 2 leftovers:** a 2D no-WebGL graph, and an about panel with links (it waits for the links).
-- **Never checked:** Safari, Firefox, touch, reduced motion on every screen, and the sound by ear on real speakers.
+- **Never checked:** Safari, Firefox, touch, reduced motion on every screen.
 
 **The look and feel to keep** (Ahnaf's calls, recorded in Plan.md 7.3 and the log):
 
@@ -258,7 +259,6 @@ Data flow: `buildStory()` makes the event log once; the playback store advances 
   - Geist for reading.
   - Funnel Display for titles.
   - Martian Mono for IDs and data.
-  - Departure Mono (`.pixel`) for big numerals, the film's captions and TE-style labels.
 - **Quality bar: Lusion.**
   - Glass and caustics, organic hex, hardware keys with real travel.
   - No stock card grids, no default gradients, no microscopy photos.
@@ -268,10 +268,10 @@ Data flow: `buildStory()` makes the event log once; the playback store advances 
   - The buddy flies to what it talks about, says one short line at a time and never covers the target.
   - Every step is done in the scene, not by reading.
   - No points, no score-keeping, no cosmetic text. Every interaction has to earn its place.
-- **Sound.**
-  - On by default, techy; flights whoosh, panned along what flies.
-  - Never clinky or loud.
-  - Add a cue in `lib/sound.ts` (`Cue`, `CUES`, `TRIM`, `GAP`) and play it with `play("name", { pan })`.
+- **Sound.** None, except the guides' voices on the tours.
+  - Each line has a clip in `public/voice/`, played by `lib/voice.ts`.
+  - A line with no clip is shown but not spoken.
+  - After changing a tour line, run `scripts/voice/make_voice.py` (its header says how).
 - **3D.** Do not add lights to the scene: the look comes from the environment and the materials. Keep 60 fps on a mid-range laptop.
 - **Where styling goes.** It lives in `app/globals.css`; Tailwind is for layout only.
 
@@ -456,7 +456,7 @@ Checked in Chrome at 1440x665 on the last UI change:
 - reloads of `/operation` and `/trace` land on the opening;
 - no console errors.
 
-Not checked: Safari, Firefox, touch, the sound by ear, and the "Switch sides" way on after both tours are finished.
+Not checked: Safari, Firefox, touch, and the "Switch sides" way on after both tours are finished.
 
 ---
 
