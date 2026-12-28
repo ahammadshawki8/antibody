@@ -12,8 +12,10 @@ import os
 from pathlib import Path
 
 from meko_immune.cli import HOME, load_env
+from meko_immune.gate import Gate
 from meko_immune.immune import Immune
 from meko_immune.lineage import Lineage
+from meko_immune.model import pick_judge
 from meko_immune.stores import PACKS, LocalStore, MekoStore
 
 from .desk import Desk
@@ -30,7 +32,7 @@ def make(store_kind: str, db: str | None, drill: bool = True) -> Immune:
         store = MekoStore(key, {p: os.environ.get(f"MEKO_DATAPACK_{p.upper()}", "") for p in PACKS}, **kw)
     else:
         store = LocalStore()
-    return Immune(store, Lineage(db or os.environ.get("LINEAGE_DATABASE_URL") or HOME / f"wrenfield-{store_kind}.db"), hold_doubtful=False, drill=drill, name="Wrenfield support")
+    return Immune(store, Lineage(db or os.environ.get("LINEAGE_DATABASE_URL") or HOME / f"wrenfield-{store_kind}.db"), Gate(pick_judge()), hold_doubtful=False, drill=drill, name="Wrenfield support")
 
 
 def serve(a: argparse.Namespace) -> None:

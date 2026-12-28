@@ -22,19 +22,34 @@
       "packageArguments": [
         {
           "type": "positional",
-          "value": "mcp"
-        },
-        {
-          "type": "named",
-          "name": "--url",
-          "description": "Where your Antibody server runs",
-          "default": "http://127.0.0.1:8787"
+          "value": "desktop"
         }
       ],
       "environmentVariables": [
         {
+          "name": "MEKO_API_KEY",
+          "description": "Your Meko key. Without it, the memory is on this computer",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "MEKO_DATAPACK_LIVE",
+          "description": "The id of the Meko datapack your agents share",
+          "isRequired": false
+        },
+        {
+          "name": "MEKO_DATAPACK_QUARANTINE",
+          "description": "The id of the datapack for sealed notes. The command antibody init makes one",
+          "isRequired": false
+        },
+        {
+          "name": "MEKO_DATAPACK_ANTIBODY",
+          "description": "The id of the datapack for cures. The command antibody init makes one",
+          "isRequired": false
+        },
+        {
           "name": "ANTIBODY_KEY",
-          "description": "The server's key, if you set one",
+          "description": "The key of an Antibody server that is already running, if it has one",
           "isRequired": false,
           "isSecret": true
         }

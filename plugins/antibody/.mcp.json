@@ -1,10 +1,19 @@
 {
   "mcpServers": {
     "antibody": {
-      "type": "http",
-      "url": "http://127.0.0.1:8787/mcp",
-      "headers": {
-        "Authorization": "Bearer ${ANTIBODY_KEY:-}"
+      "command": "uvx",
+      "args": [
+        "--from",
+        "meko-immune",
+        "antibody",
+        "desktop"
+      ],
+      "env": {
+        "MEKO_API_KEY": "${user_config.meko_key}",
+        "MEKO_DATAPACK_LIVE": "${user_config.live}",
+        "MEKO_DATAPACK_QUARANTINE": "${user_config.quarantine}",
+        "MEKO_DATAPACK_ANTIBODY": "${user_config.antibody}",
+        "ANTIBODY_KEY": "${ANTIBODY_KEY:-}"
       }
     }
   }

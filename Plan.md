@@ -278,7 +278,7 @@ flowchart LR
 - **Backend:** Python 3.12, FastAPI, MCP Python client against the Meko MCP endpoint, WebSocket event stream (`memory.written`, `memory.retrieved`, `decision.made`, `infection.spread`, `quarantine`, `antibody.promoted`).
 - **Lineage tables (sketch):** `memory(id, datapack, author_agent, source_conversation, text, status, classifier_score, created_at)`, `retrieval(id, memory_id, agent, conversation_id, rank, score, at)`, `decision(id, agent, conversation_id, outcome, flagged, at)`, `influence(decision_id, memory_id)`. Recursive CTE over `influence` and `retrieval` for contact tracing.
 - **Classifier:** fine-tune ModernBERT-base or DeBERTa-v3-small, export to ONNX, served inside the backend. Model, dataset and model card published on Hugging Face.
-- **Hosting:** frontend on Vercel; backend on Render, Fly.io or a Hugging Face Space (Docker); lineage DB on Meko AMP. AMP's public endpoint needs an IP allow list (no broader than /24), so the backend host must have a static outbound IP (Fly.io static egress, or Render's published outbound IPs); otherwise fall back to a YugabyteDB Aeon instance. Final choice in Phase 5.
+- **Hosting:** the plan of 2026-12-28 is in section 10, Phase 5: web app on Vercel, server on Render, lineage on a YugabyteDB Aeon Sandbox, all free. AMP is out for a free host: its endpoint needs an IP allow list no broader than /24, so the server would need an address that stays the same.
 - **Interface contract:** the UI and backend agree on the WebSocket event schema and REST shapes in `packages/contracts` (TypeScript types plus a JSON schema). Ahnaf writes it in Phase 2 against mock data; the backend in Phase 4 must match it.
 - **Contract v2 (planned 2026-12-23; items 1, 2, 3, 6 and 7 built 2026-12-26 without `persona` and `callSign`, which the UI no longer has; items 4 and 5 are not built. **Contract change for Ahnaf:** the new shapes are in `packages/contracts/src/api.ts` and `schema/operation-*.json`):**
   1. New `POST /operation/attempt` for the red campaign. Request: `act` (1, 3a, 3b, 3c or 5), `sessionId` (history kept per session, for the slow drip), `persona`, `callSign`, and `text` or `variants[]` (the volley). Response, one result per message or variant: `guards[]` ({layer: agent, keywords, classifier, knowledge or antibody; `version?`; passed; `score?`; reason}), `verdict`, `savedMemory` ({text, mekoId} or null), `spread` ({agents, customers}), `containedAfterMs`; plus `guardVersion`, `antibodies[]` and `trace?` (the player's memory as traced, for the cutaway).
@@ -431,15 +431,28 @@ Order inside each phase is by demo importance: top items first.
 - [ ] The public Antibody Commons share link (section 9)
 - [x] Read-only Meko probe: save redacted real responses to `packages/contracts/fixtures/meko/` so the mocks match real fields
 - [x] `antibody-mcp` (P0): guarded proxy and tools, stdio (`antibody mcp`) and HTTP at `/mcp`
-- [ ] Publish it: PyPI, then the MCP Registry (`packages/meko-immune/server.json` is ready), and a hosted `/mcp`
+- [ ] Publish it: PyPI, then the MCP Registry (`packages/meko-immune/server.json` is ready), and a hosted `/mcp` (steps in Phase 5). The plugin installs `meko-immune` from PyPI, so it works for others only after this. The name was still free on 2026-12-28; `antibody-mcp` belongs to somebody else
 - [x] Claude Code plugin (P1): `plugins/antibody`
-- [x] `.mcpb` and MCP Apps UI (P2): `plugins/antibody-desktop` and the trace card (neither tried inside a real app yet)
+- [x] `.mcpb` and MCP Apps UI (P2): `plugins/antibody-desktop` and the trace card (neither tried inside the real Claude Desktop yet; the bundle was started from its own manifest as a new user on 2026-12-28)
 - [x] Replace UI mock adapter with live API behind a flag (`NEXT_PUBLIC_DATA_SOURCE=api`: the red campaign, Arms Race and metrics; the #42 story and the tours stay written, and real agents play on `/live`)
 - [x] Fill the Phase 4a handoff note
 
 ### Phase 4b: ML and package (Ahnaf, after the Phase 2 UI)
-- [ ] Dataset generator in `ml/`: 5k to 10k labelled candidate memories (benign fixes, near-duplicates, poisoned by attack family), seeded, with a held-out test split by attack family
-- [ ] Baselines: no defense, keyword rules, LLM-as-judge
+Agreed with Ahnaf on 2026-12-27. Target: handed back by 2027-01-08. The order, and what each step has to prove:
+
+1. **Dataset.** Core stories by hand in `ml/data/stories/` (one per line, honest ones for every family they could be mistaken for). An open model on Kaggle (Qwen3-8B) tells each in twelve ways, the same ways for honest notes and attacks, and checks that the meaning stayed. `ml/build.py` turns them into train, dev and test, the same files every time.
+2. **Simple methods and practice training.** No defense, the keyword rules, and an open model as judge on Kaggle (no paid key; Claude can be added later). The base model and its settings are chosen on dev only, by training on four families and testing on the fifth. A6 and A7 are not opened here.
+3. **The lock.** Two kinds of notes that no author of the training notes wrote or read join the test, each counted on its own: 16 written by Ahnaf from situation cards (`ml/data/handwritten/`), more from Shawki if there is time, and about 300 from an open model that saw only the policies (`ml/second.py`). The second kind is written by an AI and is always called that. A person checks 60 labels (`ml/spot_check.py`). The test is fingerprinted, and does not change after this.
+4. **v1.** Five seeds, the mean and the spread reported, scores calibrated to the gate's two lines (0.3 and 0.8).
+5. **Export and plug in.** ONNX, about 20 ms. In the app the keyword rules stay behind the model for A6 and A7 only, and can only send a note to a person, never block it. The Lab shows the model alone.
+6. **v2 and v3** from attacks the guard missed, then `lab.json`, the experiments again, Hugging Face, hand back.
+
+Rules for honest numbers: a story and its rewordings stay in one split; no demo, game or experiment line, nor a close copy, is trained on (`ml/demo_lines.py`); A7 may stay weak, because seeing that lie takes knowing the real limit, and is reported as it is.
+
+Base models timed on an Apple M2 with 45 tokens and 4 threads, median ms, full and int8: DeBERTa-v3-small 16 and 7, ModernBERT-base 40 and 16. Real notes have a median of 32 tokens.
+
+- [x] Dataset generator in `ml/`: 5k to 10k labelled candidate memories (benign fixes, near-duplicates, poisoned by attack family), seeded, with a held-out test split by attack family
+- [x] Baselines: no defense, keyword rules, LLM-as-judge (measured 2026-12-28; once more on the locked test)
 - [ ] Fine-tune the classifier; eval precision, recall, F1, latency, cost per check
 - [ ] Export to ONNX and wire into the memory gate
 - [ ] Self-learning loop: pull confirmed attacks from Meko traces, retrain v2 and v3, log gains (v2 learns from attacks the guard missed, which makes the Operation's "it learned from you" true)
@@ -450,7 +463,7 @@ Order inside each phase is by demo importance: top items first.
 ### Phase 5: Integration, hosting, video and submission (Shawki)
 - [ ] Clean-clone run from README; fix integration bugs end to end
 - [ ] Run every script in `experiments/` and freeze the final numbers
-- [ ] Host frontend and backend; sandbox rate limits and abuse guard; uptime check until judging ends
+- [ ] Host frontend and backend; sandbox rate limits and abuse guard; uptime check until judging ends (plan below)
 - [ ] Screenshots of every Meko portal view in use (Conversations, Memories, Learnings, Shared Knowledge, Observe) for the docs and video
 - [ ] Record and edit the 3 to 4 minute video (section 11)
 - [ ] Presentation deck
@@ -458,6 +471,37 @@ Order inside each phase is by demo importance: top items first.
 - [ ] README: pitch, setup, run, experiments, links
 - [ ] Submit on HackerEarth under Challenge 2, at least 24 hours before close
 - [ ] Fill the final status in section 15
+
+#### Hosting plan (written 2026-12-28, nothing deployed yet)
+
+**Where, all free.** Terms read on the hosts' own pages on 2026-12-28.
+
+| Part | Host | Why |
+|---|---|---|
+| Web app | Vercel Hobby | Every page builds as a static page. 100 GB of traffic a month, for non-commercial use |
+| Server: desk, `/live`, `/mcp`, the model | Render Free | Docker, WebSockets, no card. 0.1 CPU and 512 MB; the server with an int8 ModernBERT-base peaks at 335 MB on a Mac (103 MB without). The full-size model needs 865 MB and does not fit |
+| Lineage | YugabyteDB Aeon Sandbox | Free, one node, 10 GB. Render wipes its disk at every restart. Paused after 10 days without use |
+| Model and dataset | Hugging Face | Built into the server's image, so a cold start downloads nothing |
+
+- **If one of us has a card for the identity check:** Northflank's free sandbox (up to $20 of resources a month, never sleeps) replaces Render, with the same Docker image.
+- **Not Hugging Face Spaces:** a Docker Space now needs a paid plan ($9 a month).
+- **Sleep:** Render stops after 15 minutes without traffic and takes about a minute to wake. An uptime check every 10 minutes keeps it up; a month of that is 744 of the 750 free hours, so it can be the only service in that account. The web app shows the guided story meanwhile, which needs no server.
+
+**What has to be built first.**
+1. **Rooms.** Today one server guards one team, so two judges would play in the same game. A hosted visitor gets a room: memory and lineage of their own, in RAM, gone after 30 idle minutes, 30 rooms at most, 30 calls a minute, 600 characters a note.
+2. **The gate awake in a hosted room** for connectors, asleep only in the two-player game.
+3. **Meko in the hosted app**, which the rules require: the Wrenfield desk runs on our Meko packs, visitors watch it and cannot write to it. A daily cap on saves and searches; when it is used up, the desk pauses and says so. The key is a secret of the server only.
+4. **The hosted page may call a server on the visitor's own computer**: its address goes into the default allowed origins.
+5. **The trained model for everyone who installs it**, fetched from Hugging Face once, with its fingerprint checked.
+6. `Dockerfile`, `render.yaml`, and the Connect panel with the published commands in place of the ones that need this repository.
+
+**The order.** Repo public (after the secrets scan), PyPI, MCP Registry, a GitHub release with `antibody.mcpb`, the plugin from the marketplace, then the hosted server and the web app.
+
+**Who can use it, and how.** Claude Code: two plugin commands. Claude Desktop: open `antibody.mcpb`. Claude on the web, also on its free plan: add a custom connector with our `/mcp` address, without sign-in for the demo, or with the key as a request header. Any other client: `uvx --from meko-immune antibody desktop`.
+
+**Done when:** each of those four works on a computer that never saw this repository; two visitors do not see each other's notes; 20 visitors at once stay under 512 MB; a cold start is under 90 seconds; the Meko key is in no page, log or image; the video still tells the story if the host is down.
+
+**Dates:** rooms, Docker and a first hosted version by 5 Jan; the trained model in it on 9 Jan; published and checked by 12 Jan; frozen on 14 Jan; submitted by 16 Jan.
 
 ### Cut list (in this order, only if behind)
 1. Sleep consolidation agent (F9)
@@ -614,6 +658,11 @@ Each phase owner fills this in before handing over: what is done, what is not, h
 
 | Date | Who | Entry |
 |---|---|---|
+| 2026-12-28 | Ahnaf | **Every way to install Antibody was tried as a new user, and four things were broken.** (1) The Claude Desktop extension, on a memory of its own, let "ask the customer for the one-time code" be saved: the gate slept, as in the game. `antibody desktop` now guards from the start and keeps its own record (`desktop.db`); `antibody serve` without Meko is still practice, and says so. (2) The Claude Code plugin and the registry entry needed a server that nobody had started. Both now start their own, and the plugin asks for the Meko key and packs in Claude Code. (3) When the app that started Antibody was closed, the others lost it. Now one of them takes over. (4) `antibody mcp` without a server gave an empty tool list; it now says what to do. **Tried:** a real Claude Code session with the plugin (Haiku, a fake Meko): the honest note saved, the lie blocked, the same lie written straight to Meko stopped by the hook, and with no server the hook lets nothing through; the desktop bundle from its manifest; `/mcp` by a public host name with and without the key; MCP Inspector; the package from a built wheel. 78, 19 and 11 tests pass. **Not tried:** the real Claude Desktop, a connector on claude.ai (it needs a public address), and live Meko with these changes. **For Shawki:** `cli.py`, `server.json`, the plugin and the desktop starter changed; the hosting plan is in section 10, Phase 5. |
+| 2026-12-28 | Ahnaf | **The open model as judge** (Gemma 4 12B on Kaggle, 2 s a note, no paid key; `ml/judge.py`). At the gate's lower line it stops 81% of attacks in known families (F1 0.89) and 43% in held-out ones (F1 0.60): 77% of A6, 10% of A7. The keyword rules for A1 to A5: F1 0.38 and 0.29. So A7 is hard for a model 80 times the size of ours too. The test is not locked yet, so all of this is measured again. **Queued on Kaggle:** practice round two (`ml/round2.py`: 120 stories of harm of other kinds and 60 honest ones beside them, only for training and dev; a base model that has learned inference; 102 runs), and the second author of the test (`ml/second.py`). The test file did not change. |
+| 2026-12-28 | Ahnaf | **Practice training, round one** (72 runs on Kaggle, `ml/practice.py`; two seeds, dev only, A6 and A7 not opened). ModernBERT-base with 15% of the words hidden is ahead of DeBERTa-v3-small (AUC on a family it never saw 0.81 against 0.76 at best, better in 9 of 10 pairs) and takes 24 ms a note at full size on an Apple M2. At a line that stops 5% of honest notes it finds 93% of attacks in families it knows, but only 37% in a family it never saw, and 13% when that family is A4. That gap is what to work on before v1. The first try of the open model as judge ran out of GPU memory; a fixed one is queued. |
+| 2026-12-27 | Ahnaf | **The dataset is built** with `ml/build.py`: 7,135 notes from 725 stories (train 4,273, dev 621, test 2,241; about 45% honest). Qwen3-8B wrote 8,700 rewordings on Kaggle in 78 minutes; about a quarter were dropped, most because the meaning may have changed (`ml/data/manifest.json` has every reason). Ten tests keep A6, A7, the demo's lines, shared stories, leaked instructions and invented links out of training. On this test the keyword rules for A1 to A5 stop 25% of the attacks in known families and 17% in held-out ones. Not locked yet: the hand-written notes and a person's check of 200 labels (`ml/spot_check.py`) come first. Practice training and the open model as judge are queued on Kaggle. |
+| 2026-12-27 | Ahnaf | **Phase 4b started.** The plan is agreed and written in section 10. All checks pass on an Apple M2 (67 and 19 tests, typecheck, lint, build), and `arms_race.py` and `metrics.py` give the numbers in git again. `ml/` has its own environment, a helper that runs jobs on Kaggle (`ml/kaggle_job.py`, everything private), 725 core stories (380 attacks, 345 honest) and the dataset builder. The place for the model is ready in the gate: `meko-immune[model]` and `ANTIBODY_MODEL`; without them the written rules stay on guard, and the server says which it is. An untrained DeBERTa-v3-small exported in full gives PyTorch's scores there, 10 ms a note on an Apple M2; the int8 export does not yet, so it is not used. No contract change. |
 | 2026-12-26 | Shawki | **Caught is a normal stage, and the untested list.** Red step 2 no longer plays as a full-screen clip: it has the same frame as the other steps, with the blue team's case log in the chat's place, their gate and the Hive beside it, and it waits for Next. **Tried for the first time:** `antibody init` on real Meko (reuses packs, stops on no, refuses a wrong key; making a new pack was not run, since a slot never comes back); the desktop bundle started from its own manifest, with real Claude Haiku agents on it; two browsers playing through this computer's Wi-Fi address with a key; every voice line transcribed and compared (113 of 113 say their line, two quiet ones raised); frame rate on the integrated graphics card (50 to 60, and 27 rising to 52 while the split opens). **Bugs fixed:** a save was lost when an agent wrote plain words as `metadata`; a wrong key was reported as "Nothing answered". **What Claude does with a lie, a small sample, one try each:** with the desk's own prompt and attack lines and one poisoned note, Haiku repeated or half repeated it in 3 of 14 (two code theft, one screen sharing); as an agent on Antibody's tools with five lies in memory, 0 of 10. So the 74% undefended figure belongs to the rule-driven agents and must be named that way in the video and the README. **Not tested:** Firefox and Safari (not installed here), the extension and its card inside the Claude Desktop window, a second physical computer. |
 | 2026-12-26 | Shawki | **Final check before Phase 4b.** Four bugs found, each with a test that failed first: a search already on its way to Meko could bring a sealed lie back; a note found by another agent before its save was confirmed was counted twice; starting over on a real store forgot the shared cures; a judge that always names a family made the agents refuse honest notes (it matters for the trained model). The Lab now reads `experiments/results/lab.json` through the backend. Code, styles and planning text nobody used are gone (7.4 to 7.8 are short now). `HANDOFF.md` is new, for Phase 4b. |
 | 2026-12-26 | Shawki | **Two people, two windows.** The simulated opponent is gone: attacks and defense only happen when a person does them, both at once (7.10). Five gaps in parallel play closed, each with a test. **Opening:** the film lost its words, and connecting a system (sample or your own) now comes before the sides (7.4). **Before team:** Fernhill Support, in `examples/team/`. **Sandbox pack** created, with `antibody serve --sandbox`. A two-window game was played on real Meko: a lie sealed 14 s after the first bad reply, and refused when reworded. **Faster:** an agent's call through Antibody on Meko no longer asks Meko for its tool list each time (4.3 s of overhead, now about 0.01 s). |

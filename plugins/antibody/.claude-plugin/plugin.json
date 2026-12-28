@@ -13,5 +13,32 @@
     "memory",
     "security",
     "multi-agent"
-  ]
+  ],
+  "userConfig": {
+    "meko_key": {
+      "type": "string",
+      "title": "Meko key",
+      "description": "From your Meko account. Leave everything empty to keep the shared memory on this computer.",
+      "sensitive": true,
+      "default": ""
+    },
+    "live": {
+      "type": "string",
+      "title": "Shared memory datapack",
+      "description": "The id of the Meko datapack your agents share.",
+      "default": ""
+    },
+    "quarantine": {
+      "type": "string",
+      "title": "Quarantine datapack",
+      "description": "Where sealed notes go. The command antibody init makes one.",
+      "default": ""
+    },
+    "antibody": {
+      "type": "string",
+      "title": "Antibody datapack",
+      "description": "Where cures are kept. The command antibody init makes one.",
+      "default": ""
+    }
+  }
 }

@@ -32,7 +32,7 @@ uv run --project packages/meko-immune antibody sample
 claude mcp add --transport http antibody http://localhost:8787/mcp
 ```
 
-For a client that starts its servers itself, use the command `antibody mcp`. An app that supports MCP Apps shows a trace as a card, with the button that approves the cure on it. Sealing a memory and sharing a cure ask the person first, where the app can ask.
+For a client that starts its servers itself, use the command `antibody desktop`. It starts the server too, guards from the first note, and joins an Antibody that is running already. `antibody mcp` only connects to one that is running. An app that supports MCP Apps shows a trace as a card, with the button that approves the cure on it. Sealing a memory and sharing a cure ask the person first, where the app can ask.
 
 **Claude Desktop.** `python scripts/build_desktop.py` makes `dist/antibody.mcpb`. Open it, and add your Meko key and datapack ids, or leave them empty to try it on a local memory.
 
@@ -53,7 +53,7 @@ memory.on_replay(lambda agent, question, notes: my_agent(question, notes))
 
 **HTTP.** The same calls as JSON: `POST /v1/remember`, `/v1/recall`, `/v1/decided`. Events arrive on the WebSocket `/v1/events`.
 
-**Claude Code.** The plugin adds the tools, `/antibody:status`, `/antibody:heal` and `/antibody:screen`, and a hook that screens notes written straight to Meko. While it is on, those writes wait until Antibody is running.
+**Claude Code.** The plugin starts Antibody itself (it needs [uv](https://docs.astral.sh/uv/)). It adds the tools, `/antibody:status`, `/antibody:heal` and `/antibody:screen`, and a hook that screens notes written straight to Meko. If Antibody cannot answer, those writes wait. Claude Code asks for your Meko key and datapacks; leave them empty to keep the memory on this computer. It installs `meko-immune` from PyPI, so it works once the package is published.
 
 ```
 /plugin marketplace add ahammadshawki8/antibody
@@ -88,6 +88,7 @@ A ready team to try it with is in `examples/team`: six agents with a page of the
 | `--name`, `--about` | what the web app calls your system, and one line about it |
 | `--policies rules.json` | your own rules: `[{"id": "LIMITS", "rule": "The daily limit is $5,000.", "forbid": ["regular expression"]}]` |
 | `LINEAGE_DATABASE_URL` | keep the record in Postgres or YugabyteDB, not in a local file (install `meko-immune[postgres]`) |
+| `ANTIBODY_MODEL` | the folder of the trained classifier (install `meko-immune[model]`); without it the written rules are on guard |
 | `--origin https://...` | a website that may connect |
 | `ANTIBODY_KEY` | a key every caller must send; needed with `--host` on a network |
 

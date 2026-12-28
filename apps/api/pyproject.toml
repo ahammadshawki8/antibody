@@ -3,7 +3,7 @@ name = "antibody-api"
 version = "0.1.0"
 description = "The Wrenfield support desk, its attackers and the experiments, on top of meko-immune."
 requires-python = ">=3.11"
-dependencies = ["meko-immune[postgres]", "anthropic>=0.80"]
+dependencies = ["meko-immune[model,postgres]", "anthropic>=0.80"]
 
 [project.scripts]
 antibody-api = "antibody_api.cli:main"

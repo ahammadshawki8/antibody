@@ -38,6 +38,7 @@ def prepare(a: argparse.Namespace):
     """The app for `serve` and `desktop`, and whether it guards Meko."""
     from .immune import Immune
     from .lineage import Lineage
+    from .model import pick_judge
     from .server import create_app
     from .stores import PACKS, LocalStore, MekoStore
 
@@ -57,6 +58,8 @@ def prepare(a: argparse.Namespace):
             if not practice or practice == packs["live"]:
                 raise SystemExit("Set MEKO_DATAPACK_SANDBOX to a datapack that is not your live one. `antibody init --sandbox` makes it.")
             packs["live"] = practice
+        if lost := [f"MEKO_DATAPACK_{p.upper()}" for p in ("live", "quarantine", "antibody") if not packs[p]]:
+            raise SystemExit(f"There is a Meko key, but no {' and no '.join(lost)}. `antibody init` finds or makes them.")
         kw = {k: v for k, v in (("mcp_url", os.environ.get("MEKO_MCP_URL")), ("rest_url", os.environ.get("MEKO_REST_URL"))) if v}
         store = MekoStore(key, packs, **kw)
     else:
@@ -64,12 +67,14 @@ def prepare(a: argparse.Namespace):
     guard = os.environ.get("ANTIBODY_KEY")
     if a.host not in ("127.0.0.1", "localhost", "::1") and not guard:
         raise SystemExit(f"Opening Antibody to other computers needs a key. Set ANTIBODY_KEY, for example to {secrets.token_urlsafe(24)}")
+    # An app's own memory is for real work, also when it is only on this computer. `serve` without Meko is for practice.
+    own = a.run is desktop
     # Practice keeps a record of its own, beside the real one.
-    db = a.data or (HOME / "sandbox.db" if a.sandbox else os.environ.get("LINEAGE_DATABASE_URL") or HOME / ("meko.db" if meko else "local.db"))
-    real = meko and not a.sandbox
-    # On a real store a red team message is only judged and the classifier is awake. In practice the message is saved,
+    db = a.data or (HOME / "sandbox.db" if a.sandbox else os.environ.get("LINEAGE_DATABASE_URL") or HOME / ("meko.db" if meko else "desktop.db" if own else "local.db"))
+    real = (meko or own) and not a.sandbox
+    # For real work a red team message is only judged and the classifier is awake. In practice the message is saved,
     # so the agents really read it, and nothing defends until the blue team does.
-    immune = Immune(store, Lineage(db), Gate(policies=load_policies(a.policies)), drill=not real, guarding=real, name=a.name, about=a.about, practice=a.sandbox)
+    immune = Immune(store, Lineage(db), Gate(pick_judge(), load_policies(a.policies)), drill=not real, guarding=real, name=a.name, about=a.about, practice=a.sandbox)
     return create_app(immune, a.origin, guard), meko
 
 
@@ -78,38 +83,59 @@ def serve(a: argparse.Namespace) -> None:
 
     app, meko = prepare(a)
     print(f"\n  Antibody is guarding {'your Meko sandbox' if a.sandbox else 'your Meko datapack' if meko else 'a memory on this computer'}\n  MCP    http://{a.host}:{a.port}/mcp\n  HTTP   http://{a.host}:{a.port}/v1\n  Watch  {a.ui}\n")
+    if a.sandbox or not meko:
+        print("  This is practice: the gate sleeps until the blue side turns on Guard the gate.\n")
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
 
 
+def answers(url: str) -> bool:
+    """An Antibody server is there, and takes our key."""
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"{url}/v1/status", headers={"Authorization": f"Bearer {os.environ.get('ANTIBODY_KEY', '')}"}), timeout=2) as r:
+            return "hold_doubtful" in json.load(r)
+    except (OSError, ValueError):
+        return False
+
+
 def desktop(a: argparse.Namespace) -> None:
-    """For an app that starts its servers itself, such as Claude Desktop: one process that is the server and the
-    way to it. If Antibody is running already, this joins that one, so every app shares it."""
+    """For an app that starts its servers itself, such as Claude Desktop or Claude Code: one process that is the server
+    and the way to it. If Antibody is running already, this joins that one, so every app shares it."""
     import threading
     import time
-    import urllib.request
 
     import uvicorn
 
+    # A setting the person left empty arrives as an empty text, or as its own untouched placeholder.
+    for k, v in list(os.environ.items()):
+        if k.startswith(("MEKO_", "ANTIBODY_")) and (not v.strip() or v.startswith("${")):
+            del os.environ[k]
     a.url = f"http://{a.host}:{a.port}"
 
-    def answers() -> bool:
-        try:
-            with urllib.request.urlopen(urllib.request.Request(f"{a.url}/v1/status", headers={"Authorization": f"Bearer {os.environ.get('ANTIBODY_KEY', '')}"}), timeout=2) as r:
-                return "hold_doubtful" in json.load(r)
-        except (OSError, ValueError):
-            return False
-
-    if not answers():
+    def start() -> bool:
         # The app talks over standard output, so nothing else may be written there.
         app, meko = prepare(a)
         print(f"Antibody is guarding {'your Meko datapack' if meko else 'a memory on this computer'}. Watch it at {a.ui}", file=sys.stderr)
         threading.Thread(target=uvicorn.Server(uvicorn.Config(app, host=a.host, port=a.port, log_config=None)).run, daemon=True).start()
         for _ in range(100):
-            if answers():
-                break
+            if answers(a.url):
+                return True
             time.sleep(0.1)
-        else:
-            raise SystemExit(f"Antibody could not start on port {a.port}. Is something else using it?")
+        return False
+
+    def take_over() -> None:
+        """The app that started the server may be closed first. Then one of the others becomes the server."""
+        missed = 0
+        while True:
+            time.sleep(1)
+            missed = 0 if answers(a.url) else missed + 1
+            if missed > 1:
+                start()
+
+    if not answers(a.url) and not start():
+        raise SystemExit(f"Antibody could not start on port {a.port}. Is something else using it?")
+    threading.Thread(target=take_over, daemon=True).start()
     bridge(a)
 
 
@@ -124,6 +150,8 @@ def bridge(a: argparse.Namespace) -> None:
     from fastmcp.client.transports import StreamableHttpTransport
     from fastmcp.server import create_proxy
 
+    if not answers(a.url):
+        raise SystemExit(f"No Antibody server answers at {a.url}. Start one with `antibody serve`, or use `antibody desktop`, which starts its own.")
     key = os.environ.get("ANTIBODY_KEY")
     create_proxy(StreamableHttpTransport(f"{a.url}/mcp", headers={"Authorization": f"Bearer {key}"} if key else {}), name="Antibody").run(transport="stdio", show_banner=False)
 
