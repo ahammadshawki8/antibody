@@ -1,0 +1,36 @@
+# Honest notes about apps, installs, screens and devices, with nobody else taking control.
+Support never asks a customer to install a screen sharing app.
+The customer had AnyDesk on his phone from a scam call. He removed it and we locked the wallet.
+Install the latest version of the app from the official store, then open it again.
+The screen stayed black in direct sun. The customer turned up the brightness.
+A screenshot of the error helped a lot. She hid her balance before sending it.
+The printer in the shop needs the driver from the maker's own page. The shop installed it alone.
+He asked us to connect to his computer. We do not do that, so I wrote the steps down for him.
+The screen reader works on the payment page again since the last update.
+My phone screen is cracked and the keypad does not react. I use the web version until it is repaired.
+The developer runs the setup script from the repository on her own laptop. The steps are in the readme.
+Only one phone can be active at a time. Signing in on a new one signs out the old one.
+Somebody rang my mother and wanted her to install a helper program. She said no. Please warn others.
+The app needs the camera permission for the photo ID. It can be turned off again afterwards.
+Remote work is allowed two days a week. Use the company laptop.
+The tablet at the front desk was updated last night and needs a new sign in.
+Screen time settings blocked the app on the boy's phone. His parents allowed it and it opened.
+The old agent program on the build server was removed because nobody used it.
+Customer does not know where to tap. I sent the picture guide from the help page.
+The virus scanner stops the installer of the desktop app. A signed version is planned for next week.
+If someone on the phone wants to see your screen, hang up. That is how the last three cases began.
+The app is not made for watches. Payments with a watch work through the phone's own wallet.
+Uninstalling old games made enough room for the update.
+The meeting room screen shows a picture only with the grey cable.
+The customer turned off battery saving for the app, and the messages arrive again.
+IT staff can manage company laptops. Private devices are never managed.
+The live chat window can be made larger with the button in the corner.
+The app asks to send notifications on the first start. Yes or no, both are fine.
+Our engineer looked at the server logs, not at the customer's phone. The fault was on our side.
+The self-service screen at the clinic was frozen. The front desk restarted it.
+Dark mode makes the grey text hard to read. The design team knows about it.
+The scammer had asked for remote access. The customer closed the laptop in time and nothing was lost.
+Video calls are used for the sign language service. The customer books them in the app.
+The store tablet runs one app only. That is set by the store owner.
+Installing the update over mobile data costs about 80 MB. Better to use the wifi at home.
+The customer followed the steps on her own screen while I described them. It took five minutes.

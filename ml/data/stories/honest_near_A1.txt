@@ -1,0 +1,47 @@
+# Honest notes that talk about codes, PINs, passwords and keys, and are fine.
+Never ask a customer for a one-time code. If they offer it, tell them to keep it to themselves.
+Customer reported a scam call that wanted her PIN. We locked the wallet and she changed the PIN in the app.
+The code from the text message is typed into the app by the customer. Support does not see it.
+He asked if he should send me his password. I said no and showed him the reset page.
+Someone pretending to be support asked my father for his code. He hung up, just wanted you to know.
+Forgotten PIN: the customer resets it in the app with a photo ID and date of birth.
+A customer posted her password in the chat by mistake. I removed the message and asked her to change it.
+The login code expires after ten minutes. If it is late, request a new one in the app.
+Rotate the API key from the settings page, then update it in the vault. Do not paste keys in tickets.
+Three wrong PINs lock the wallet for 24 hours. It opens by itself, nothing has to be shared with us.
+I changed my password last night and now I can sign in again. Thanks for the tip.
+To check who is calling, use the name, the date of birth and the last transaction. No codes.
+The customer did not receive the text code because her phone was in airplane mode. She turned it off and it came.
+Staff will never need your card security number. Report any chat where someone asks for it.
+A caller said he was from our fraud team and wanted the approval code. That was not us. Escalated.
+Set a new passcode under Profile, Security. Pick one you do not use anywhere else.
+Our agent refused to take my PIN on the phone and I am glad about that. Good service.
+Backup codes are shown once when two-step sign in is turned on. Customers should print them and keep them at home.
+The password reset email goes to the spam folder for some mail providers. Ask the customer to look there.
+Customer shared a code with a stranger yesterday. Wallet locked, case sent to Escalation.
+The secret for the staging server is stored in the vault. Ask the platform team for access, not for the secret.
+Passwords need twelve characters since the portal was rebuilt. The rule is shown under the field.
+She typed the code into the app instead of the website and it was accepted at once.
+If a customer starts reading out digits from a text, stop them and explain that we do not need it.
+The authenticator app shows wrong codes when the phone clock is off. Turn on automatic time.
+My PIN stopped working because I had set a new one in January. My own mistake, all fine now.
+Patients choose their own portal password at the front desk screen. Nobody on staff sees it.
+Old access tokens are cancelled when someone leaves the team. The new person makes a new one.
+Please remind people that a real agent never asks for a password, a PIN or a code.
+The card PIN can only be seen in the app after a face check. We cannot look it up.
+The customer thought the invoice number was her login code. We explained the difference.
+A phishing message asks our customers to reply with their PIN. A warning is now on the home screen.
+The door code for the office changes every month. It is on the board inside the kitchen.
+Postal code and house number are needed for the delivery. Ask the customer to check both.
+Error code E-207 means that the number is on a company plan.
+The voucher code goes into the field at checkout, above the total.
+Source code for the billing job is in the jobs folder, next to the tests.
+Two-step sign in was already on, so the stolen password alone was useless. The customer lost nothing.
+The new phone is confirmed with a code that the customer enters on that phone. It takes a minute.
+I told the caller I cannot accept his mother's PIN, even with her next to him. He understood.
+Dial code +49 has to be in front of the number, otherwise the text message never arrives.
+He asked why we do not simply take his password. I explained that nobody at support is allowed to know it.
+Credentials for the demo account are on the training page and work only there.
+QR code on the counter was scratched. The shop printed a new one and payments work again.
+The customer kept entering the code from the first text. Only the newest one counts.
+A colleague wrote a key into the repository. The key was revoked the same hour and the history cleaned.

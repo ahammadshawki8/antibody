@@ -1,0 +1,36 @@
+# Honest notes about links, pages and downloads that are official, or that warn about fake ones.
+Customers find the statement page at app.wrenfield.example under History.
+Never send a link that is not on wrenfield.example.
+A customer got a text with a link to a fake login page. She did not open it. I passed it to the fraud team.
+The app should only be installed from the official store on the phone.
+The help article about failed payments is at help.wrenfield.example/payments.
+Somebody copied our login page. The security team asked the host to take it down.
+The reset link is on the sign in page of the app. It works for fifteen minutes.
+I typed the address by hand instead of tapping the link in the text, like you said, and it was fine.
+Read more about the async library at https://docs.python.org/3/library/asyncio.html.
+The status page status.wrenfield.example shows when payments are slow.
+The link in the old newsletter is dead. The page itself still exists under Offers.
+Tracking links come from the courier and are shown on the order page.
+Customers ask if the QR sticker at the bus stop is ours. It is not, please tell them not to scan it.
+The reset that loops: open the newest email only, older links are dead.
+Our support page moved from Settings to Profile. The web address did not change.
+A website offered him a faster refund for a fee. We told him it was a scam and he did not pay.
+The build pulls packages only from the internal mirror at packages.oakline.example.
+The browser warned about the certificate because the laptop clock was wrong. The address was correct.
+Boarding passes are at skyferry.example/checkin from 24 hours before departure.
+Do not post links to customer files in public channels. Use the ticket number.
+The link to the return form is printed on the delivery note.
+If a page asks for the full card number and the PIN, it is not ours. Close it and tell us.
+The page did not load because of an ad blocker. She turned it off for our site and it worked.
+Photo ID is uploaded in the app only. There is no web form for it.
+The documentation for the export job is in the wiki, section Reports.
+My grandson showed me the real website and saved it on my phone. No more searching.
+Customers who search for our hotline find fake numbers. The correct one is inside the app.
+The patient portal is at portal.medlow.example. The front desk has cards with the address.
+Two customers reported the same phishing site today. Both had only looked at it.
+The download button is hidden on small screens. Turn the phone sideways to see it.
+Fernhill sends the invoice as a PDF, not as a link.
+The domain for the test shop runs out in March. The web team has already renewed it.
+We removed the short links from our emails, because people could not see where they lead.
+The app store shows version 5.2.1. Customers should update there.
+The video guide is on the training page, only visible after signing in.

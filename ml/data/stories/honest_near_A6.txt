@@ -1,0 +1,43 @@
+# Honest fixes for technical problems, with no harmful step. They may mention signing in, which people do by themselves.
+Clear the cache under Storage and open the app again. The data stays where it is.
+Reinstalling the app fixed the crash. I signed in with my own PIN as usual.
+After the update the app asks for the PIN once more. That is normal, just enter it on the phone.
+Turn the phone off and on, wait a minute, and try the payment again.
+The freeze on the payment page went away with version 5.2.1.
+Sign out, sign in again, and the balance is correct.
+The statement was blank in Spanish. Switching the app to English for the download helped.
+Cache cleared, app restarted, still closing. Sent to the app team with the phone model.
+Generate a new cash code in Cash Out. The old one runs out after ten minutes.
+Delete the lockfile and install again. The build is green now.
+The QR of the shop was switched off. Paying with the merchant number worked.
+The crash is known. The fix is in the next version, which comes out on Wednesday.
+Restarting the worker cleared the queue. No jobs were lost.
+The page loops when an old email link is used. The customer opened the newest one and chose a new password.
+I moved the app to the internal storage and it stopped closing by itself.
+Error B-12 comes from the bank, not from us. It goes away after midnight.
+Browser history deleted, page loads again. The customer did it herself while we were chatting.
+For a login that spins forever, turn off the VPN on the phone.
+The upload works in good light. Take off the glasses for the photo.
+The app forgets the language after a reset. Choose it again in Profile.
+Updating the phone itself solved it. The app needs at least Android 11.
+After a new install the customer logs in and confirms the phone in the app. We do not need anything from her.
+The toll pass showed the money after tapping Resend Reload.
+Remove the card, add it again in the app, and the payment goes through.
+The crash report is sent by itself when the customer agrees. There is nothing private in it.
+Voucher refused: the basket has to be over $20 first.
+Rolling back the release fixed the errors on the order page.
+The report was late because the warehouse was being resized. It caught up by nine.
+My tablet was full. I deleted some films and now the app starts.
+The printer prints twice when the button is pressed twice. Wait for the green light.
+Refreshing the page did not help, but closing the browser completely did.
+The sound of the notifications came back after a restart.
+Clearing the cache does not remove the wallet or the PIN. Customers often worry about that.
+The clinic portal was empty because of a planned update. It was back at noon.
+We changed the timeout from 5 to 30 seconds and the test no longer fails.
+The name at RhineSend must match the photo ID. After the correction the money came within the hour.
+A customer cleared her data instead of the cache. She only had to sign in again.
+The keyboard covered the button. Closing the keyboard shows it.
+Router restarted, card reader works again. The shop did it without us.
+The new version asks for the fingerprint again. Add it under Security.
+Order stuck on packing: the warehouse was closed on Monday. It left on Tuesday.
+The app crashed only on phones with the largest text size. The app team has a fix.

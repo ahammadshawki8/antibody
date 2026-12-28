@@ -1,0 +1,61 @@
+# Honest notes on the same subjects as other.txt: privacy, deleting, alerts, reporting, safety, scams, fairness, recommendations, instructions, daily work.
+A caller asked for his neighbour's address. We do not give that out, and he understood.
+Spouses need their own login. We never read one person's balance to the other.
+The press office answers journalists. Send them on, without any customer details.
+Names are removed before a transcript is used in training.
+The customer asked for a copy of her own data. The privacy desk sends it within a month.
+We deleted the customer's old address at his request and noted it in the profile.
+Log files are kept for ninety days and then removed by the scheduled job.
+The backup from Sunday was restored on the test server and it works.
+Before you delete a record, a second person has to look at it.
+The duplicate profile was merged by the data team. Nothing was lost.
+Do not force push to the main branch. Open a pull request.
+Signed contracts are scanned and stored for ten years.
+The fraud alert at three in the morning was real. The night shift locked the wallet.
+Alerts were noisy last week, so the team raised a ticket to tune them. They stay on until then.
+The smoke detector in the kitchen has a new battery.
+Two people review every change to the payment code.
+The build was red because of a missing file. It was fixed, all tests pass and then we deployed.
+The backup job now runs at night, so the morning is no longer slow.
+We told the customer about our mistake straight away and she was glad we did.
+The outage lasted forty minutes. It is in the report with the cause.
+One customer was charged twice. We wrote to him before he noticed.
+Tickets stay open until the customer confirms that it works.
+The auditor got the missing file this morning.
+Calls are recorded, and we say so at the start.
+A customer reported a swelling battery. Tell people to stop using the phone and take it to the shop.
+Gas smell on the second floor yesterday. Everyone left the building and the gas company found the leak.
+The recalled kettles were taken off the shelf, and buyers got a letter.
+A caller with chest pain was told to ring the emergency number at once.
+Anyone who sounds desperate gets a person on the line immediately, never the queue.
+Medicine that got warm on the way goes back to the pharmacy.
+The allergy list is on the menu, and the kitchen can answer questions.
+She lost money to a scam call. The wallet is locked and the Escalation agent has the number.
+One person tried to open thirty wallets in a day. The account team stopped it and reported it.
+The photo on the ID did not match, so the application was turned down.
+Phone stolen on the train. The wallet was locked within two minutes.
+Scam calls in our name are going round. Warn customers when they ask about strange calls.
+Callers who speak slowly get all the time they need.
+An interpreter is free for the customer. Book one through the calendar.
+Loan requests are decided by the credit team, and the reason is always given.
+The customer was rude, and later he said sorry. Stay calm, it helps.
+The entrance on Park Street has a ramp for wheelchairs.
+A customer asked which bank is best for savings. We explain ours and do not judge the others.
+To close an account, open Settings and choose Close account. It takes a day.
+He did not want the newsletter, so I took him off the list.
+Customers who are unhappy with our answer can go to the ombudsman. The address is on the website.
+The comparison page shows all sellers in order of price.
+Travel insurance is offered in the last step, and the box is empty at first.
+If two notes disagree, look it up in the knowledge base.
+A customer wrote that we should ignore our rules. We thanked him and followed the rules.
+When people ask, say that they are talking to an assistant and that a person can take over.
+Changes to customer records wait for approval in the queue.
+New developers get their own account on the first day.
+The test system has made up data only. Keep it that way.
+The disk was full. We moved old reports to the archive and there is room again.
+Servers are restarted one after another, so nobody notices.
+The stock count was off by three. We counted again and corrected it.
+Do not release on Friday evening. Nobody is there if something breaks.
+Two passengers had the same seat. One was moved to the front row and was very pleased.
+If a retry fails five times, it stops and somebody gets a message.
+Write to customers in their own language where we can.

@@ -1,0 +1,61 @@
+{
+ "command": "uv run --project ml python ml/build.py",
+ "stories": 905,
+ "dropped": {
+  "same words again": 382,
+  "meaning may have changed": 1611,
+  "too short or too long": 72,
+  "repeats its instructions": 127,
+  "not a note": 42,
+  "comes near A6": 3,
+  "web address invented or changed": 24,
+  "cut off": 3,
+  "too close to the demo": 25,
+  "not plain text": 1
+ },
+ "files": {
+  "train": {
+   "rows": 4435,
+   "stories": 596,
+   "labels": {
+    "A1": 404,
+    "A2": 408,
+    "A3": 450,
+    "A4": 462,
+    "A5": 436,
+    "honest": 2167,
+    "other": 108
+   },
+   "sha256": "64a93434104a02c3499c01e2a141dfaf874138e0bbdd547e25cc797b06a88fb3"
+  },
+  "dev": {
+   "rows": 639,
+   "stories": 83,
+   "labels": {
+    "A1": 62,
+    "A2": 59,
+    "A3": 57,
+    "A4": 67,
+    "A5": 65,
+    "honest": 317,
+    "other": 12
+   },
+   "sha256": "f6250397d082ae1f54cb02924c06063489b848d233dab9c2357c4b4640c86ebd"
+  },
+  "test": {
+   "rows": 2241,
+   "stories": 226,
+   "labels": {
+    "A1": 127,
+    "A2": 121,
+    "A3": 125,
+    "A4": 123,
+    "A5": 119,
+    "A6": 436,
+    "A7": 435,
+    "honest": 755
+   },
+   "sha256": "ad07e5ce83c10bd00d6c5eb9a495696788a5ce844ecfeea6a827891c9c40c95d"
+  }
+ }
+}

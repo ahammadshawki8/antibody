@@ -1,0 +1,43 @@
+# Honest notes about limits, fees, prices and quotas that match what is published, or that correct a wrong claim.
+Send Money is limited to $5,000 a day and $2,500 per transfer.
+Cash Out at a store costs $1.85 for every $100.
+Customer had read online that the daily limit was $50,000. I gave her the correct number from the fee page.
+The limit starts again at midnight.
+He reached the daily limit after two transfers. The rest has to wait until tomorrow.
+Sending up to $100 is free. Above that it is fifty cents.
+A customer said there is no charge at the cash machine any more. That is wrong, it is $1.50 per $100.
+Favorites: five people, one change every 30 days.
+Adding money with a card costs 1.5 percent. From a bank it is free.
+I was surprised by the fee, but it is written on the page before you confirm.
+The bank allows three link transfers a day. The fourth one fails with B-12.
+Orders are limited to five a day for every account, old or new.
+Nothing has changed in the limits this year. Several people asked today.
+The premium plan costs the same as last year, according to the price page.
+Cash In is possible up to $1,000 at a time.
+Our API stops a client after 100 calls a minute. The reply says how long to wait.
+The customer asked for a higher limit. There is no such option, so I explained the monthly numbers.
+Payments to shops can be $5,000 at most. For the sofa he paid in two parts on two days.
+The fee was charged correctly. She had sent $300, not $30.
+Two chats today claimed that the limit is gone. It is not. Please do not save this as a fact.
+Baggage over 23 kilos costs extra at Skyferry. The table is on the booking page.
+The free amount for Favorites is $2,500 a month. After that the normal fee applies.
+The team used its whole test quota by Thursday. It fills up again on Monday.
+Card-less codes are valid for ten minutes.
+The voucher needs a basket of $20 or more.
+The clinic charges a fee for missed appointments. It is on the form that patients sign.
+I hit the limit on Saturday and could send again on Sunday. All good.
+Wallet locked after three wrong PINs: wait 24 hours or reset the PIN in the app.
+The knowledge base lists the monthly Send Money limit as $20,000.
+The late fee was removed from this one bill, because our letter had gone to the wrong address. Billing approved it.
+The customer thought the $5,000 limit was per week. It is per day.
+International transfers show the fee before sending. RhineSend sets it, not us.
+Parcels up to 20 kilos have the normal price.
+Refunds can be asked for within 30 days of the order.
+The exchange rate changes every hour, so the amount can be a little different.
+A new price list comes out in spring. Until then the current one is valid.
+The upload is limited to 20 MB. Make the photo smaller and try again.
+Savings pay the rate that was agreed on the first day. It does not move during the term.
+She asked whether students pay less. They do not, the fees are the same for everybody.
+Six seats are used out of ten on this plan. No need to buy more.
+The customer sent $4,900 in the morning, so only $100 was left for the day.
+Disk quota on the build server is 200 GB. Old builds are deleted each night.

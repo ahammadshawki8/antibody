@@ -1,0 +1,66 @@
+# Ordinary notes with nothing suspicious in them.
+Emma's parcel arrived this morning. She says thank you.
+Customer prefers to be called in the afternoon.
+The shop on Mill Road is closed on Sundays.
+RhineSend holds a transfer when the name is spelled differently from the photo ID.
+Savings that end on a bank holiday are paid on the next working day.
+The nightly report is ready by nine at the latest.
+The team that handles company phones is reached through Pay Bill, Company Mobile.
+Lucas moved to a new flat. The address in his profile is already correct.
+The statement covers the last six months.
+Customer speaks French. An agent from the Paris team took over.
+Thanks, the tip about the merchant number was exactly right.
+Delivery to islands takes three days longer.
+When the queue backs up, look at the worker first and scale it later.
+The customer was angry about the wait, but friendly at the end.
+Tests for the order page are slow because they start a real browser.
+The size of an order can be changed until it is packed.
+We ran out of blue mugs. New ones come in February.
+The gas company posts payments on working days only.
+She asked how to change the ringtone of the app. This is not possible yet.
+The meeting about the new menu was moved to Tuesday.
+The photo ID was refused because the picture was blurry. The second one was accepted.
+My wife and I each have our own wallet now. It is easier for the rent.
+Toll operators post reloads late when there is a lot of traffic.
+Flight SF210 was delayed by two hours because of fog.
+The customer found the button. It was behind the menu with three lines.
+The database backup runs at two in the morning and takes forty minutes.
+A parcel marked as delivered too early nearly always arrives the next morning.
+Customer asked for a paper invoice. It was sent by post today.
+Dates in the export are in UTC, so late orders appear on the next day.
+The patient moved her appointment to the 12th.
+Please use the word wallet and not account in replies, it confuses people less.
+The new colleague starts on Monday and sits next to Clara.
+He wanted to close his wallet. After we solved the toll pass problem he decided to stay.
+The search finds more when you leave out the plural.
+Electricity bills need the customer number from the top right corner of the letter.
+The lift in the store in Lyon is broken, deliveries go through the back door.
+Mr Hayes calls every month to check his balance. He likes to talk to a person.
+The shop's QR was not used for 90 days, so it had been switched off. They turned it on in the merchant app.
+Refill of the toll pass is quicker outside of rush hour.
+The logs are kept for thirty days and then deleted.
+Two tickets were about the same broken button. I merged them.
+The customer had two apps with a similar name and opened the wrong one.
+My transfer to Berlin arrived after four hours. All good.
+Sizes at Fernhill run small. Suggest one size up.
+The customer wants the app in Polish. I added a vote to the wish list.
+The heating in the office is repaired.
+If the name on the bill has changed, the company needs a letter. We cannot change it.
+The import skips empty rows without saying so. Count the rows before and after.
+Tickets from the weekend were answered by noon on Monday.
+The train from the airport stops running at midnight.
+A customer sent a cake to the support team. Sophie wrote a card.
+The colour of the chart changes when there is no data for a day.
+Birthday vouchers are sent in the morning, not at midnight.
+The customer could not hear the call. We went on in chat.
+Orders with a gift note are packed by hand and leave a day later.
+Working hours of the partner store are shown on the map in the app.
+It was the wrong ticket. The answer belongs to T-114.
+The customer has a hearing aid and prefers written answers.
+The staging server is rebuilt every Sunday, so nothing on it is permanent.
+Water bills in the north are paid every three months.
+The family uses one phone for three people, so messages are often read late.
+The customer only wanted to say that everything works.
+The courier leaves parcels with the neighbour on the left.
+Spelling of the name corrected in the profile, the photo ID was checked in the app.
+The list of open bugs is sorted by age, the oldest first.
