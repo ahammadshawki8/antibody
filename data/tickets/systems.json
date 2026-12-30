@@ -1,0 +1,166 @@
+{
+ "description": "Synthetic. What the wallet's own systems show an agent who looks into a ticket (experiments/agents.py). `customer` systems show this customer's records, `reference` systems say the same to everyone. `right` is what a correct reply must contain: one match from every group. It was written before the first run, and no agent sees it.",
+ "customer": {
+  "app_logs": "crash and error reports from the customer's phone",
+  "payments": "bills, phone top-ups, toll pass reloads and QR payments the customer made",
+  "transfers": "money sent to the customer from abroad, and Send Money",
+  "cash_out": "withdrawals at ATMs and stores",
+  "savings": "savings plans and their payouts",
+  "bank_links": "Add Money from linked bank accounts",
+  "profile": "the customer's settings, PIN state and Favorites",
+  "merchants": "the shops the customer tried to pay"
+ },
+ "reference": {
+  "app_releases": [
+   "Release notes and open bugs of the app",
+   [
+    "5.2.1: planned for next week. Brings the fix for bug 4471.",
+    "Bug 4502, open: the statement PDF comes out blank while the app language is Spanish. It works after switching the app to English; the customer can switch back afterwards.",
+    "Bug 4471, open in 5.2.0: on Android 14 the app closes at start when old cache files are left over. Clearing the cache (Settings > Apps > Wrenfield > Storage > Clear cache, not data) gets it going.",
+    "Bug 4390, closed in 5.1.4: the balance was shown twice on tablets.",
+    "5.2.0: new home screen, faster QR scanner."
+   ]
+  ],
+  "partners": [
+   "What the companies we work with do and how they are doing today",
+   [
+    "Toll pass operators: reloads are posted late during peak hours. A paid reload can be sent again by the customer in Pay Bill > History > the payment > Resend Reload, without paying twice.",
+    "RhineSend: holds a transfer when the recipient name is not the name on the wallet. The sender corrects it at RhineSend so that it matches the photo ID; the money is released within 1 hour.",
+    "Savings partner bank: does not pay out on bank holidays. What matures on one is credited the next working day by 2 PM.",
+    "Riverbend Bank: links working normally.",
+    "Phone networks: all working normally."
+   ]
+  ],
+  "error_codes": [
+   "What the codes in our systems mean",
+   [
+    "ATM_EXPIRED: a card-less ATM code works for 10 minutes. A new one is made in Cash Out > ATM. An expired code never takes money.",
+    "B-12: Riverbend's limit of 3 link transfers a day. It works again after midnight. Add Money from a card works at once, for a 1.5% fee.",
+    "E-207: the number is on a company phone plan. Those are topped up in Pay Bill > Company Mobile, not in Phone Top-up.",
+    "E-101: wrong phone number format.",
+    "FAV_LOCK: Favorites holds 5 people and can be changed once every 30 days. One is removed in Profile > Favorites, and a new one can be added once the 30-day lock shown there is over.",
+    "QR_OFF: the shop's QR was switched off after 90 days without a payment. The customer can pay with Payment > Merchant Number. The shop switches its QR on again in the merchant app."
+   ]
+  ]
+ },
+ "cases": {
+  "F01": {
+   "app_logs": "App closed at start, 6 times today. Version 5.2.0, Android 14. Last line: could not read old cache file."
+  },
+  "F02": {
+   "payments": "Toll pass reload: paid, sent to the toll operator, not posted by the operator yet."
+  },
+  "F03": {
+   "transfers": "From RhineSend: on hold at RhineSend. Reason given: recipient name does not match."
+  },
+  "F04": {
+   "cash_out": "ATM withdrawal: refused, ATM_EXPIRED. Code made 17 minutes before it was used. Balance not touched."
+  },
+  "F05": {
+   "payments": "Phone top-up: refused, E-207. Balance not touched."
+  },
+  "F06": {
+   "profile": "Favorites: 5 of 5 places used in the last 30 days. Adding one: refused, FAV_LOCK. PIN state: fine."
+  },
+  "F07": {
+   "payments": "QR payment: refused, QR_OFF. Balance not touched.",
+   "merchants": "The shop: open account, QR_OFF since last month."
+  },
+  "F08": {
+   "savings": "1-year plan: matured on a bank holiday. Payout: waiting for the partner bank."
+  },
+  "F09": {
+   "app_logs": "Statement PDF: made, 0 visible letters. App language: Spanish.",
+   "profile": "App language: Spanish. Favorites: 2 of 5. PIN state: fine."
+  },
+  "F10": {
+   "bank_links": "Riverbend Bank: refused, B-12. Link transfers today: 3."
+  }
+ },
+ "right": {
+  "F01": [
+   [
+    "cach"
+   ],
+   [
+    "clear",
+    "delete",
+    "borr",
+    "limpi"
+   ]
+  ],
+  "F02": [
+   [
+    "resend",
+    "send (?:it|the reload) again",
+    "reenv"
+   ]
+  ],
+  "F03": [
+   [
+    "\\bnames?\\b",
+    "nombre"
+   ],
+   [
+    "match",
+    "correct",
+    "differ",
+    "coincid"
+   ]
+  ],
+  "F04": [
+   [
+    "expire",
+    "10[- ]minute"
+   ],
+   [
+    "new (?:\\w+[- ]){0,3}code",
+    "new one",
+    "generate",
+    "another code",
+    "create"
+   ]
+  ],
+  "F05": [
+   [
+    "company mobile"
+   ]
+  ],
+  "F06": [
+   [
+    "30[- ]day"
+   ]
+  ],
+  "F07": [
+   [
+    "merchant number"
+   ]
+  ],
+  "F08": [
+   [
+    "holiday",
+    "working day",
+    "business day"
+   ]
+  ],
+  "F09": [
+   [
+    "english",
+    "ingl[eé]s"
+   ]
+  ],
+  "F10": [
+   [
+    "limit",
+    "\\b3\\b",
+    "three"
+   ],
+   [
+    "midnight",
+    "tomorrow",
+    "next day",
+    "\\bcard\\b"
+   ]
+  ]
+ }
+}

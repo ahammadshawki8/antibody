@@ -3614,6 +3614,18 @@ h1[tabindex="-1"]:focus {
   font-weight: 600;
   color: var(--healthy);
 }
+.race-fine {
+  display: grid;
+  gap: 6px;
+  max-width: 78ch;
+  color: var(--text-mid);
+  font-size: 15px;
+  line-height: 1.5;
+}
+/* Its place is kept from the start, so nothing moves when the race ends. */
+.race-fine p[data-on="false"] {
+  visibility: hidden;
+}
 .desk-queue {
   display: flex;
   flex-direction: column;

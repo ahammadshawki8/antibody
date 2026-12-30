@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
-import { ArmsRaceResponse as ArmsRaceShape, LabResponse as LabShape, MetricsResponse as MetricsShape } from "@antibody/contracts";
-import type { Agent, ArmsRaceResponse, Decision, ImmunityResponse, LabResponse, Memory, MetricsResponse, StoryResponse, Ticket, TraceResponse } from "@antibody/contracts";
-import { mockImmunity, mockMetrics, mockTrace } from "@antibody/contracts/mock";
+import { ArmsRaceResponse as ArmsRaceShape, LabResponse as LabShape, Theme2Row as Theme2Shape } from "@antibody/contracts";
+import type { Agent, ArmsRaceResponse, Decision, ImmunityResponse, LabResponse, Memory, StoryResponse, Theme2Row, Ticket, TraceResponse } from "@antibody/contracts";
+import { mockImmunity, mockTrace } from "@antibody/contracts/mock";
+import agentsFile from "../../../../experiments/results/agents.json";
 import racedFile from "../../../../experiments/results/arms_race.json";
 import labFile from "../../../../experiments/results/lab.json";
-import metricsFile from "../../../../experiments/results/metrics.json";
 import { usePlayback } from "./store";
 
 /**
@@ -77,11 +77,11 @@ const lab = LabShape.parse(labFile.response);
 export const useLab = (): LabResponse => lab;
 
 /**
- * First time against repeat (Theme 2). Agents that follow written rules read and think in no time, so their tokens
- * and seconds say nothing about real ones: until real agents have been measured, the told story's own are shown.
+ * First time against repeat (Theme 2), measured with real agents: an open model worked the same 40 tickets out, step
+ * by step, with shared memory and without it, in several orders (experiments/agents.py).
  */
-const metrics = metricsFile.brain === "rules" ? mockMetrics() : MetricsShape.parse(metricsFile.response);
-export const useMetrics = (): MetricsResponse => metrics;
+const repeats: { rows: Theme2Row[]; orders: number } = { rows: Theme2Shape.array().parse(agentsFile.response.theme2), orders: agentsFile.days / 2 };
+export const useRepeats = () => repeats;
 
 export const agentName = (idx: StoryIndex, id: string) => idx.agents.get(id)?.name ?? id;
 

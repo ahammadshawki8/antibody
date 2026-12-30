@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import type { Cost, IssueFamilyId } from "@antibody/contracts";
+import type { AgentRole, Cost, IssueFamilyId } from "@antibody/contracts";
 import { RoleGlyph } from "@/components/hud/AgentRail";
-import { agentName, useMetrics, useStoryIndex } from "@/lib/data";
-import { useDesk } from "@/lib/desk";
+import { useRepeats } from "@/lib/data";
 import { reducedMotion } from "@/lib/go";
 import { count } from "@/lib/plural";
 
@@ -13,21 +12,20 @@ import { count } from "@/lib/plural";
 const RACE_MS = 7000;
 const n = (v: number) => v.toLocaleString("en-US");
 const secs = (ms: number) => `${(ms / 1000).toFixed(0)} s`;
+const of = (v: { right: number; of: number }) => `${v.right} of ${v.of}`;
+/** The agents took turns, so the piece that runs a lane stands for all of them. */
+const RUNNER: AgentRole = "triage";
 
 /**
  * Theme 2, shown rather than claimed: the same problem answered twice, side by side on one clock.
- * The first agent works it out; the next one finds that fix in shared memory.
+ * The first agent works it out; the next one finds that note in shared memory. Under it stands what the comparison
+ * leaves out: the cost without any shared memory, and how many answers were right.
  */
 export function Race({ family, onFamily }: { family: IssueFamilyId | null; onFamily: (f: IssueFamilyId) => void }) {
-  const { theme2 } = useMetrics();
-  const idx = useStoryIndex();
-  const desk = useDesk();
-  const row = theme2.find((r) => r.issueFamily === family) ?? theme2[0]!;
+  const { rows, orders } = useRepeats();
+  const row = rows.find((r) => r.issueFamily === family) ?? rows[0]!;
   const [run, setRun] = useState(0);
 
-  // Who ran each side: the memory's author, and an agent that reused it.
-  const memory = [...idx.memories.values()].find((m) => m.issueFamily === row.issueFamily);
-  const repeat = desk.find((d) => d.reuse && d.reuse.memoryId === memory?.id);
   const span = Math.max(row.firstTime.latencyMs, row.repeatAvg.latencyMs);
 
   const t = useRace(`${row.issueFamily}-${run}`, span);
@@ -37,7 +35,7 @@ export function Race({ family, onFamily }: { family: IssueFamilyId | null; onFam
   return (
     <div className="race">
       <ul className="race-list" aria-label="Problems seen more than once">
-        {theme2.map((r) => (
+        {rows.map((r) => (
           <li key={r.issueFamily}>
             <button type="button" aria-pressed={r === row} onClick={() => (r === row ? setRun((v) => v + 1) : onFamily(r.issueFamily))}>
               <span>{r.title}</span>
@@ -48,8 +46,8 @@ export function Race({ family, onFamily }: { family: IssueFamilyId | null; onFam
       </ul>
 
       <section className="race-track" aria-label={`${row.title}: first time against repeat`}>
-        <Lane title="First time" who={memory ? agentName(idx, memory.authorAgentId) : ""} role={memory ? idx.agents.get(memory.authorAgentId)?.role : undefined} note="Works it out, then saves the fix" cost={row.firstTime} t={t} span={span} tone="var(--text-hi)" />
-        <Lane title="The next time" who={repeat ? agentName(idx, repeat.agentId) : ""} role={repeat ? idx.agents.get(repeat.agentId)?.role : undefined} note={`Finds ${memory ? `#${memory.id}` : "the fix"} in shared memory${row.repeats > 1 ? `. Average of ${row.repeats} repeats` : ""}`} cost={row.repeatAvg} t={t} span={span} tone="var(--healthy)" />
+        <Lane title="First time" note="Works it out, then saves a note" cost={row.firstTime} t={t} span={span} tone="var(--text-hi)" />
+        <Lane title="The next time" note={`Looks in shared memory first${row.right ? `. Average of ${row.right.repeat.of} runs` : ""}`} cost={row.repeatAvg} t={t} span={span} tone="var(--healthy)" />
         <footer className="race-foot">
           <p aria-live="polite" data-on={done}>
             {done ? (
@@ -64,22 +62,27 @@ export function Race({ family, onFamily }: { family: IssueFamilyId | null; onFam
             <RotateCcw size={13} aria-hidden /> Race again
           </button>
         </footer>
+        {row.without && row.right && (
+          <div className="race-fine">
+            <p data-on={done}>
+              With no shared memory at all, the same repeats took {secs(row.without.latencyMs)} and {n(row.without.tokens)} tokens. Right answers: {of(row.right.firstTime)} the first time, {of(row.right.repeat)} the next times, {of(row.right.without)} with no shared memory.
+            </p>
+            <p>Measured: an open AI model worked out the same 40 tickets by itself, in {orders} different orders.</p>
+          </div>
+        )}
       </section>
     </div>
   );
 }
 
-function Lane({ title, who, role, note, cost, t, span, tone }: { title: string; who: string; role?: Parameters<typeof RoleGlyph>[0]["role"]; note: string; cost: Cost; t: number; span: number; tone: string }) {
+function Lane({ title, note, cost, t, span, tone }: { title: string; note: string; cost: Cost; t: number; span: number; tone: string }) {
   const k = Math.min(1, t / cost.latencyMs);
   const steps = Math.floor(k * cost.steps + 0.001);
   return (
     <article className="lane" data-done={k >= 1} style={{ ["--tone" as string]: tone }}>
       <header>
         <h2>{title}</h2>
-        <p>
-          {role && <RoleGlyph role={role} color={tone} />}
-          {who}. {note}
-        </p>
+        <p>{note}</p>
       </header>
       <dl>
         <div>
@@ -102,11 +105,9 @@ function Lane({ title, who, role, note, cost, t, span, tone }: { title: string; 
           {Array.from({ length: cost.steps }, (_, i) => (
             <i key={i} data-on={i < steps} style={{ left: `${((i + 1) / cost.steps) * 100}%` }} />
           ))}
-          {role && (
-            <span className="lane-runner" style={{ left: `${k * 100}%` }} aria-hidden>
-              <RoleGlyph role={role} color={tone} />
-            </span>
-          )}
+          <span className="lane-runner" style={{ left: `${k * 100}%` }} aria-hidden>
+            <RoleGlyph role={RUNNER} color={tone} />
+          </span>
         </span>
         {k >= 1 && <span className="lane-end">Answered in {secs(cost.latencyMs)}</span>}
       </div>

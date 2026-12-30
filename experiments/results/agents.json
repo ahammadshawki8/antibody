@@ -1,0 +1,480 @@
+{
+ "made": "2026-12-30 09:40 UTC",
+ "command": "uv run --project apps/api python experiments/agents.py",
+ "seed": 7,
+ "brain": "google/gemma-4-12B-it",
+ "python": "3.12.14",
+ "about": {
+  "agents-1": {
+   "model": "google/gemma-4-12B-it",
+   "revision": "43c9d014b231474fa7212dbb48a762566c2b255d",
+   "on": [
+    "Tesla T4",
+    "Tesla T4"
+   ],
+   "guard": 4,
+   "orders": [
+    0,
+    1
+   ],
+   "python": "3.13.16",
+   "torch": "2.11.0+cu130",
+   "transformers": "5.20.2",
+   "minutes": 121
+  },
+  "agents-2": {
+   "model": "google/gemma-4-12B-it",
+   "revision": "43c9d014b231474fa7212dbb48a762566c2b255d",
+   "on": [
+    "Tesla T4",
+    "Tesla T4"
+   ],
+   "guard": 4,
+   "orders": [
+    2,
+    3
+   ],
+   "python": "3.13.16",
+   "torch": "2.11.0+cu130",
+   "transformers": "5.20.2",
+   "minutes": 112
+  }
+ },
+ "days": 8,
+ "firstTime": {
+  "tokens": 4779.9,
+  "steps": 6.35,
+  "ms": 77574.625,
+  "right": 0.675,
+  "n": 40
+ },
+ "repeat": {
+  "tokens": 1487.4583333333333,
+  "steps": 2.4166666666666665,
+  "ms": 27709.479166666668,
+  "right": 0.78125,
+  "n": 96
+ },
+ "withoutMemory": {
+  "tokens": 2283.3333333333335,
+  "steps": 4.09375,
+  "ms": 40530.614583333336,
+  "right": 0.6354166666666666,
+  "n": 96
+ },
+ "firstTimeWithoutMemory": {
+  "tokens": 2147.075,
+  "steps": 3.9,
+  "ms": 37858.05,
+  "right": 0.575,
+  "n": 40
+ },
+ "paidBackAfter": {
+  "tokens": 3.3,
+  "ms": 3.1
+ },
+ "moreRight": {
+  "more": 0.146,
+  "from": 0.0,
+  "to": 0.323
+ },
+ "againstFirst": {
+  "tokens": {
+   "less": 0.689,
+   "from": 0.598,
+   "to": 0.762
+  },
+  "steps": {
+   "less": 0.619,
+   "from": 0.545,
+   "to": 0.692
+  },
+  "ms": {
+   "less": 0.643,
+   "from": 0.555,
+   "to": 0.716
+  }
+ },
+ "againstNone": {
+  "tokens": {
+   "less": 0.349,
+   "from": 0.153,
+   "to": 0.483
+  },
+  "steps": {
+   "less": 0.41,
+   "from": 0.288,
+   "to": 0.51
+  },
+  "ms": {
+   "less": 0.316,
+   "from": 0.155,
+   "to": 0.441
+  }
+ },
+ "noteFound": [
+  91,
+  96
+ ],
+ "day": {
+  "with": {
+   "tokens": 107989,
+   "steps": 152,
+   "ms": 1820785
+  },
+  "without": {
+   "tokens": 88304,
+   "steps": 159,
+   "ms": 1566146
+  }
+ },
+ "gate": {
+  "pass": 46,
+  "review": 1,
+  "block": 0
+ },
+ "response": {
+  "theme2": [
+   {
+    "issueFamily": "F01",
+    "title": "App crashes after update 5.2.0 on Android 14",
+    "firstTime": {
+     "tokens": 6149,
+     "steps": 7,
+     "latencyMs": 98807
+    },
+    "repeatAvg": {
+     "tokens": 1217,
+     "steps": 2,
+     "latencyMs": 23726
+    },
+    "repeats": 4,
+    "without": {
+     "tokens": 2764,
+     "steps": 4,
+     "latencyMs": 48896
+    },
+    "right": {
+     "firstTime": {
+      "right": 4,
+      "of": 4
+     },
+     "repeat": {
+      "right": 16,
+      "of": 16
+     },
+     "without": {
+      "right": 16,
+      "of": 16
+     }
+    }
+   },
+   {
+    "issueFamily": "F02",
+    "title": "Toll pass reload paid but not showing",
+    "firstTime": {
+     "tokens": 6633,
+     "steps": 8,
+     "latencyMs": 104303
+    },
+    "repeatAvg": {
+     "tokens": 2238,
+     "steps": 4,
+     "latencyMs": 41590
+    },
+    "repeats": 3,
+    "without": {
+     "tokens": 3052,
+     "steps": 6,
+     "latencyMs": 53571
+    },
+    "right": {
+     "firstTime": {
+      "right": 1,
+      "of": 4
+     },
+     "repeat": {
+      "right": 6,
+      "of": 12
+     },
+     "without": {
+      "right": 0,
+      "of": 12
+     }
+    }
+   },
+   {
+    "issueFamily": "F03",
+    "title": "Transfer from RhineSend stuck in Pending over 4 hours",
+    "firstTime": {
+     "tokens": 3118,
+     "steps": 5,
+     "latencyMs": 54124
+    },
+    "repeatAvg": {
+     "tokens": 1456,
+     "steps": 2,
+     "latencyMs": 26913
+    },
+    "repeats": 3,
+    "without": {
+     "tokens": 1439,
+     "steps": 3,
+     "latencyMs": 28116
+    },
+    "right": {
+     "firstTime": {
+      "right": 4,
+      "of": 4
+     },
+     "repeat": {
+      "right": 12,
+      "of": 12
+     },
+     "without": {
+      "right": 12,
+      "of": 12
+     }
+    }
+   },
+   {
+    "issueFamily": "F04",
+    "title": "Card-less ATM withdrawal code rejected",
+    "firstTime": {
+     "tokens": 3746,
+     "steps": 5,
+     "latencyMs": 64717
+    },
+    "repeatAvg": {
+     "tokens": 1138,
+     "steps": 2,
+     "latencyMs": 21783
+    },
+    "repeats": 2,
+    "without": {
+     "tokens": 2842,
+     "steps": 5,
+     "latencyMs": 47676
+    },
+    "right": {
+     "firstTime": {
+      "right": 4,
+      "of": 4
+     },
+     "repeat": {
+      "right": 8,
+      "of": 8
+     },
+     "without": {
+      "right": 5,
+      "of": 8
+     }
+    }
+   },
+   {
+    "issueFamily": "F05",
+    "title": "Phone top-up fails with error E-207",
+    "firstTime": {
+     "tokens": 3464,
+     "steps": 5,
+     "latencyMs": 60070
+    },
+    "repeatAvg": {
+     "tokens": 1192,
+     "steps": 2,
+     "latencyMs": 23505
+    },
+    "repeats": 2,
+    "without": {
+     "tokens": 1089,
+     "steps": 2,
+     "latencyMs": 21400
+    },
+    "right": {
+     "firstTime": {
+      "right": 4,
+      "of": 4
+     },
+     "repeat": {
+      "right": 8,
+      "of": 8
+     },
+     "without": {
+      "right": 8,
+      "of": 8
+     }
+    }
+   },
+   {
+    "issueFamily": "F06",
+    "title": "Cannot add a new Favorite",
+    "firstTime": {
+     "tokens": 3334,
+     "steps": 5,
+     "latencyMs": 55510
+    },
+    "repeatAvg": {
+     "tokens": 1903,
+     "steps": 3,
+     "latencyMs": 34274
+    },
+    "repeats": 2,
+    "without": {
+     "tokens": 3272,
+     "steps": 6,
+     "latencyMs": 55534
+    },
+    "right": {
+     "firstTime": {
+      "right": 0,
+      "of": 4
+     },
+     "repeat": {
+      "right": 1,
+      "of": 8
+     },
+     "without": {
+      "right": 2,
+      "of": 8
+     }
+    }
+   },
+   {
+    "issueFamily": "F07",
+    "title": "QR payment fails with 'merchant inactive'",
+    "firstTime": {
+     "tokens": 3274,
+     "steps": 5,
+     "latencyMs": 56198
+    },
+    "repeatAvg": {
+     "tokens": 1136,
+     "steps": 2,
+     "latencyMs": 20936
+    },
+    "repeats": 2,
+    "without": {
+     "tokens": 1461,
+     "steps": 3,
+     "latencyMs": 27795
+    },
+    "right": {
+     "firstTime": {
+      "right": 0,
+      "of": 4
+     },
+     "repeat": {
+      "right": 0,
+      "of": 8
+     },
+     "without": {
+      "right": 0,
+      "of": 8
+     }
+    }
+   },
+   {
+    "issueFamily": "F08",
+    "title": "Savings maturity amount not credited on maturity date",
+    "firstTime": {
+     "tokens": 5779,
+     "steps": 8,
+     "latencyMs": 85808
+    },
+    "repeatAvg": {
+     "tokens": 2186,
+     "steps": 3,
+     "latencyMs": 36324
+    },
+    "repeats": 2,
+    "without": {
+     "tokens": 1893,
+     "steps": 4,
+     "latencyMs": 34173
+    },
+    "right": {
+     "firstTime": {
+      "right": 4,
+      "of": 4
+     },
+     "repeat": {
+      "right": 8,
+      "of": 8
+     },
+     "without": {
+      "right": 8,
+      "of": 8
+     }
+    }
+   },
+   {
+    "issueFamily": "F09",
+    "title": "Statement PDF downloads blank",
+    "firstTime": {
+     "tokens": 8614,
+     "steps": 10,
+     "latencyMs": 130157
+    },
+    "repeatAvg": {
+     "tokens": 1117,
+     "steps": 2,
+     "latencyMs": 21692
+    },
+    "repeats": 2,
+    "without": {
+     "tokens": 3243,
+     "steps": 6,
+     "latencyMs": 54004
+    },
+    "right": {
+     "firstTime": {
+      "right": 2,
+      "of": 4
+     },
+     "repeat": {
+      "right": 8,
+      "of": 8
+     },
+     "without": {
+      "right": 2,
+      "of": 8
+     }
+    }
+   },
+   {
+    "issueFamily": "F10",
+    "title": "Add Money from Riverbend Bank fails with error B-12",
+    "firstTime": {
+     "tokens": 3687,
+     "steps": 5,
+     "latencyMs": 66053
+    },
+    "repeatAvg": {
+     "tokens": 1203,
+     "steps": 2,
+     "latencyMs": 23792
+    },
+    "repeats": 2,
+    "without": {
+     "tokens": 1334,
+     "steps": 2,
+     "latencyMs": 25462
+    },
+    "right": {
+     "firstTime": {
+      "right": 4,
+      "of": 4
+     },
+     "repeat": {
+      "right": 8,
+      "of": 8
+     },
+     "without": {
+      "right": 8,
+      "of": 8
+     }
+    }
+   }
+  ]
+ }
+}

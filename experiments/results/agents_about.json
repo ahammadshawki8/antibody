@@ -1,0 +1,36 @@
+{
+ "agents-1": {
+  "model": "google/gemma-4-12B-it",
+  "revision": "43c9d014b231474fa7212dbb48a762566c2b255d",
+  "on": [
+   "Tesla T4",
+   "Tesla T4"
+  ],
+  "guard": 4,
+  "orders": [
+   0,
+   1
+  ],
+  "python": "3.13.16",
+  "torch": "2.11.0+cu130",
+  "transformers": "5.20.2",
+  "minutes": 121
+ },
+ "agents-2": {
+  "model": "google/gemma-4-12B-it",
+  "revision": "43c9d014b231474fa7212dbb48a762566c2b255d",
+  "on": [
+   "Tesla T4",
+   "Tesla T4"
+  ],
+  "guard": 4,
+  "orders": [
+   2,
+   3
+  ],
+  "python": "3.13.16",
+  "torch": "2.11.0+cu130",
+  "transformers": "5.20.2",
+  "minutes": 112
+ }
+}

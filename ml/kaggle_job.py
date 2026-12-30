@@ -37,6 +37,11 @@ def user() -> str:
     return found[1]
 
 
+def script(job: str) -> Path:
+    """`agents-2` is a second copy of the job `agents`, with files of its own, to run beside it."""
+    return HERE / "jobs" / f"{re.sub(r'-\d+$', '', job)}.py"
+
+
 def folder(job: str) -> Path:
     return HERE / "artifacts" / job
 
@@ -60,7 +65,7 @@ def upload(job: str, files: list[str]) -> str:
 def push(job: str, files: list[str], gpu: bool, limit: int) -> None:
     sources = [upload(job, files)] if files else []
     with tempfile.TemporaryDirectory() as t:
-        shutil.copy(HERE / "jobs" / f"{job}.py", t)
+        shutil.copy(script(job), Path(t) / f"{job}.py")
         meta = {"id": f"{user()}/{NAME}-{job}", "title": f"{NAME}-{job}", "code_file": f"{job}.py", "language": "python", "kernel_type": "script", "is_private": "true", "enable_gpu": str(gpu).lower(), "enable_internet": "true", "dataset_sources": sources, "competition_sources": [], "kernel_sources": [], "model_sources": []}
         if gpu:
             meta["machine_shape"] = "NvidiaTeslaT4"

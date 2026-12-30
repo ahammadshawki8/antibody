@@ -153,12 +153,16 @@ export const LabResponse = z.object({
   versions: z.array(ModelVersion),
 });
 
+const RightOf = z.object({ right: z.number().int(), of: z.number().int() });
 export const Theme2Row = z.object({
   issueFamily: IssueFamilyId,
   title: z.string(),
   firstTime: Cost,
   repeatAvg: Cost,
   repeats: z.number().int(),
+  /** Only when real agents were measured: the same repeats without shared memory, and how many answers were right. */
+  without: Cost.optional(),
+  right: z.object({ firstTime: RightOf, repeat: RightOf, without: RightOf }).optional(),
 });
 
 export const MetricsResponse = z.object({

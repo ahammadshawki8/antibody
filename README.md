@@ -71,7 +71,7 @@ Choose **Your system** in the web app to watch it. To have the red campaign and 
 NEXT_PUBLIC_DATA_SOURCE=api
 NEXT_PUBLIC_API_URL=http://localhost:8787
 ```
-The guided tours are a written story and stay the same in both modes. The Arms Race and the Lab always show the measured results in `experiments/results/`.
+The guided tours are a written story and stay the same in both modes. The Arms Race, the Lab and the Desk's "First time vs repeat" always show the measured results in `experiments/results/`.
 
 The server for the open internet gives every visitor a room of their own (`apps/api/antibody_api/hosted.py`). To try it here, add `NEXT_PUBLIC_ROOMS=1` to `.env.local` and run:
 ```
@@ -83,10 +83,11 @@ or build it as it is hosted: `docker build -t antibody-host .` The steps to depl
 Every script saves its result, seed and date in `experiments/results/`.
 ```
 uv run --project apps/api python experiments/arms_race.py       # attack success over 20 rounds, with and without Antibody
-uv run --project apps/api python experiments/metrics.py         # first time against repeat, and what the gate costs
+uv run --project apps/api python experiments/agents.py          # first time against repeat, with real agents: scores the saved runs
+uv run --project apps/api python experiments/metrics.py         # the same with agents that follow rules, and what the gate costs
 uv run --project apps/api python experiments/consolidation.py   # the desk before and after its notes are tidied
 ```
-Without `ANTHROPIC_API_KEY` the agents follow written rules, and each result file says so.
+In `agents.py` an open model (Gemma 4 12B) works every ticket out by itself. The runs were made on Kaggle's free graphics cards and are saved; the top of the script says how to make them again. In the others the agents follow written rules unless `ANTHROPIC_API_KEY` is set, and each result file says so.
 
 ### Tests
 ```
