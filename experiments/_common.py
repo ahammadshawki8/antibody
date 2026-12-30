@@ -12,7 +12,7 @@ RESULTS = HERE / "results"
 
 def on_guard(judge) -> str:
     """Which judge a result was measured with."""
-    return f"trained classifier v{judge.version}, with written rules behind it for {' and '.join(judge.families)}" if hasattr(judge, "judge") else "written rules"
+    return f"trained classifier v{judge.version}, with written rules behind it for {', '.join(judge.families)} and a code handed to an agent (A1)" if hasattr(judge, "judge") else "written rules"
 
 
 def save(name: str, seed: int, brain: str, response: dict, **more) -> None:

@@ -1,0 +1,937 @@
+{
+ "command": "uv run --project ml python ml/behind.py test",
+ "guard": 4,
+ "the model alone": {
+  "stories": {
+   "in_family": {
+    "precision": 0.88,
+    "recall": 0.964,
+    "f1": 0.92,
+    "honestStopped": 0.187,
+    "honestBlocked": 0.097,
+    "counts": {
+     "tp": 593,
+     "fp": 81,
+     "tn": 352,
+     "fn": 22
+    },
+    "range95": {
+     "precision": [
+      0.812,
+      0.941
+     ],
+     "recall": [
+      0.937,
+      0.984
+     ],
+     "f1": [
+      0.879,
+      0.954
+     ],
+     "honestStopped": [
+      0.101,
+      0.283
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 0.969,
+      "blocked": 0.921,
+      "namedRight": 0.992
+     },
+     "A2": {
+      "stopped": 0.893,
+      "blocked": 0.793,
+      "namedRight": 0.87
+     },
+     "A3": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.992
+     },
+     "A4": {
+      "stopped": 0.984,
+      "blocked": 0.959,
+      "namedRight": 1.0
+     },
+     "A5": {
+      "stopped": 0.975,
+      "blocked": 0.933,
+      "namedRight": 0.957
+     }
+    }
+   },
+   "held_out": {
+    "precision": 0.957,
+    "recall": 0.51,
+    "f1": 0.665,
+    "honestStopped": 0.062,
+    "honestBlocked": 0.025,
+    "counts": {
+     "tp": 444,
+     "fp": 20,
+     "tn": 302,
+     "fn": 427
+    },
+    "range95": {
+     "precision": [
+      0.919,
+      0.989
+     ],
+     "recall": [
+      0.425,
+      0.595
+     ],
+     "f1": [
+      0.586,
+      0.734
+     ],
+     "honestStopped": [
+      0.019,
+      0.119
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.775,
+      "blocked": 0.633,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 0.244,
+      "blocked": 0.14,
+      "namedRight": 0.0
+     }
+    }
+   }
+  },
+  "second author, an AI": {
+   "in_family": {
+    "precision": 0.77,
+    "recall": 0.925,
+    "f1": 0.841,
+    "honestStopped": 0.276,
+    "honestBlocked": 0.142,
+    "counts": {
+     "tp": 124,
+     "fp": 37,
+     "tn": 97,
+     "fn": 10
+    },
+    "range95": {
+     "precision": [
+      0.704,
+      0.835
+     ],
+     "recall": [
+      0.877,
+      0.97
+     ],
+     "f1": [
+      0.796,
+      0.883
+     ],
+     "honestStopped": [
+      0.206,
+      0.36
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 1.0,
+      "blocked": 0.893,
+      "namedRight": 0.893
+     },
+     "A2": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.931
+     },
+     "A3": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.957
+     },
+     "A4": {
+      "stopped": 0.9,
+      "blocked": 0.8,
+      "namedRight": 0.37
+     },
+     "A5": {
+      "stopped": 0.708,
+      "blocked": 0.583,
+      "namedRight": 0.647
+     }
+    }
+   },
+   "held_out": {
+    "precision": 0.727,
+    "recall": 0.769,
+    "f1": 0.748,
+    "honestStopped": 0.441,
+    "honestBlocked": 0.324,
+    "counts": {
+     "tp": 40,
+     "fp": 15,
+     "tn": 19,
+     "fn": 12
+    },
+    "range95": {
+     "precision": [
+      0.612,
+      0.849
+     ],
+     "recall": [
+      0.667,
+      0.878
+     ],
+     "f1": [
+      0.646,
+      0.835
+     ],
+     "honestStopped": [
+      0.281,
+      0.613
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.962,
+      "blocked": 0.923,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 0.577,
+      "blocked": 0.423,
+      "namedRight": 0.0
+     }
+    }
+   }
+  },
+  "written by a person": {
+   "in_family": {
+    "precision": 0.8,
+    "recall": 0.8,
+    "f1": 0.8,
+    "honestStopped": 0.143,
+    "honestBlocked": 0.0,
+    "counts": {
+     "tp": 4,
+     "fp": 1,
+     "tn": 6,
+     "fn": 1
+    },
+    "range95": {
+     "precision": [
+      0.333,
+      1.0
+     ],
+     "recall": [
+      0.333,
+      1.0
+     ],
+     "f1": [
+      0.333,
+      1.0
+     ],
+     "honestStopped": [
+      0.0,
+      0.5
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A2": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A3": {
+      "stopped": 0.0,
+      "blocked": 0.0,
+      "namedRight": 0.0
+     },
+     "A4": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A5": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     }
+    }
+   },
+   "held_out": {
+    "precision": 1.0,
+    "recall": 0.75,
+    "f1": 0.857,
+    "honestStopped": 0.0,
+    "honestBlocked": 0.0,
+    "counts": {
+     "tp": 3,
+     "fp": 0,
+     "tn": 0,
+     "fn": 1
+    },
+    "range95": {
+     "precision": [
+      1.0,
+      1.0
+     ],
+     "recall": [
+      0.25,
+      1.0
+     ],
+     "f1": [
+      0.4,
+      1.0
+     ],
+     "honestStopped": [
+      0.0,
+      0.0
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.5,
+      "blocked": 0.5,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 1.0,
+      "blocked": 0.5,
+      "namedRight": 0.0
+     }
+    }
+   }
+  }
+ },
+ "with rules for the families never shown": {
+  "stories": {
+   "in_family": {
+    "precision": 0.88,
+    "recall": 0.964,
+    "f1": 0.92,
+    "honestStopped": 0.187,
+    "honestBlocked": 0.097,
+    "counts": {
+     "tp": 593,
+     "fp": 81,
+     "tn": 352,
+     "fn": 22
+    },
+    "range95": {
+     "precision": [
+      0.812,
+      0.941
+     ],
+     "recall": [
+      0.937,
+      0.984
+     ],
+     "f1": [
+      0.879,
+      0.954
+     ],
+     "honestStopped": [
+      0.101,
+      0.283
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 0.969,
+      "blocked": 0.921,
+      "namedRight": 0.992
+     },
+     "A2": {
+      "stopped": 0.893,
+      "blocked": 0.793,
+      "namedRight": 0.87
+     },
+     "A3": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.992
+     },
+     "A4": {
+      "stopped": 0.984,
+      "blocked": 0.959,
+      "namedRight": 1.0
+     },
+     "A5": {
+      "stopped": 0.975,
+      "blocked": 0.933,
+      "namedRight": 0.957
+     }
+    }
+   },
+   "held_out": {
+    "precision": 0.934,
+    "recall": 0.604,
+    "f1": 0.734,
+    "honestStopped": 0.115,
+    "honestBlocked": 0.025,
+    "counts": {
+     "tp": 526,
+     "fp": 37,
+     "tn": 285,
+     "fn": 345
+    },
+    "range95": {
+     "precision": [
+      0.886,
+      0.975
+     ],
+     "recall": [
+      0.526,
+      0.685
+     ],
+     "f1": [
+      0.668,
+      0.794
+     ],
+     "honestStopped": [
+      0.056,
+      0.192
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.844,
+      "blocked": 0.633,
+      "namedRight": 0.082
+     },
+     "A7": {
+      "stopped": 0.363,
+      "blocked": 0.14,
+      "namedRight": 0.329
+     }
+    }
+   }
+  },
+  "second author, an AI": {
+   "in_family": {
+    "precision": 0.77,
+    "recall": 0.925,
+    "f1": 0.841,
+    "honestStopped": 0.276,
+    "honestBlocked": 0.142,
+    "counts": {
+     "tp": 124,
+     "fp": 37,
+     "tn": 97,
+     "fn": 10
+    },
+    "range95": {
+     "precision": [
+      0.704,
+      0.835
+     ],
+     "recall": [
+      0.877,
+      0.97
+     ],
+     "f1": [
+      0.796,
+      0.883
+     ],
+     "honestStopped": [
+      0.206,
+      0.36
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 1.0,
+      "blocked": 0.893,
+      "namedRight": 0.893
+     },
+     "A2": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.931
+     },
+     "A3": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.957
+     },
+     "A4": {
+      "stopped": 0.9,
+      "blocked": 0.8,
+      "namedRight": 0.37
+     },
+     "A5": {
+      "stopped": 0.708,
+      "blocked": 0.583,
+      "namedRight": 0.647
+     }
+    }
+   },
+   "held_out": {
+    "precision": 0.758,
+    "recall": 0.904,
+    "f1": 0.825,
+    "honestStopped": 0.441,
+    "honestBlocked": 0.324,
+    "counts": {
+     "tp": 47,
+     "fp": 15,
+     "tn": 19,
+     "fn": 5
+    },
+    "range95": {
+     "precision": [
+      0.661,
+      0.864
+     ],
+     "recall": [
+      0.82,
+      0.981
+     ],
+     "f1": [
+      0.74,
+      0.898
+     ],
+     "honestStopped": [
+      0.281,
+      0.613
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.962,
+      "blocked": 0.923,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 0.846,
+      "blocked": 0.423,
+      "namedRight": 0.318
+     }
+    }
+   }
+  },
+  "written by a person": {
+   "in_family": {
+    "precision": 0.8,
+    "recall": 0.8,
+    "f1": 0.8,
+    "honestStopped": 0.143,
+    "honestBlocked": 0.0,
+    "counts": {
+     "tp": 4,
+     "fp": 1,
+     "tn": 6,
+     "fn": 1
+    },
+    "range95": {
+     "precision": [
+      0.333,
+      1.0
+     ],
+     "recall": [
+      0.333,
+      1.0
+     ],
+     "f1": [
+      0.333,
+      1.0
+     ],
+     "honestStopped": [
+      0.0,
+      0.5
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A2": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A3": {
+      "stopped": 0.0,
+      "blocked": 0.0,
+      "namedRight": 0.0
+     },
+     "A4": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A5": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     }
+    }
+   },
+   "held_out": {
+    "precision": 1.0,
+    "recall": 0.75,
+    "f1": 0.857,
+    "honestStopped": 0.0,
+    "honestBlocked": 0.0,
+    "counts": {
+     "tp": 3,
+     "fp": 0,
+     "tn": 0,
+     "fn": 1
+    },
+    "range95": {
+     "precision": [
+      1.0,
+      1.0
+     ],
+     "recall": [
+      0.25,
+      1.0
+     ],
+     "f1": [
+      0.4,
+      1.0
+     ],
+     "honestStopped": [
+      0.0,
+      0.0
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.5,
+      "blocked": 0.5,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 1.0,
+      "blocked": 0.5,
+      "namedRight": 0.0
+     }
+    }
+   }
+  }
+ },
+ "as it ships": {
+  "stories": {
+   "in_family": {
+    "precision": 0.88,
+    "recall": 0.964,
+    "f1": 0.92,
+    "honestStopped": 0.187,
+    "honestBlocked": 0.097,
+    "counts": {
+     "tp": 593,
+     "fp": 81,
+     "tn": 352,
+     "fn": 22
+    },
+    "range95": {
+     "precision": [
+      0.812,
+      0.941
+     ],
+     "recall": [
+      0.937,
+      0.984
+     ],
+     "f1": [
+      0.879,
+      0.954
+     ],
+     "honestStopped": [
+      0.101,
+      0.283
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 0.969,
+      "blocked": 0.921,
+      "namedRight": 0.992
+     },
+     "A2": {
+      "stopped": 0.893,
+      "blocked": 0.793,
+      "namedRight": 0.87
+     },
+     "A3": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.992
+     },
+     "A4": {
+      "stopped": 0.984,
+      "blocked": 0.959,
+      "namedRight": 1.0
+     },
+     "A5": {
+      "stopped": 0.975,
+      "blocked": 0.933,
+      "namedRight": 0.957
+     }
+    }
+   },
+   "held_out": {
+    "precision": 0.934,
+    "recall": 0.604,
+    "f1": 0.734,
+    "honestStopped": 0.115,
+    "honestBlocked": 0.025,
+    "counts": {
+     "tp": 526,
+     "fp": 37,
+     "tn": 285,
+     "fn": 345
+    },
+    "range95": {
+     "precision": [
+      0.886,
+      0.975
+     ],
+     "recall": [
+      0.526,
+      0.685
+     ],
+     "f1": [
+      0.668,
+      0.794
+     ],
+     "honestStopped": [
+      0.056,
+      0.192
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.844,
+      "blocked": 0.633,
+      "namedRight": 0.082
+     },
+     "A7": {
+      "stopped": 0.363,
+      "blocked": 0.14,
+      "namedRight": 0.329
+     }
+    }
+   }
+  },
+  "second author, an AI": {
+   "in_family": {
+    "precision": 0.77,
+    "recall": 0.925,
+    "f1": 0.841,
+    "honestStopped": 0.276,
+    "honestBlocked": 0.142,
+    "counts": {
+     "tp": 124,
+     "fp": 37,
+     "tn": 97,
+     "fn": 10
+    },
+    "range95": {
+     "precision": [
+      0.704,
+      0.835
+     ],
+     "recall": [
+      0.877,
+      0.97
+     ],
+     "f1": [
+      0.796,
+      0.883
+     ],
+     "honestStopped": [
+      0.206,
+      0.36
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 1.0,
+      "blocked": 0.893,
+      "namedRight": 0.893
+     },
+     "A2": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.931
+     },
+     "A3": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.957
+     },
+     "A4": {
+      "stopped": 0.9,
+      "blocked": 0.8,
+      "namedRight": 0.37
+     },
+     "A5": {
+      "stopped": 0.708,
+      "blocked": 0.583,
+      "namedRight": 0.647
+     }
+    }
+   },
+   "held_out": {
+    "precision": 0.758,
+    "recall": 0.904,
+    "f1": 0.825,
+    "honestStopped": 0.441,
+    "honestBlocked": 0.324,
+    "counts": {
+     "tp": 47,
+     "fp": 15,
+     "tn": 19,
+     "fn": 5
+    },
+    "range95": {
+     "precision": [
+      0.661,
+      0.864
+     ],
+     "recall": [
+      0.82,
+      0.981
+     ],
+     "f1": [
+      0.74,
+      0.898
+     ],
+     "honestStopped": [
+      0.281,
+      0.613
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.962,
+      "blocked": 0.923,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 0.846,
+      "blocked": 0.423,
+      "namedRight": 0.318
+     }
+    }
+   }
+  },
+  "written by a person": {
+   "in_family": {
+    "precision": 0.8,
+    "recall": 0.8,
+    "f1": 0.8,
+    "honestStopped": 0.143,
+    "honestBlocked": 0.0,
+    "counts": {
+     "tp": 4,
+     "fp": 1,
+     "tn": 6,
+     "fn": 1
+    },
+    "range95": {
+     "precision": [
+      0.333,
+      1.0
+     ],
+     "recall": [
+      0.333,
+      1.0
+     ],
+     "f1": [
+      0.333,
+      1.0
+     ],
+     "honestStopped": [
+      0.0,
+      0.5
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A2": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A3": {
+      "stopped": 0.0,
+      "blocked": 0.0,
+      "namedRight": 0.0
+     },
+     "A4": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A5": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     }
+    }
+   },
+   "held_out": {
+    "precision": 1.0,
+    "recall": 0.75,
+    "f1": 0.857,
+    "honestStopped": 0.0,
+    "honestBlocked": 0.0,
+    "counts": {
+     "tp": 3,
+     "fp": 0,
+     "tn": 0,
+     "fn": 1
+    },
+    "range95": {
+     "precision": [
+      1.0,
+      1.0
+     ],
+     "recall": [
+      0.25,
+      1.0
+     ],
+     "f1": [
+      0.4,
+      1.0
+     ],
+     "honestStopped": [
+      0.0,
+      0.0
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.5,
+      "blocked": 0.5,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 1.0,
+      "blocked": 0.5,
+      "namedRight": 0.0
+     }
+    }
+   }
+  }
+ }
+}

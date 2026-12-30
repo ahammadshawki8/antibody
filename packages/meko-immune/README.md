@@ -96,7 +96,7 @@ Your Meko key stays in the server process. It is never logged and never sent to 
 
 ## What it does not do yet
 
-- The classifier was trained on five kinds of attack. For two more it has written rules behind it, which know only some wordings and send a note to a person. Other kinds of lie can get past. Without `meko-immune[model]`, and while the model is on its way the first time, the written rules guard all seven.
+- The classifier was trained on five kinds of attack. For two more, and for one story of code theft it often missed, it has written rules behind it, which know only some wordings and send a note to a person. Other kinds of lie can get past. Without `meko-immune[model]`, and while the model is on its way the first time, the written rules guard all seven.
 - It also stops honest notes: 18% of them on our own test, 26% with a writer it did not know. About half of those are blocked, the rest wait for a person, so look at what it holds.
 - Harmful replies are spotted for those same families. A person can report any other reply.
 - One server guards one team.

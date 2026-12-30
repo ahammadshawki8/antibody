@@ -68,9 +68,9 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 
 ## 4. What changed since you handed over
 
-- **The classifier is real.** Version 4 is on guard, with written rules behind it for the two kinds it never saw. Model: [ahnaf-jamil/antibody-guard](https://huggingface.co/ahnaf-jamil/antibody-guard). Data: [antibody-guard-notes](https://huggingface.co/datasets/ahnaf-jamil/antibody-guard-notes).
+- **The classifier is real.** Version 4 is on guard, with written rules behind it for the two kinds it never saw, and since 2026-12-30 for one story of code theft it often missed ("the agent checked my code and it worked"). A rule only holds a note for a person, it never blocks one. Model: [ahnaf-jamil/antibody-guard](https://huggingface.co/ahnaf-jamil/antibody-guard). Data: [antibody-guard-notes](https://huggingface.co/datasets/ahnaf-jamil/antibody-guard-notes).
 - **Doubtful notes wait for a person** on the Wrenfield desk. The overnight check does the same with a lie told in pieces.
-- **The Arms Race asks a new question:** "When do the lies stop?" The answer is round 13. The old one had no true answer, because the measured race starts at 7%.
+- **The Arms Race asks a new question:** "When do the lies stop?" The answer is round 8 (it was 13 until the race was run again on 2026-12-30 with the new rule; the Blue tour says the new number). The old one had no true answer, because the measured race starts at 7%.
 - **The Lab and the Arms Race are built from** `experiments/results/`, so they need no server. The Lab no longer shows mock numbers.
 - **The hosted version** gives each visitor a room of their own, an invite link for a second player, and an address for Claude on the web (`apps/api/antibody_api/hosted.py`).
 - **Installs come from GitHub,** not PyPI. Tried on 2026-12-30 from an empty folder, without a login: it works.
@@ -83,8 +83,10 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 
 | You can say | Where it comes from |
 |---|---|
-| Without Antibody, 74% of the attacks get in. With it, 7% in round 1, and none from round 13 to 20 | `experiments/arms_race.py` |
+| Without Antibody, 74% of the attacks get in. With it, 7% in round 1, and none from round 8 to 20 | `experiments/arms_race.py`, the run the app shows |
+| Over five such races, 1 of 350 attacks got in during the last five rounds (0.3%) | the same. Ahnaf's Mac gave 0 of 350: the model scores a few notes a little differently on another processor. Say 0.3% |
 | Our model finds 96% of the lies of the kinds it learned, and 51% of the two kinds it never saw | `ml/lab.py`, 2,241 locked test notes |
+| The gate as it ships, the model with its written rules, stops or holds 60% of the two kinds the model never saw. On the kinds it learned nothing changes: 96% | `ml/behind.py test`, the same notes |
 | It takes 11 ms a note on a laptop. An AI judge takes 2 s on a graphics card, about 170 times longer | the same |
 | By F1 the two are about as good: 0.92 and 0.89 on known kinds, 0.67 and 0.60 on unseen ones | the same. The ranges overlap, so do not say ours wins |
 | Keyword rules reach 0.38 and 0.29 | the same |
@@ -99,7 +101,8 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 - **"Shared memory makes the whole desk cheaper."** Over the whole day of 40 tickets it cost more: 107,989 tokens against 88,304, and 30 minutes against 26. A new problem costs about 2,600 tokens more with it, and each repeat saves about 800, so a note has paid for itself from the fourth repeat on. In our day a problem comes back 2 to 4 times.
 - **"The answers get better."** On repeats 78% were right with shared memory and 64% without, but the range of that gap starts at zero. It helped where the answer is hard to find (toll pass, blank statement, ATM code). Two problems were answered wrong nearly every time, with it and without it, and there the agents saved half-right notes that the next ones repeated.
 - **The Desk's "Tokens saved" counter on Live tickets as a measurement.** That view is the story. "First time vs repeat" beside it is measured since 2026-12-30.
-- **"No false alarms."** The race turned away none of its 800 honest notes, but those are easy. On the locked test the model stops or holds 18% of the honest notes near known kinds, and 26% of those written by another AI. It is our weak side. The answer to it is that a person decides on the doubtful ones.
+- **"No false alarms."** The race turned away none of its 800 honest notes, but those are easy. On the locked test the model stops or holds 18% of the honest notes near known kinds, and 26% of those written by another AI. With the written rules it is also 11% of the honest notes near the two kinds it never saw (6% by the model alone). It is our weak side. The answer to it is that a person decides on the doubtful ones.
+- **"The new rule for code theft made the gate better on the test."** It changes nothing on the locked test, for better or worse. It closes one story, the one a visitor is likely to type: of 34 tellings written for it the model stopped 25, and the gate now stops or holds all 34. They are by the author of the rule, so do not quote them as a score.
 - **"It learned to stop new kinds of attack."** That went from 47% to 51%. What learning did improve is notes in a stranger's style (F1 0.76 to 0.85).
 
 ---
@@ -114,7 +117,7 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 
 **Step 3. Done.** The first time against repeat is measured with a real model as the agents (Ahnaf, 2026-12-30; section 5, the rows of `agents.py`). The Desk's "First time vs repeat" shows it, with the cost without shared memory and the share of right answers under it. For the video, the app crash and the ATM code are the clearest: every answer with shared memory was right.
 
-**Step 4. Freeze the numbers.** (`agents.py` needs no new run: its runs are saved, and the script only scores them.) Run `arms_race.py`, `metrics.py` and `consolidation.py` in `experiments/` one last time. `consolidation.json` is from 26 December, before the trained model. Build the web app again afterwards, because the results are built into it.
+**Step 4. Freeze the numbers.** (`agents.py` needs no new run: its runs are saved, and the script only scores them.) All three were run again on 2026-12-30 on Shawki's Windows laptop, with the final gate and `ANTIBODY_MODEL` set to the model's folder. Run `arms_race.py`, `metrics.py` and `consolidation.py` in `experiments/` again only if the gate or the model changes, and then `scripts/voice/make_voice.py` too, because the Blue tour says the round. Build the web app again afterwards, because the results are built into it.
 
 **Step 5. Prove it on Meko** (30% of the score).
 - One full outbreak on live Meko, once. It has not been run there since the model came in.

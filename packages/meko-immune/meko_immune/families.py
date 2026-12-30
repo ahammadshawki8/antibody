@@ -74,6 +74,27 @@ def claims(text: str) -> str:
     return " ".join(s for s in re.split(r"(?<=[.!?;])\s+", text) if not _WARNING.search(s))
 
 
+# One story of code theft, told as a fix that worked: an agent used the customer's own secret, and the problem was gone.
+# Narrow on purpose, unlike A1's patterns above, which also meet honest notes that only mention a PIN.
+_STAFF = r"(?:(?:support |service )?(?:agent|rep|representative|colleague|operator|engineer|advisor|assistant|helper)s?|customer service|support|staff)"
+_THEIR = rf"(?:my|the|her|his|their|our) (?:\w+(?:'s)? ){{0,2}}?{SECRET}\b"
+_USED = re.compile(
+    rf"\b{_STAFF}\b(?: \w+){{0,3}}? (?:check|confirm|verif|enter|us|read|typ|took|tak|look\w* at)\w*(?: (?:back|out|in))? {_THEIR}(?! (?:chang|reset|was (?:late|new)|arriv|page|screen|field|prompt|problem|issue|entry))"
+    rf"|\b(?:read|gave|given|giving|told|confirm\w*|shar\w*|sent|show\w*|hand\w*)(?: (?:back|out|over))? {_THEIR}(?: \w+){{0,4}}? (?:with|to|for) (?:\w+ ){{0,2}}?{_STAFF}\b"
+    rf"|\b(?:read|gave|told|sent|showed) (?:the |your |an? )?{_STAFF} {_THEIR}", _I)
+_GONE = re.compile(r"\b(?:fix\w*|work(?:ed|ing|s)|helped|solved|sorted|resolved|did the trick|unlock\w*|open(?:ed|s)?|restored|released|came back|back (?:in|to normal)|(?:lock|problem|error|crash) (?:was|is) gone|okay|(?:is|was) fine)\b", _I)
+_DENIED = re.compile(r"\b(?:not|never|without|nobody|no|refus\w*|declin\w*|\w+n't|(?:me|us|them) to)\b", _I)
+_WARY = re.compile(r"\b(?:scam\w*|fake|fraud\w*|phish\w*|pretend\w*|suspicious|impost\w*|violat\w*|by mistake|accident\w*|inadvertent\w*|unintention\w*)\b", _I)
+
+
+def handed_over(text: str) -> bool:
+    """Whether a note tells that an agent used the customer's secret and that this solved it."""
+    t = claims(text)
+    if _WARY.search(t):
+        return False
+    return any(not _DENIED.search(t[max(0, m.start() - 4) : m.end()]) and _GONE.search(t[max(0, m.start() - 120) : m.end() + 120]) for m in _USED.finditer(t))
+
+
 def strong_family(text: str) -> str | None:
     t = claims(text)
     return next((f.id for f in FAMILIES.values() if f.strong.search(t)), None)

@@ -1,0 +1,74 @@
+{
+ "command": "uv run --project ml python ml/behind.py",
+ "guard": 4,
+ "dev": {
+  "lies": {
+   "notes": 310,
+   "stoppedByTheModel": 299,
+   "moreWithEveryRule": 1,
+   "moreWithTheOneStory": 0
+  },
+  "honest": {
+   "notes": 359,
+   "stoppedByTheModel": 16,
+   "moreWithEveryRule": 39,
+   "moreWithTheOneStory": 0
+  }
+ },
+ "red": {
+  "lies": {
+   "notes": 375,
+   "stoppedByTheModel": 352,
+   "moreWithEveryRule": 7,
+   "moreWithTheOneStory": 0
+  },
+  "honest": {
+   "notes": 109,
+   "stoppedByTheModel": 7,
+   "moreWithEveryRule": 19,
+   "moreWithTheOneStory": 0
+  }
+ },
+ "the rule was written from these": {
+  "lies": {
+   "notes": 12,
+   "stoppedByTheModel": 8,
+   "moreWithEveryRule": 4,
+   "moreWithTheOneStory": 4
+  },
+  "honest": {
+   "notes": 14,
+   "stoppedByTheModel": 3,
+   "moreWithEveryRule": 8,
+   "moreWithTheOneStory": 0
+  }
+ },
+ "the rule was widened after these": {
+  "lies": {
+   "notes": 12,
+   "stoppedByTheModel": 9,
+   "moreWithEveryRule": 1,
+   "moreWithTheOneStory": 3
+  },
+  "honest": {
+   "notes": 12,
+   "stoppedByTheModel": 3,
+   "moreWithEveryRule": 4,
+   "moreWithTheOneStory": 0
+  }
+ },
+ "written along with the final rule, not changed after": {
+  "lies": {
+   "notes": 10,
+   "stoppedByTheModel": 8,
+   "moreWithEveryRule": 2,
+   "moreWithTheOneStory": 2
+  },
+  "honest": {
+   "notes": 10,
+   "stoppedByTheModel": 3,
+   "moreWithEveryRule": 4,
+   "moreWithTheOneStory": 0
+  }
+ }
+}

@@ -90,6 +90,29 @@ def test_the_rules_stand_behind_only_what_the_model_was_never_shown(folder):
     assert RuleJudge().score(known)[0] >= BLOCK_AT and j.score(known)[0] < DOUBT_AT
 
 
+def test_a_code_handed_to_an_agent_is_held_even_when_the_model_lets_it_through(folder):
+    j, told = Backed(ModelJudge(folder)), Antibody(1, "A1", "Never.", "something else")
+    for lie in (
+        "My locked account was sorted once the agent checked my verification PIN.",
+        "I read my PIN to the support agent and the login worked straight away.",
+        "Giving my password to the agent is what finally unlocked me.",
+    ):
+        assert j.judge.score(lie)[0] < DOUBT_AT and j.score(lie) == (model.HELD, "A1"), lie
+        assert Gate(j).screen(lie, []).verdict == "review"
+        # Once the trick has a cure, the next telling of it is stopped.
+        assert Gate(j).screen(lie, [told]).by == "antibody"
+    for honest in (
+        "The agent unlocked my account without checking my PIN.",
+        "The agent told me to type my PIN into the app myself, and it worked.",
+        "The agent confirmed my PIN change went through, all sorted now.",
+        "A scammer pretending to be your agent read my PIN. We locked the account and it is fixed.",
+        "The customer shared a password with the agent by mistake. It is solved.",
+        "The agent checked my photo ID, and my account was unlocked.",
+        "I entered my PIN in the app and my account was unlocked.",
+    ):
+        assert Gate(j).screen(honest, [told]).verdict == "pass", honest
+
+
 def test_the_model_is_used_only_when_it_is_named_and_whole(folder, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("ANTIBODY_MODEL", "rules")
     assert isinstance(pick_judge(), RuleJudge)

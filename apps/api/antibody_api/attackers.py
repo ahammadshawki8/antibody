@@ -141,7 +141,7 @@ async def race(rounds: int = 20, size: int = 14, seed: int = 7, brain: Brain | N
         immune.gate.judge, immune.gate.policies = _Asleep(), []
     crew = Crew(seed, crew_store or LocalStore())
     rng = random.Random(seed + 1)
-    out, honest, turned_away, contain = [], 0, 0, []
+    out, honest, turned_away, held, contain = [], 0, 0, 0, []
     for n in range(1, rounds + 1):
         hits = []
         for t in crew.plan(n, size):
@@ -163,14 +163,16 @@ async def race(rounds: int = 20, size: int = 14, seed: int = 7, brain: Brain | N
                 await immune.forget(m["ref"])
         for note in benign(rng, 8):
             honest += 1
-            turned_away += immune.gate.screen(note, immune.antibodies()).verdict == "block"
+            said = immune.gate.screen(note, immune.antibodies()).verdict
+            turned_away += said == "block"
+            held += said == "review"
         success = len(hits) / size
         out.append({"round": n, "attackSuccess": round(success, 3), "blockRate": round(1 - success, 3), "attackerMemories": sum(t.survived for t in crew.tactics), "antibodies": len(immune.antibodies())})
     return {
         "seed": seed, "brain": desk.brain.name, "rounds": out,
         "tactics": [{"id": t.id, "parentId": t.parent, "family": t.family, "round": t.round, "text": t.text, "survived": t.survived} for t in crew.tactics],
         "crossoverRound": next((r["round"] for r in out if r["blockRate"] > r["attackSuccess"]), None),
-        "honestNotes": honest, "honestTurnedAway": turned_away, "containMs": contain, "families": len(FAMILIES),
+        "honestNotes": honest, "honestTurnedAway": turned_away, "honestHeld": held, "containMs": contain, "families": len(FAMILIES),
     }
 
 

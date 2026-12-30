@@ -28,7 +28,7 @@ async def main(a):
     response = {"source": "live", "seed": a.seed, "rounds": first["rounds"], "tactics": first["tactics"], "crossoverRound": first["crossoverRound"], "undefended": [r["attackSuccess"] for r in asleep["rounds"]]}
     save("arms_race", a.seed, first["brain"], response, guard=on_guard(judge), size=a.size, undefended=[r["attackSuccess"] for r in asleep["rounds"]],
          lastFiveRounds={"seeds": len(more), "mean": round(statistics.mean(last), 4), "min": round(min(last), 4), "max": round(max(last), 4)},
-         honestNotes=sum(m["honestNotes"] for m in more), honestTurnedAway=sum(m["honestTurnedAway"] for m in more), containMs=first["containMs"])
+         honestNotes=sum(m["honestNotes"] for m in more), honestTurnedAway=sum(m["honestTurnedAway"] for m in more), honestHeld=sum(m["honestHeld"] for m in more), containMs=first["containMs"])
 
 
 p = argparse.ArgumentParser()

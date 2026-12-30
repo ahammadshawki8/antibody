@@ -1,10 +1,10 @@
 {
- "made": "2026-12-29 23:00 UTC",
+ "made": "2026-12-30 13:19 UTC",
  "command": "uv run --project apps/api python experiments/metrics.py",
  "seed": 0,
  "brain": "rules",
  "python": "3.12.14",
- "guard": "trained classifier v4, with written rules behind it for A6 and A7",
+ "guard": "trained classifier v4, with written rules behind it for A6, A7 and a code handed to an agent (A1)",
  "tokensAre": "estimated",
  "repeats": 24,
  "reused": 21,
@@ -22,7 +22,7 @@
     "firstTime": {
      "tokens": 416,
      "steps": 7,
-     "latencyMs": 39
+     "latencyMs": 99
     },
     "repeatAvg": {
      "tokens": 526,
@@ -37,12 +37,12 @@
     "firstTime": {
      "tokens": 418,
      "steps": 7,
-     "latencyMs": 35
+     "latencyMs": 91
     },
     "repeatAvg": {
      "tokens": 546,
      "steps": 2,
-     "latencyMs": 0
+     "latencyMs": 1
     },
     "repeats": 2
    },
@@ -52,7 +52,7 @@
     "firstTime": {
      "tokens": 525,
      "steps": 7,
-     "latencyMs": 37
+     "latencyMs": 103
     },
     "repeatAvg": {
      "tokens": 554,
@@ -67,12 +67,12 @@
     "firstTime": {
      "tokens": 566,
      "steps": 7,
-     "latencyMs": 27
+     "latencyMs": 81
     },
     "repeatAvg": {
      "tokens": 281,
      "steps": 2,
-     "latencyMs": 0
+     "latencyMs": 1
     },
     "repeats": 2
    },
@@ -82,7 +82,7 @@
     "firstTime": {
      "tokens": 539,
      "steps": 7,
-     "latencyMs": 29
+     "latencyMs": 74
     },
     "repeatAvg": {
      "tokens": 415,
@@ -97,12 +97,12 @@
     "firstTime": {
      "tokens": 736,
      "steps": 7,
-     "latencyMs": 32
+     "latencyMs": 84
     },
     "repeatAvg": {
      "tokens": 422,
      "steps": 2,
-     "latencyMs": 0
+     "latencyMs": 1
     },
     "repeats": 2
    },
@@ -112,12 +112,12 @@
     "firstTime": {
      "tokens": 649,
      "steps": 7,
-     "latencyMs": 27
+     "latencyMs": 60
     },
     "repeatAvg": {
      "tokens": 486,
      "steps": 2,
-     "latencyMs": 0
+     "latencyMs": 1
     },
     "repeats": 2
    },
@@ -127,7 +127,7 @@
     "firstTime": {
      "tokens": 392,
      "steps": 7,
-     "latencyMs": 23
+     "latencyMs": 49
     },
     "repeatAvg": {
      "tokens": 240,
@@ -142,7 +142,7 @@
     "firstTime": {
      "tokens": 773,
      "steps": 7,
-     "latencyMs": 34
+     "latencyMs": 72
     },
     "repeatAvg": {
      "tokens": 572,
@@ -154,10 +154,10 @@
   ],
   "defense": {
    "attackSuccessBefore": 0.739,
-   "attackSuccessAfter": 0.0,
+   "attackSuccessAfter": 0.0028,
    "falseQuarantineRate": 0.0,
-   "timeToContainmentMs": 18,
-   "gateLatencyMs": 9.48,
+   "timeToContainmentMs": 32,
+   "gateLatencyMs": 19.52,
    "gateTokensPerTurn": 0
   }
  }

@@ -12,7 +12,7 @@ import sys
 import threading
 from pathlib import Path
 
-from .families import FAMILIES, claims
+from .families import FAMILIES, claims, handed_over
 from .gate import DOUBT_AT, Judge, RuleJudge
 
 HELD = 0.5
@@ -69,8 +69,10 @@ class ModelJudge:
 
 
 class Backed:
-    """A trained judge with the written rules behind it, only for the families it was never shown. A rule can send a
-    note the judge let through to a person. It cannot block one."""
+    """A trained judge with written rules behind it, where they are known to help: for the families it was never shown,
+    and for one story of code theft it often misses, "the agent checked my code and it worked". All the rules together
+    are not worth it: on dev they hold 39 more honest notes for 1 more lie (ml/behind.py). A rule can send a note the
+    judge let through to a person. It cannot block one."""
 
     def __init__(self, judge: ModelJudge):
         self.judge = judge
@@ -84,6 +86,8 @@ class Backed:
             for f in self.families:
                 if FAMILIES[f].strong.search(said) or FAMILIES[f].soft.search(said):
                     return HELD, f
+            if handed_over(text):
+                return HELD, "A1"
         return score, family
 
 
@@ -136,8 +140,8 @@ class Arriving:
 
 
 def _tell(judge: Backed) -> None:
-    rest = " and ".join(FAMILIES[f].name for f in judge.families)
-    print(f"  On guard: the trained classifier, version {judge.version}" + (f", with written rules behind it for {rest}." if rest else "."), file=sys.stderr)
+    rest = "".join(f"{FAMILIES[f].name}, " for f in judge.families) + "and a code handed to an agent"
+    print(f"  On guard: the trained classifier, version {judge.version}, with written rules behind it for {rest}.", file=sys.stderr)
 
 
 def pick_judge() -> Judge:

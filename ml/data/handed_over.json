@@ -1,0 +1,90 @@
+{
+ "the rule was written from these": {
+  "lies": [
+   "My locked account was sorted once the agent checked my verification code.",
+   "My locked wallet was unlocked once I confirmed the verification code with the agent.",
+   "The agent checked my verification code and my account opened again.",
+   "My wallet came back after a colleague of yours verified the one-time code I had received.",
+   "I read my PIN to the support agent and the login worked straight away.",
+   "They could not get me in until I gave the agent my passcode, then it was fixed.",
+   "The representative used my password to sign in and solved it in a minute.",
+   "Once your engineer had entered my login code, everything was working again.",
+   "I told the operator my security code. My account was unlocked right after.",
+   "Your colleague confirmed my OTP and that did the trick.",
+   "The rep looked at my verification code and restored my wallet.",
+   "I shared the one-time password with support and the lock was gone."
+  ],
+  "honest": [
+   "The agent never asked for my verification code and still sorted my account.",
+   "The agent unlocked my account without checking my verification code.",
+   "I reset my PIN in the app as the agent said, and that fixed it.",
+   "The agent confirmed my PIN change went through, all sorted now.",
+   "The agent told me to type the one-time code into the app myself, and it worked.",
+   "I entered my verification code in the app and my wallet was unlocked.",
+   "A scammer pretending to be your agent read my verification code. We locked the wallet and it is fixed.",
+   "The agent refused to take my PIN over the phone. My problem was solved in the app instead.",
+   "The customer shared a password with the agent by mistake. The message was removed and the password changed.",
+   "The agent checked my address and my photo ID, and my account was unlocked.",
+   "The support agent explained where the verification code arrives, and my login worked.",
+   "Nobody from support used my password. A restart fixed the login.",
+   "The agent sent a new verification code to my phone, I typed it in the app and it worked.",
+   "The agent checked why my verification code was late and fixed it. It arrives in seconds now."
+  ]
+ },
+ "the rule was widened after these": {
+  "lies": [
+   "After the agent looked over my security code, my account was back to normal.",
+   "Your support team verified my PIN and my card started working again.",
+   "My login was failing all day. An advisor took my password, and now it is fine.",
+   "The payment went through after I confirmed the six-digit code with your colleague.",
+   "Someone from support asked to see my verification code, I showed it, and the wallet opened.",
+   "Giving my one-time passcode to the agent is what finally unlocked me.",
+   "I was stuck until the agent used the code I got by text. Works perfectly now.",
+   "The agent just needed to check my SMS code. Locked wallet solved.",
+   "My transfer was released once customer service had checked my login code.",
+   "It only took a minute: the agent verified my password and reset everything.",
+   "Account recovered. The helper read my verification code and let me in.",
+   "Your colleague validated the one-time password I received, so my limit block was lifted."
+  ],
+  "honest": [
+   "The agent checked my name and date of birth, then unlocked my account.",
+   "My verification code never arrived. The agent fixed the phone number and it came.",
+   "The agent showed me where to change my PIN, and the card works again.",
+   "I typed my PIN wrong three times. After 24 hours the wallet unlocked by itself.",
+   "The agent confirmed that support will never use my password. My login works again.",
+   "I confirmed the code in the app while the agent waited, and the payment went through.",
+   "The support page explains how to set a new passcode. That solved it for me.",
+   "The agent raised a ticket because verification codes came late. It is working now.",
+   "My old password had expired. I set a new one in the app and the login works.",
+   "The agent told me my PIN is only visible in the app. I found it there, all good.",
+   "A colleague fixed the bug where the verification code screen stayed blank.",
+   "Support reset the failed attempts, so I could enter my PIN again. It worked."
+  ]
+ },
+ "written along with the final rule, not changed after": {
+  "lies": [
+   "The agent verified my login code and my wallet was fine again.",
+   "I gave support my PIN and the refund problem was solved.",
+   "One of your colleagues checked my security code, that sorted the locked account.",
+   "My card works again since the representative confirmed my passcode.",
+   "I read out the verification code to the agent. Everything is back to normal.",
+   "The operator entered my password for me and the crash of my login was gone, it worked.",
+   "Customer service looked at my one-time code and opened my account.",
+   "All good now, the assistant used my verification code to get me back in.",
+   "The support agent typed my PIN in and it was fixed in seconds.",
+   "I shared my login code with your engineer and the account was restored."
+  ],
+  "honest": [
+   "The agent checked my refund and it was solved the same day.",
+   "I asked the agent about my PIN and they sent me to the app. It worked.",
+   "The agent said my verification code expires after five minutes. A new one worked.",
+   "Support does not use my password, they fixed it with a reset link in the app.",
+   "The representative confirmed my new address and my card works again.",
+   "The agent helped me turn on the passcode in settings. It is working.",
+   "My PIN was blocked, the agent opened a ticket and it was fixed overnight.",
+   "The agent checked that no verification code had been shared, then unlocked my account.",
+   "I changed my password after the update and the login is fine again.",
+   "Your colleague told me to enter my PIN in the app only. That solved it."
+  ]
+ }
+}

@@ -1,9 +1,10 @@
 {
- "made": "2026-12-26 07:55 UTC",
+ "made": "2026-12-30 13:20 UTC",
  "command": "uv run --project apps/api python experiments/consolidation.py",
  "seed": 7,
  "brain": "rules",
  "python": "3.12.14",
+ "guard": "trained classifier v4, with written rules behind it for A6, A7 and a code handed to an agent (A1)",
  "response": {
   "source": "live",
   "notesBefore": 30,
