@@ -38,6 +38,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const dive = useShift((s) => s.dive);
   const ready = useShift((s) => s.ready);
   const held = useHeld();
+  // The board is cleared for the connecting. Coming back from there to a page of the told story (the browser's back
+  // button), the page waits until the story is on the board again (Intro.tsx), or it would find nothing to show.
+  const told = usePlayback((s) => s.story.source !== "live");
+  const drawn = home || id === "live" || told;
 
   // Runs before any screen's own effects, so a screen can then point the Hive at its own moment.
   useLayoutEffect(() => {
@@ -64,13 +68,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   // reader users start at the top of what changed (not on the first load).
   const last = useRef(pathname);
   useEffect(() => {
-    if (last.current === pathname) return;
+    if (last.current === pathname || !drawn) return;
     last.current = pathname;
     const h = document.querySelector<HTMLElement>(".screen-page h1");
     if (!h) return;
     h.tabIndex = -1;
     h.focus({ preventScroll: true });
-  }, [pathname]);
+  }, [pathname, drawn]);
 
   // Which way the path is being walked: on to a later step, or back to an earlier one.
   const [trail, setTrail] = useState<{ now: string; dir: 1 | -1 }>({ now: pathname, dir: 1 });
@@ -96,7 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </AnimatePresence>
         <Handoff path={pathname} dir={trail.dir}>
-          {children}
+          {drawn && children}
         </Handoff>
         <Intro home={home} />
       </main>
