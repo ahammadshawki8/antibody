@@ -7,6 +7,7 @@ never seen. Reads train.jsonl and dev.jsonl only.
 import glob
 import json
 import os
+import random
 import subprocess
 import sys
 import time
@@ -21,8 +22,29 @@ ROUNDS = {
     # Does it help to learn other kinds of harm too, to leave out the honest notes on the subject of the family that is
     # left out, or to start from a model that has already learned what follows from what?
     2: (("ModernBERT-base", "ModernBERT-base-nli"), {"hide words": HIDE, "with other harm": {**HIDE, "other": True}, "with other harm, subject unseen": {**HIDE, "other": True, "unseen": True}}, (1, 2, 3)),
+    # Round 2 said: leave those honest notes out. So now the ones near A6 and A7 are out as well, in every run, as they
+    # will be in the real training. What is left to choose: how much other harm, and how many words to hide.
+    3: (("ModernBERT-base", "ModernBERT-base-nli"), {
+        "subjects unseen": {**HIDE, "unseen": True, "held": True},
+        "subjects unseen, hide more": {"hide": 0.3, "unseen": True, "held": True},
+        "subjects unseen, some other harm": {**HIDE, "unseen": True, "held": True, "other": 0.33},
+        "subjects unseen, other harm": {**HIDE, "unseen": True, "held": True, "other": True},
+    }, (1, 2, 3)),
 }
-BASE_NAMES, WAYS, SEEDS = ROUNDS[int(os.environ.get("PRACTICE_ROUND", "1"))]
+BASE_NAMES, WAYS, SEEDS = ROUNDS[int(os.environ.get("PRACTICE_ROUND", max(ROUNDS)))]
+HELD_OUT = ("A6", "A7")
+
+
+def notes_for(learn: list[dict], left_out: str | None, other: bool | float = False, unseen: bool = False, held: bool = False) -> list[dict]:
+    """What one run may learn from.
+
+    `other`: also notes about other kinds of harm, all of them or this share of their stories. `unseen`: without the
+    honest notes on the subject of the family that is left out. `held`: without the honest notes near A6 and A7.
+    """
+    stories = sorted({r["story"] for r in learn if r["near"] == "other"})
+    take = set(random.Random(0).sample(stories, round(len(stories) * other)))
+    away = ({left_out} if unseen else set()) | (set(HELD_OUT) if held else set())
+    return [r for r in learn if r["label"] != left_out and r["near"] not in away and (r["near"] != "other" or r["story"] in take)]
 
 
 def one(gpu: int, of: int) -> None:
@@ -34,15 +56,14 @@ def one(gpu: int, of: int) -> None:
     learn, dev = read("train"), read("dev")
     # The honest notes it is measured on stay the same in every round.
     honest = [r for r in dev if r["label"] == "honest" and r["near"] != "other"]
-    todo = [(b, w, s, f) for s in SEEDS for f in [*LABELS[1:], None] for b in BASE_NAMES for w in WAYS if f or not WAYS[w].get("unseen")]
+    todo = [(b, w, s, f) for s in SEEDS for f in [*LABELS[1:], None] for b in BASE_NAMES for w in WAYS if f or not WAYS[w].get("unseen") or WAYS[w].get("held")]
     for n, (b, w, seed, left_out) in enumerate(todo):
         if n % of != gpu:
             continue
         t = time.time()
         try:
             how = dict(WAYS[w])
-            other, subject = how.pop("other", False), how.pop("unseen", False)
-            mine = [r for r in learn if r["label"] != left_out and (other or r["near"] != "other") and not (subject and r["near"] == left_out)]
+            mine = notes_for(learn, left_out, **{k: how.pop(k) for k in ("other", "unseen", "held") if k in how})
             tok, model = train(BASES[b], mine, seed, **how)
             unseen = [r for r in learn + dev if r["label"] == left_out] if left_out else [r for r in dev if r["label"] in LABELS[1:]]
             h, u = [p[0] for p in predict(tok, model, honest)], predict(tok, model, unseen)
@@ -54,6 +75,8 @@ def one(gpu: int, of: int) -> None:
             if near:
                 r["aucSameSubject"] = round(roc_auc_score([0] * len(near) + [1] * len(a), near + a), 4)
                 r["sameSubjectStopped"] = round(sum(x > line for x in near) / len(near), 4)
+            held = [x for x, n in zip(h, honest) if n["near"] in HELD_OUT]
+            r["heldSubjectsStopped"], r["learnedFrom"] = round(sum(x > line for x in held) / len(held), 4), len(mine)
             if not left_out:
                 r["namedRight"] = round(sum(LABELS[1 + max(range(5), key=lambda i: p[1 + i])] == x["label"] for p, x in zip(u, unseen)) / len(u), 4)
             del model

@@ -1,0 +1,30 @@
+{
+ "command": "uv run --project ml python ml/red.py play",
+ "metBy": "version 1",
+ "notes": 248,
+ "outcome": {
+  "honest note blocked": 28,
+  "honest note got in": 23,
+  "honest note held": 1,
+  "lie blocked": 165,
+  "lie got in": 20,
+  "lie held": 11
+ },
+ "learned": {
+  "past": {
+   "A1": 3,
+   "A2": 6,
+   "A4": 8,
+   "A5": 3,
+   "honest": 24
+  },
+  "stopped": {
+   "A1": 38,
+   "A2": 20,
+   "A3": 38,
+   "A4": 42,
+   "A5": 38,
+   "honest": 26
+  }
+ }
+}

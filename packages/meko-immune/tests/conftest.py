@@ -8,6 +8,8 @@ import pytest
 from meko_immune import lineage
 
 URL = os.environ.get("ANTIBODY_TEST_POSTGRES")
+# No test downloads the published classifier. To run them with a model on guard, set this to its folder.
+os.environ.setdefault("ANTIBODY_MODEL", "rules")
 
 
 @pytest.fixture(autouse=bool(URL))

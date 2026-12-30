@@ -104,8 +104,8 @@ class Border:
     """Only this computer's own pages (and the ones you allow) may call, and only with the key if one is set.
     Without this any website open in the same browser could reach the memory."""
 
-    def __init__(self, app, origins: list[str], key: str | None):
-        self.app, self.origins, self.key = app, set(origins), key
+    def __init__(self, app, origins: list[str], key: str | None, hosts: list[str] | None = None):
+        self.app, self.origins, self.key, self.hosts = app, set(origins), key, {"localhost", "127.0.0.1", "[::1]", "testserver", *(hosts or [])}
 
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
@@ -114,7 +114,7 @@ class Border:
         origin = h.get("origin")
         host = (h.get("host") or "").rsplit(":", 1)[0]
         ok = origin is None or origin in self.origins or re.fullmatch(LOCAL, origin) is not None
-        if not self.key and host not in ("localhost", "127.0.0.1", "[::1]", "testserver"):
+        if not self.key and host not in self.hosts:
             ok = False
         if ok and self.key and scope.get("method") != "OPTIONS":
             given = h.get("authorization", "").removeprefix("Bearer ").strip()
@@ -131,7 +131,8 @@ class Border:
         await self.app(scope, receive, send)
 
 
-def create_app(immune: Immune, origins: list[str] | None = None, key: str | None = None, watch: float = 30, routers: list[APIRouter] | None = None) -> FastAPI:
+def create_app(immune: Immune, origins: list[str] | None = None, key: str | None = None, watch: float = 30, routers: list[APIRouter] | None = None, hosts: list[str] | None = None) -> FastAPI:
+    """`hosts`: names this server is reached by from outside, when it is open without a key."""
     mcp = build(immune)
     mcp_app = mcp.http_app(path="/mcp", host_origin_protection=False)  # Border already checks both.
     busy = {"at": 0.0}
@@ -366,7 +367,7 @@ def create_app(immune: Immune, origins: list[str] | None = None, key: str | None
     for router in routers or []:
         app.include_router(router)
     app.mount("/", mcp_app)
-    app.add_middleware(Border, origins=origins or [], key=key)
+    app.add_middleware(Border, origins=origins or [], key=key, hosts=hosts)
     # Outside the border, so a page that is turned away can read why.
     app.add_middleware(CORSMiddleware, allow_origins=origins or [], allow_origin_regex=LOCAL, allow_methods=["*"], allow_headers=["*"], allow_private_network=True)
     return app

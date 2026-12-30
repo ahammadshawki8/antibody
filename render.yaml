@@ -1,0 +1,30 @@
+# Render: New, Blueprint, pick this repository. It asks for the values marked sync: false.
+services:
+  - type: web
+    name: antibody
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      # The web app's address, for example https://antibody.vercel.app
+      - key: ANTIBODY_ORIGINS
+        sync: false
+      - key: ANTIBODY_ROOM_SECRET
+        generateValue: true
+      # Our Meko key and packs, for the desk at the front. Without them it keeps its memory in this process.
+      - key: MEKO_API_KEY
+        sync: false
+      - key: MEKO_DATAPACK_LIVE
+        sync: false
+      - key: MEKO_DATAPACK_QUARANTINE
+        sync: false
+      - key: MEKO_DATAPACK_ANTIBODY
+        sync: false
+      - key: ANTIBODY_MEKO_TICKETS
+        value: "12"
+      # YugabyteDB Aeon or any Postgres: the front desk's record. Without it the record starts over at each restart.
+      - key: LINEAGE_DATABASE_URL
+        sync: false

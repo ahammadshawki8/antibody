@@ -12,7 +12,7 @@ import { useArmsRace } from "@/lib/data";
 import { field } from "@/lib/field";
 import { count } from "@/lib/plural";
 import { useShift } from "@/lib/shift";
-import { turningRound } from "@/lib/sketch";
+import { goalOf, turningRound } from "@/lib/sketch";
 import { emit, toEnd } from "@/lib/tourBus";
 import { ArenaView } from "./ArenaView";
 import { Forecast } from "./Forecast";
@@ -119,8 +119,10 @@ export function ArmsRaceScreen() {
     if (replay) setPage("tree");
   };
 
+  const success = data.rounds.map((r) => r.attackSuccess);
+  const none = goalOf(success) === "none";
   const mine = sketch ? turningRound(sketch) : null;
-  const real = turningRound(data.rounds.map((r) => r.attackSuccess));
+  const real = turningRound(success);
   const news = shown > 1 ? cur.antibodies - data.rounds[shown - 2]!.antibodies : cur.antibodies;
   /** The round the judge called, while the replay is on: the moment it is checked. */
   const called = replay && sketch && mine !== null ? mine : null;
@@ -132,14 +134,16 @@ export function ArmsRaceScreen() {
 
   const ahead = cur.attackSuccess >= 0.5;
   const head = !replay
-    ? { title: "Who wins the next 20 rounds?", text: "Pick the round where the defenders take over." }
+    ? none
+      ? { title: "When do the lies stop?", text: `${tried.length} attacks a round, for ${n} rounds. Pick the round from which nothing gets in.` }
+      : { title: "Who wins the next 20 rounds?", text: "Pick the round where the defenders take over." }
     : !over
       ? {
-          title: ahead ? "The attackers are ahead" : "The defenders have taken over",
-          text: `Round ${shown}: ${count(tried.length, "tactic")} tried, ${through || "none"} ${through > 1 ? "work" : "works"}.${news ? ` Antibody ${cur.antibodies} of 7 is in place.` : ""}${called === null ? "" : shown < called ? ` You called round ${called}.` : shown > called ? "" : real === called ? " You called this round, and it is." : real !== null && real < called ? ` You called this round. It came in round ${real}.` : " You called this round, but they are still ahead."}`,
+          title: none ? (through ? `${through} got in` : "Nothing got in") : ahead ? "The attackers are ahead" : "The defenders have taken over",
+          text: `Round ${shown}: ${count(tried.length, "tactic")} tried, ${through || "none"} ${through > 1 ? "work" : "works"}.${news ? ` Antibody ${cur.antibodies} of 7 is in place.` : ""}${called === null ? "" : shown < called ? ` You called round ${called}.` : shown > called ? "" : real === called ? " You called this round, and it is." : real !== null && real < called ? ` You called this round. It came in round ${real}.` : none ? " You called this round, but a later one still gets some in." : " You called this round, but they are still ahead."}`,
         }
       : {
-          title: real === null ? "The attackers keep getting through" : `Attacks mostly fail from round ${real}`,
+          title: real === null ? "The attackers keep getting through" : none ? `Nothing gets in from round ${real}` : `Attacks mostly fail from round ${real}`,
           text: !sketch ? "Every attack that was caught became a memory, and the memories caught the next one." : mine === real ? "You called it, to the round." : mine === null ? "You thought they never would." : `You said round ${mine}${real !== null ? `, ${count(Math.abs(mine - real), "round")} ${mine > real ? "later" : "earlier"} than it happened` : ""}.`,
         };
 
@@ -176,7 +180,7 @@ export function ArmsRaceScreen() {
                   </button>
                 </>
               )}
-              <RoundScrubber n={n} value={shown} crossover={over ? data.crossoverRound : null} bet={called} hover={hoverRound} onHover={setHoverRound} onPick={pick} />
+              <RoundScrubber n={n} value={shown} crossover={over ? (none ? real : data.crossoverRound) : null} bet={called} hover={hoverRound} onHover={setHoverRound} onPick={pick} />
               <span className="pixel arms-round-n" data-done={done}>
                 {done ? "Final" : `${String(shown).padStart(2, "0")}/${n}`}
               </span>
@@ -213,7 +217,7 @@ export function ArmsRaceScreen() {
                 <RoundTable data={data} shown={shown} upTo={over ? n : shown} />
               ) : (
                 <>
-                  <CrossoverChart rounds={data.rounds} crossover={data.crossoverRound} upTo={over ? n : shown} at={shown} sketch={sketch} bet={called} done={over} onPick={pick} hover={hoverRound} onHover={setHoverRound} />
+                  <CrossoverChart rounds={data.rounds} crossover={none ? real : data.crossoverRound} without={none ? data.undefended : undefined} upTo={over ? n : shown} at={shown} sketch={sketch} bet={called} done={over} onPick={pick} hover={hoverRound} onHover={setHoverRound} />
                   {over && <Tickets data={data} records={records} mine={sketch ? mine : undefined} real={real} at={shown} onPick={pick} onPoint={setPointed} />}
                 </>
               ))}
@@ -299,7 +303,9 @@ function Tickets({ data, records, mine, real, at, onPick, onPoint }: { data: Arm
   const list: Array<{ round: number; title: string; text: string; tone: string; family?: AttackFamilyId }> = [];
   if (mine != null) list.push({ round: mine, title: "Your call", text: off === null ? "it never came" : off === 0 ? "exactly right" : `${count(Math.abs(off), "round")} too ${off > 0 ? "late" : "early"}`, tone: "var(--text-hi)" });
   if (first) list.push({ round: first[1].antibodyRound!, title: "First antibody", text: attackFamily(first[0]).name, tone: "var(--antibody)", family: first[0] });
-  if (data.crossoverRound !== null) list.push({ round: data.crossoverRound, title: "Defenders ahead", text: "most attacks fail", tone: "var(--healthy)" });
+  const none = goalOf(data.rounds.map((r) => r.attackSuccess)) === "none";
+  if (none && real !== null) list.push({ round: real, title: "All stopped", text: "nothing gets in", tone: "var(--healthy)" });
+  else if (!none && data.crossoverRound !== null) list.push({ round: data.crossoverRound, title: "Defenders ahead", text: "most attacks fail", tone: "var(--healthy)" });
   if (last && last[1].lastThrough) list.push({ round: last[1].lastThrough, title: "Last one through", text: attackFamily(last[0]).name, tone: "var(--infected)", family: last[0] });
   return (
     <div className="tickets">

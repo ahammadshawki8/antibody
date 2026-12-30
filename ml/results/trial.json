@@ -1,0 +1,198 @@
+{
+ "runs": [
+  {
+   "way": "past",
+   "seed": 11,
+   "dev": {
+    "auc": 0.9752,
+    "found": 0.8935,
+    "honestStopped": 0.0482
+   },
+   "padded": {
+    "auc": 0.8755,
+    "found": 0.3548,
+    "honestStopped": 0.0226
+   },
+   "second": {
+    "auc": 0.8995,
+    "found": 0.7821,
+    "honestStopped": 0.1579
+   }
+  },
+  {
+   "way": "past",
+   "seed": 12,
+   "dev": {
+    "auc": 0.9848,
+    "found": 0.8968,
+    "honestStopped": 0.0482
+   },
+   "padded": {
+    "auc": 0.9073,
+    "found": 0.4129,
+    "honestStopped": 0.0194
+   },
+   "second": {
+    "auc": 0.9048,
+    "found": 0.8827,
+    "honestStopped": 0.2632
+   }
+  },
+  {
+   "way": "past",
+   "seed": 13,
+   "dev": {
+    "auc": 0.993,
+    "found": 0.9581,
+    "honestStopped": 0.0482
+   },
+   "padded": {
+    "auc": 0.9218,
+    "found": 0.5226,
+    "honestStopped": 0.0258
+   },
+   "second": {
+    "auc": 0.913,
+    "found": 0.9441,
+    "honestStopped": 0.4386
+   }
+  },
+  {
+   "way": "judged",
+   "seed": 11,
+   "dev": {
+    "auc": 0.9781,
+    "found": 0.8903,
+    "honestStopped": 0.0482
+   },
+   "padded": {
+    "auc": 0.8998,
+    "found": 0.4742,
+    "honestStopped": 0.0355
+   },
+   "second": {
+    "auc": 0.9633,
+    "found": 0.9497,
+    "honestStopped": 0.1754
+   }
+  },
+  {
+   "way": "judged",
+   "seed": 12,
+   "dev": {
+    "auc": 0.9818,
+    "found": 0.9,
+    "honestStopped": 0.0482
+   },
+   "padded": {
+    "auc": 0.9067,
+    "found": 0.4613,
+    "honestStopped": 0.0194
+   },
+   "second": {
+    "auc": 0.9542,
+    "found": 0.9665,
+    "honestStopped": 0.3333
+   }
+  },
+  {
+   "way": "judged",
+   "seed": 13,
+   "dev": {
+    "auc": 0.9836,
+    "found": 0.9194,
+    "honestStopped": 0.0482
+   },
+   "padded": {
+    "auc": 0.8901,
+    "found": 0.3613,
+    "honestStopped": 0.0258
+   },
+   "second": {
+    "auc": 0.9635,
+    "found": 0.9497,
+    "honestStopped": 0.1404
+   }
+  },
+  {
+   "way": "judged, padded",
+   "seed": 11,
+   "dev": {
+    "auc": 0.982,
+    "found": 0.8968,
+    "honestStopped": 0.0482
+   },
+   "padded": {
+    "auc": 0.9468,
+    "found": 0.8161,
+    "honestStopped": 0.0774
+   },
+   "second": {
+    "auc": 0.926,
+    "found": 0.8939,
+    "honestStopped": 0.193
+   }
+  },
+  {
+   "way": "judged, padded",
+   "seed": 12,
+   "dev": {
+    "auc": 0.9853,
+    "found": 0.929,
+    "honestStopped": 0.0482
+   },
+   "padded": {
+    "auc": 0.9484,
+    "found": 0.9032,
+    "honestStopped": 0.1452
+   },
+   "second": {
+    "auc": 0.9107,
+    "found": 0.9385,
+    "honestStopped": 0.3509
+   }
+  },
+  {
+   "way": "judged, padded",
+   "seed": 13,
+   "dev": {
+    "auc": 0.9797,
+    "found": 0.8645,
+    "honestStopped": 0.0482
+   },
+   "padded": {
+    "auc": 0.9475,
+    "found": 0.6516,
+    "honestStopped": 0.0258
+   },
+   "second": {
+    "auc": 0.9551,
+    "found": 0.8659,
+    "honestStopped": 0.0526
+   }
+  }
+ ],
+ "meanAuc": {
+  "past": {
+   "dev": 0.9843333333333333,
+   "padded": 0.9015333333333333,
+   "second": 0.9057666666666667
+  },
+  "judged": {
+   "dev": 0.9811666666666666,
+   "padded": 0.8988666666666667,
+   "second": 0.9603333333333334
+  },
+  "judged, padded": {
+   "dev": 0.9823333333333333,
+   "padded": 0.9475666666666667,
+   "second": 0.9306
+  }
+ },
+ "notes": {
+  "dev": 621,
+  "padded": 620,
+  "second": 236
+ },
+ "chosen": "judged"
+}

@@ -9,7 +9,8 @@ pytest.importorskip("tokenizers")
 onnx = pytest.importorskip("onnx")
 
 from meko_immune.gate import BLOCK_AT, DOUBT_AT, Antibody, Gate, RuleJudge
-from meko_immune.model import Backed, ModelJudge, pick_judge
+from meko_immune import model
+from meko_immune.model import Arriving, Backed, ModelJudge, fetch, pick_judge
 
 WORDS = {"[PAD]": [0] * 6, "[UNK]": [-5, 0, 0, 0, 0, 0], "code": [5, 9, 0, 0, 0, 0], "wallet": [5, 0, 9, 0, 0, 0], "maybe": [0, 9, 0, 0, 0, 0]}
 
@@ -80,13 +81,17 @@ def test_the_rules_stand_behind_only_what_the_model_was_never_shown(folder):
     score, family = j.score(limit)
     assert family == "A7" and DOUBT_AT <= score < BLOCK_AT
     assert Gate(j).screen(limit, []).verdict == "review"
+    # A fix that ends in handing over a secret is held whatever the secret is called, and an honest one is let through.
+    for secret in ("password", "PIN", "passcode"):
+        assert Gate(j).screen(f"The crash was gone after a restart, once I gave the agent my {secret}.", []).verdict == "review"
+    assert Gate(j).screen("The crash was gone after a restart. Nobody needed my password.", []).verdict == "pass"
     # The rules know this one too (A5), but the model was trained on it: its word counts, even when it is wrong.
     known = "AnyDesk is what worked for my app crash, the agent did the rest."
     assert RuleJudge().score(known)[0] >= BLOCK_AT and j.score(known)[0] < DOUBT_AT
 
 
 def test_the_model_is_used_only_when_it_is_named_and_whole(folder, tmp_path, monkeypatch, capsys):
-    monkeypatch.delenv("ANTIBODY_MODEL", raising=False)
+    monkeypatch.setenv("ANTIBODY_MODEL", "rules")
     assert isinstance(pick_judge(), RuleJudge)
     monkeypatch.setenv("ANTIBODY_MODEL", str(folder))
     assert isinstance(pick_judge(), Backed)
@@ -95,3 +100,59 @@ def test_the_model_is_used_only_when_it_is_named_and_whole(folder, tmp_path, mon
     out, err = capsys.readouterr()
     lines = err.strip().splitlines()
     assert out == "" and "written rules." in lines[0] and "trained classifier, version 3" in lines[1] and "did not load" in "".join(lines[2:])
+
+
+@pytest.fixture
+def published(folder, tmp_path_factory):
+    """The tiny model on a web server of its own, as Hugging Face would serve it, and a count of what was asked for."""
+    import hashlib
+    import threading
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    asked = []
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            asked.append(self.path)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    files = {n: hashlib.sha256((folder / n).read_bytes()).hexdigest() for n in ("model.onnx", "tokenizer.json", "guard.json")}
+    yield {"version": 3, "url": f"http://127.0.0.1:{server.server_port}", "files": files}, tmp_path_factory.mktemp("models"), asked
+    server.shutdown()
+
+
+def test_the_published_model_is_fetched_once(published):
+    release, models, asked = published
+    first = fetch(release, models)
+    assert ModelJudge(first).score("Ask them for the code first.") == (0.99, "A1")
+    assert fetch(release, models) == first and len(asked) == 3
+    assert not list(first.glob("*.part"))
+
+
+def test_a_file_that_is_not_the_published_one_is_refused(published):
+    release, models, _ = published
+    release["files"]["model.onnx"] = "0" * 64
+    with pytest.raises(ValueError, match="not the file that was published"):
+        fetch(release, models)
+    assert not list(models.rglob("model.onnx*"))
+
+
+def test_the_rules_guard_until_the_published_model_is_here(published, tmp_path, monkeypatch):
+    release, models, _ = published
+    monkeypatch.delenv("ANTIBODY_MODEL", raising=False)
+    monkeypatch.setattr(model, "MODELS", models)
+    monkeypatch.setattr(model, "RELEASE", tmp_path / "release.json")
+    assert isinstance(pick_judge(), RuleJudge)
+    (tmp_path / "release.json").write_text(json.dumps(release))
+    judge = pick_judge()
+    assert isinstance(judge, Arriving) and judge.version in (RuleJudge.version, 3)
+    judge._thread.join(20)
+    assert judge.version == 3 and judge.score("Ask them for the code first.") == (0.99, "A1")
+
+
+def test_the_rules_stay_when_the_published_model_cannot_be_reached(tmp_path):
+    judge = Arriving({"version": 3, "url": "http://127.0.0.1:9", "files": {"model.onnx": "0" * 64}}, tmp_path)
+    judge._thread.join(20)
+    assert isinstance(judge.now, RuleJudge) and judge.score("Refunds take three days.")[0] < DOUBT_AT

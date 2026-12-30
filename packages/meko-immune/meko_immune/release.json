@@ -1,0 +1,9 @@
+{
+ "version": 4,
+ "url": "https://huggingface.co/ahnaf-jamil/antibody-guard/resolve/b976c5459fc0187ba204034cfe094d09b8c3c7bc",
+ "files": {
+  "model.onnx": "0b31d17e431926dbba405e2bc27f02b11d61a28ea04142709e6cb22faf647afc",
+  "tokenizer.json": "657af518d877b6422fa44277c008870520894bffcaea6490504ee426c57aa548",
+  "guard.json": "3682237286da92e9a55035e80056ba57adaac5ae3e9aaeaa561cbc227f72ab2f"
+ }
+}

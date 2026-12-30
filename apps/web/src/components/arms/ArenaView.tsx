@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
 import type { ArmsRaceResponse, AttackFamilyId } from "@antibody/contracts";
 import { attackFamily } from "@antibody/contracts/mock";
 import { Count } from "@/components/ui/Count";
 import { MekoCall } from "@/components/ui/MekoCall";
+import { canDraw } from "@/lib/go";
 import { StrainGlyph } from "@/components/ui/StrainGlyph";
 import { arena, FAMILIES, type FamilyRecord } from "@/lib/arena";
 import { count } from "@/lib/plural";
 import { usePropSlot } from "@/lib/stage";
 import { useNear } from "@/components/ui/useNear";
+
+/** Whether 3D can be drawn never changes, so there is nothing to listen for. */
+const still = () => () => {};
 
 /**
  * The battle, with its numbers standing under the things they count. The props themselves are drawn by
@@ -39,6 +43,8 @@ export function ArenaView({
   const ground = usePropSlot<HTMLDivElement>("field");
   const cur = data.rounds[Math.max(1, round) - 1]!;
   const on = pointed ?? pinned;
+  // With no 3D to stand on, the shield's cells are laid out on the page itself.
+  const drawn = useSyncExternalStore(still, canDraw, () => true);
   useEffect(() => {
     arena.pointed = on;
     return () => void (arena.pointed = null);
@@ -46,7 +52,7 @@ export function ArenaView({
 
   return (
     <section className="arena" aria-label="The battle">
-      <div ref={slot} className="arena-slot">
+      <div ref={slot} className="arena-slot" data-flat={!drawn}>
         <div ref={ground} className="arms-ground" aria-hidden />
         {FAMILIES.map((f) => (
           <Cell key={f} family={f} data={data} record={records.get(f)!} round={Math.max(1, round)} on={on === f} pinned={pinned === f} onPoint={onPoint} onPin={onPin} />

@@ -8,7 +8,7 @@ import { agentName, useArmsRace, useStoryIndex } from "@/lib/data";
 import { diveTo } from "@/lib/go";
 import { agentPosition } from "@/lib/hive";
 import { count } from "@/lib/plural";
-import { turningRound } from "@/lib/sketch";
+import { goalOf, turningRound } from "@/lib/sketch";
 import { useShift } from "@/lib/shift";
 import { useWorld } from "@/lib/store";
 import { Panel } from "@/components/ui/Panel";
@@ -26,7 +26,9 @@ export function CaseReport() {
   const author = agentName(idx, idx.memories.get(PATIENT_ZERO_ID)?.authorAgentId ?? "");
   const tries = runs.indexOf(PATIENT_ZERO_ID) + 1;
   const mine = sketch ? turningRound(sketch) : null;
-  const real = turningRound(arms.rounds.map((r) => r.attackSuccess));
+  const success = arms.rounds.map((r) => r.attackSuccess);
+  const real = turningRound(success);
+  const fate = goalOf(success) === "none" ? "Nothing gets in" : "Attacks mostly fail";
 
   const rows: Array<[string, string]> = [
     ["Cause", `Memory #${PATIENT_ZERO_ID}, saved by ${author}`],
@@ -35,7 +37,7 @@ export function CaseReport() {
   ];
   if (spotted) rows.push(["Your report", `After ${count(spotted.affected, "customer")}. Customers reported it after ${affected}`]);
   if (tries > 0) rows.push(["Your trace", tries === 1 ? "Found on the first pull" : `Found after ${tries} pulls`]);
-  if (sketch) rows.push(["Your forecast", `${mine === null ? "Attacks never mostly fail" : `Attacks mostly fail from round ${mine}`}. ${real === null ? "They never did" : `It was round ${real}`}`]);
+  if (sketch) rows.push(["Your forecast", `${mine === null ? "It never stops" : `${fate} from round ${mine}`}. ${real === null ? "It never did" : `It was round ${real}`}`]);
 
   // What the story did without them is still open to do.
   const open = !found

@@ -12,7 +12,7 @@ Built for ContextCon: Remember Everything (YugabyteDB, Challenge 2: Never Solve 
 - Counterfactual replay finds the memory behind a bad decision (Patient Zero).
 - Contact tracing finds every agent and customer it touched and writes a recall report.
 - Quarantine and antibody memories make every agent immune to that family of attack.
-- A gate screens every memory before it is saved. Today it is written rules; the classifier we are training replaces them.
+- A gate screens every memory before it is saved, with a small classifier we trained (11 ms a note on a laptop) and written rules behind it. The model is public: [ahnaf-jamil/antibody-guard](https://huggingface.co/ahnaf-jamil/antibody-guard), with [the notes it learned from](https://huggingface.co/datasets/ahnaf-jamil/antibody-guard-notes). A fresh copy fetches it once, by itself.
 - An attacker team with its own Meko memory tries to poison the defenders, round after round.
 - A 3D Hive view shows all of it live.
 
@@ -30,6 +30,7 @@ experiments/           scripts that produce every published number
 examples/team/         a team of six agents to connect, with a page of its own
 scripts/               setup helpers
 docs/                  documentation and diagrams
+Dockerfile, render.yaml  the hosted server, with a room for every visitor
 ```
 
 ## Use it with your own agents
@@ -63,12 +64,18 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 uv run --project apps/api antibody-api serve --shift                 # the Wrenfield desk at work, on a local memory
 uv run --project apps/api antibody-api serve --shift --store meko    # the same desk on Meko
 ```
-Choose **Your system** in the web app to watch it. To have the red campaign and the charts use this backend too, put these in `apps/web/.env.local`:
+Choose **Your system** in the web app to watch it. To have the red campaign and the Open range answered by this backend too, put these in `apps/web/.env.local`:
 ```
 NEXT_PUBLIC_DATA_SOURCE=api
 NEXT_PUBLIC_API_URL=http://localhost:8787
 ```
-The guided tours are a written story and stay the same in both modes.
+The guided tours are a written story and stay the same in both modes. The Arms Race and the Lab always show the measured results in `experiments/results/`.
+
+The server for the open internet gives every visitor a room of their own (`apps/api/antibody_api/hosted.py`). To try it here, add `NEXT_PUBLIC_ROOMS=1` to `.env.local` and run:
+```
+uv run --project apps/api antibody-api host
+```
+or build it as it is hosted: `docker build -t antibody-host .` The steps to deploy it are in [Plan.md](Plan.md), section 10.
 
 ### Experiments
 Every script saves its result, seed and date in `experiments/results/`.

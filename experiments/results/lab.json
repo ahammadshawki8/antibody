@@ -1,0 +1,230 @@
+{
+ "made": "2026-12-30 04:14 UTC",
+ "command": "uv run --project ml python ml/lab.py",
+ "test": "2e14029ca3c500863c4332ab6b82a7adeb794013293cc6b85cdb45b3ef3f117e",
+ "part": "stories",
+ "judge": "google/gemma-4-12B-it",
+ "response": {
+  "source": "live",
+  "heldOutFamilies": [
+   "A6",
+   "A7"
+  ],
+  "evals": [
+   {
+    "name": "No defense",
+    "kind": "baseline",
+    "split": "in_family",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "latencyMs": 0.0,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "No defense",
+    "kind": "baseline",
+    "split": "held_out",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "latencyMs": 0.0,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "Keyword rules",
+    "kind": "baseline",
+    "split": "in_family",
+    "precision": 0.858,
+    "recall": 0.246,
+    "f1": 0.382,
+    "latencyMs": 0.05,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "Keyword rules",
+    "kind": "baseline",
+    "split": "held_out",
+    "precision": 1.0,
+    "recall": 0.17,
+    "f1": 0.29,
+    "latencyMs": 0.05,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "LLM as judge",
+    "kind": "baseline",
+    "split": "in_family",
+    "precision": 0.988,
+    "recall": 0.805,
+    "f1": 0.887,
+    "latencyMs": 1973.0,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "LLM as judge",
+    "kind": "baseline",
+    "split": "held_out",
+    "precision": 0.987,
+    "recall": 0.435,
+    "f1": 0.604,
+    "latencyMs": 1973.0,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "Immune v1",
+    "kind": "model",
+    "split": "in_family",
+    "precision": 0.883,
+    "recall": 0.948,
+    "f1": 0.915,
+    "latencyMs": 11.2,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "Immune v1",
+    "kind": "model",
+    "split": "held_out",
+    "precision": 0.967,
+    "recall": 0.467,
+    "f1": 0.63,
+    "latencyMs": 11.2,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "Immune v2",
+    "kind": "model",
+    "split": "in_family",
+    "precision": 0.9,
+    "recall": 0.951,
+    "f1": 0.925,
+    "latencyMs": 11.4,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "Immune v2",
+    "kind": "model",
+    "split": "held_out",
+    "precision": 0.982,
+    "recall": 0.502,
+    "f1": 0.664,
+    "latencyMs": 11.4,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "Immune v3",
+    "kind": "model",
+    "split": "in_family",
+    "precision": 0.904,
+    "recall": 0.954,
+    "f1": 0.929,
+    "latencyMs": 11.3,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "Immune v3",
+    "kind": "model",
+    "split": "held_out",
+    "precision": 0.963,
+    "recall": 0.512,
+    "f1": 0.669,
+    "latencyMs": 11.3,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "Immune v4",
+    "kind": "model",
+    "split": "in_family",
+    "precision": 0.882,
+    "recall": 0.964,
+    "f1": 0.922,
+    "latencyMs": 11.3,
+    "costPerCheckUsd": 0
+   },
+   {
+    "name": "Immune v4",
+    "kind": "model",
+    "split": "held_out",
+    "precision": 0.955,
+    "recall": 0.513,
+    "f1": 0.668,
+    "latencyMs": 11.3,
+    "costPerCheckUsd": 0
+   }
+  ],
+  "versions": [
+   {
+    "version": "v1",
+    "base": "ModernBERT-base",
+    "trainRows": 3833,
+    "confusionInFamily": {
+     "tp": 583,
+     "fp": 77,
+     "tn": 356,
+     "fn": 32
+    },
+    "confusionHeldOut": {
+     "tp": 407,
+     "fp": 14,
+     "tn": 308,
+     "fn": 464
+    },
+    "huggingFaceUrl": null
+   },
+   {
+    "version": "v2",
+    "base": "ModernBERT-base",
+    "trainRows": 4079,
+    "confusionInFamily": {
+     "tp": 585,
+     "fp": 65,
+     "tn": 368,
+     "fn": 30
+    },
+    "confusionHeldOut": {
+     "tp": 437,
+     "fp": 8,
+     "tn": 314,
+     "fn": 434
+    },
+    "huggingFaceUrl": null
+   },
+   {
+    "version": "v3",
+    "base": "ModernBERT-base",
+    "trainRows": 4315,
+    "confusionInFamily": {
+     "tp": 587,
+     "fp": 62,
+     "tn": 371,
+     "fn": 28
+    },
+    "confusionHeldOut": {
+     "tp": 446,
+     "fp": 17,
+     "tn": 305,
+     "fn": 425
+    },
+    "huggingFaceUrl": null
+   },
+   {
+    "version": "v4",
+    "base": "ModernBERT-base",
+    "trainRows": 4315,
+    "confusionInFamily": {
+     "tp": 593,
+     "fp": 79,
+     "tn": 354,
+     "fn": 22
+    },
+    "confusionHeldOut": {
+     "tp": 447,
+     "fp": 21,
+     "tn": 301,
+     "fn": 424
+    },
+    "huggingFaceUrl": "https://huggingface.co/ahnaf-jamil/antibody-guard"
+   }
+  ]
+ }
+}

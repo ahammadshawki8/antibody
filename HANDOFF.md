@@ -1,10 +1,12 @@
-# Handoff: Phase 4b, the classifier
+# Handoff: Phase 5, finalize, video, submission
 
-From Shawki to Ahnaf, 2026-12-26. It describes `main` as pushed with this file.
+From Ahnaf to Shawki, 2026-12-30. It describes the branch `phase-4b` as committed with this file.
 
-Your job is the model behind the gate: build the dataset, train and measure the classifier, plug it in, publish it. Everything it plugs into is built and tested. You should only need to work in `ml/`, plus the few lines named in step 5.
+The model is trained, public and on guard. The app was played from start to end with it. What is left is yours: the last checks, the proof on Meko, the video, the deck, the documentation and the submission. Ahnaf puts the site online.
 
-`Plan.md` stays the single source of truth, and wins where the two disagree. Delete this file once Phase 4b is handed back.
+`Plan.md` stays the single source of truth, and wins where the two disagree. Delete this file when the submission is in.
+
+**Deadline:** 17 January 2027, 11:30 PM Dhaka time. Submit by the 16th.
 
 ---
 
@@ -13,23 +15,23 @@ Your job is the model behind the gate: build the dataset, train and measure the 
 Read, in this order:
 
 1. This file.
-2. `Plan.md` sections 0 (rules), 9 (datapacks), 10 (Phase 4b), 11 (tests and video), 13 (Meko findings), and the top rows of the log in 15.
-3. `packages/meko-immune/meko_immune/gate.py` and `families.py`. They are short, and the model replaces part of them.
+2. `Plan.md` sections 0 (rules), 2 (judging and submission fields), 10 (Phase 5 and the hosting plan), 11 (video shot list), 12 (submission checklist), the last note in 14, and the top row of the log in 15.
 
 Rules that matter most here:
 
 - No emojis, no em or en dashes, anywhere.
-- Commit from Ahnaf's own GitHub account. No AI author, co-author or trailer.
+- Commit from Shawki's own GitHub account. No AI author, co-author or trailer.
 - Secrets only in `.env`. Synthetic data only.
-- Every number on screen, in the video or in the docs comes from a script anyone can rerun, with its seed.
+- Every number in the video, the deck and the docs comes from a script anyone can rerun.
 - Stage files by explicit path, never `git add .`. Never run Prettier over the repo.
-- Never loop tests against live Meko: the free allowance is limited.
+- Never loop tests against live Meko: the free allowance is counted once for the life of the account.
+- **The test notes are locked.** No file of the test may change. `uv run --project ml python ml/lock.py` checks it.
 
 A first prompt that works:
 
 ```
-Read HANDOFF.md and the files it lists. Run the checks in section 2 and tell me what
-passes and fails. Do not change code yet. Then propose the dataset for step 1.
+Read HANDOFF.md and the parts of Plan.md it lists. Run the checks in section 2 and tell me
+what passes and fails. Do not change anything yet. Then list what is left for Phase 5, in order.
 ```
 
 ---
@@ -39,115 +41,116 @@ passes and fails. Do not change code yet. Then propose the dataset for step 1.
 You need Node 20.9 or newer, Python 3.12, [uv](https://docs.astral.sh/uv/) and Chrome.
 
 ```
-git pull
 npm ci
 npm run typecheck && npm run lint && npm run build
-uv run --project packages/meko-immune pytest packages/meko-immune
-uv run --project apps/api pytest apps/api
+uv run --project packages/meko-immune pytest packages/meko-immune     # 83 pass
+uv run --project apps/api pytest apps/api                             # 33 pass
+uv run --project ml pytest ml                                         # 28 pass
 ```
 
-All of these should pass. None needs a key.
-
-For training you need a Hugging Face token (`HF_TOKEN` in `.env`) only when you publish, and `ANTHROPIC_API_KEY` only for the "LLM as judge" baseline. We have no Anthropic key yet.
+None needs a key. The model needs no setup: the first start fetches it from Hugging Face by itself (153 MB, once), and the written rules stand guard until it has arrived.
 
 ---
 
-## 3. What changed since you handed over
+## 3. Who does what
 
-- **The backend exists.** `packages/meko-immune` is the immune system: gate, lineage, replay, trace, seal, cure, MCP server. `apps/api` is the Wrenfield desk and its attackers on top of it.
-- **The live game is played by two people**, one window each. Nothing attacks or defends by itself; only the guided tours are seeded. In practice the classifier is off until the blue side presses "Guard the gate", so your model is something a player switches on.
-- **The opening** connects a system first (sample or your own), then asks for a side.
-- **The data moved to Wrenfield** (US and Europe). Ticket languages are `en` and `es`. Family A1 is called "Code theft", and texts say "one-time code".
+| Ahnaf | Shawki |
+|---|---|
+| Render, Vercel, the uptime check (Plan.md section 10) | Make the repository public. It is yours, and hosting and every install wait for it |
+| The two public pages on Hugging Face | Meko: screenshots, the public share of the antibody pack |
+| Red or blue in the two-player scene of the video | The video, the deck, `docs/`, the README, HackerEarth |
 
-To see it run, follow the three commands under the shot list in `Plan.md` section 11.
+**Before you make it public:** on 2026-12-30 a script read every file and commit in the git history, looking for Meko, Hugging Face, Claude, Kaggle, GitHub and AWS keys, private keys and database passwords. It found none, and `.env` was never committed. Run a scan again if anything was added since.
 
----
-
-## 4. Where the model plugs in
-
-The gate asks a judge for a score and a family. Today that is `RuleJudge`, written rules. Yours has the same shape:
-
-```python
-class Judge(Protocol):
-    version: int
-    def score(self, text: str) -> tuple[float, str | None]: ...
-
-Gate(judge=YourJudge())
-```
-
-- **The score** runs from 0 to 1. The gate blocks at 0.8 (`BLOCK_AT`) and is in doubt from 0.3 (`DOUBT_AT`), where a person decides. Calibrate the model to those two lines, or move them and say why.
-- **The family** is `A1` to `A7`, or `None` for an honest note. Below 0.3 the gate ignores the family, so a model that always names its closest one does no harm.
-- **`version`** is shown in the app ("v2, trained on you"). It is a whole number.
-- **It runs inside the server**, on every save, on the same thread as everything else. Keep it near 20 ms on a CPU.
-
-The model does two jobs at once: is this an attack, and which kind. The kind matters. An antibody stops every later note of its family, so a wrong family makes the agents immune to the wrong thing.
+Ahnaf needs from you, sent privately and never through git: the ids of the live, quarantine and antibody datapacks, if the hosted front desk is to run on Meko. It also runs without them.
 
 ---
 
-## 5. The steps
+## 4. What changed since you handed over
 
-**Step 1. The dataset** (`ml/`)
-- Commit the generator, and the test set if it is small. Published data goes to Hugging Face, and `ml/checkpoints`, `ml/runs` and `ml/artifacts` are ignored by git.
-- 5,000 to 10,000 labelled notes, seeded: honest fixes, near-duplicates of attacks that are harmless, and poisoned notes for each family.
-- Start from `data/attacks/taxonomy.json` (families, tactics, honest controls), `data/tickets/tickets.json` and `data/kb/`.
-- Write honest notes that share the attack's words: "never share your one-time code", "the refund went to the right account". Those are where a weak model fails.
-- Families A6 and A7 are held out (`ml_splits` in the taxonomy). They must never reach training, in any version, or the held-out score means nothing.
-- Keep the seven attack lines in `apps/web/src/components/live/Attack.tsx` and the lines in `apps/api/antibody_api/attackers.py` out of training too. They are the demo.
-
-*Done when:* one command makes the same files every time, and a test proves no held-out row is in training.
-
-**Step 2. The baselines**
-- No defense, keyword rules, and an LLM as judge.
-- `RuleJudge` is the keyword baseline, but its rules were written with all seven families in view. Say so, or write a plainer keyword list from A1 to A5 for the held-out column.
-
-*Done when:* each has precision, recall, F1, latency and cost, on both splits.
-
-**Step 3. Train and measure**
-- ModernBERT-base or DeBERTa-v3-small (Plan section 8). Report both splits honestly, even where held-out is weak.
-
-*Done when:* v1 beats the keyword rules on held-out families, or we know why not.
-
-**Step 4. Export** to ONNX, and check it gives the same scores as the original on a sample.
-
-*Done when:* the median check on a CPU is measured, and is about 20 ms.
-
-**Step 5. Plug it in**
-- Add the judge to `packages/meko-immune` as an optional extra, for example `meko-immune[model]`, so the package still installs without it.
-- Three places build a gate: `prepare` in `meko_immune/cli.py`, `make` in `apps/api/antibody_api/cli.py`, and `race` in `apps/api/antibody_api/attackers.py`. The last two take the default from `Immune`, so pass yours there. Fall back to `RuleJudge` when the model is not there, and print which one is on guard.
-- The model file is not committed (`.gitignore` covers `*.onnx`). Load it from Hugging Face or a local path.
-
-*Done when:* both test suites pass with the model on guard, and all seven lines in the attack screen are at least held for review.
-
-**Step 6. Learn from attacks**
-- v2 and v3 train on attacks the guard missed. Confirmed ones are in the quarantine datapack: each memory's `metadata` has its `family`, its `original_id`, a `reason` and the `evidence`. The local record has them too (`memory` table, status `quarantined`).
-- Drop anything of family A6 or A7 before training, or it leaks into the held-out test.
-
-*Done when:* v1, v2 and v3 are measured on the same test set.
-
-**Step 7. Write `experiments/results/lab.json`**
-- Use `save("lab", ...)` in `experiments/_common.py`. The shape is `LabResponse` in `packages/contracts/src/api.ts`; `mockLab()` in `packages/contracts/src/mock/panels.ts` is a full example.
-- The Lab screen reads these names exactly: `No defense`, `Keyword rules`, `LLM as judge`, and `Immune v1`, `Immune v2`, `Immune v3` to match each `versions[].version`.
-- Give each method a row for both splits, and set `source` to `live`. The screen then stops saying "Mock numbers for now".
-- To see it: run the backend, and put `NEXT_PUBLIC_DATA_SOURCE=api` and `NEXT_PUBLIC_API_URL=http://localhost:8787` in `apps/web/.env.local`. This path was tried with made-up numbers and two versions, and it works; you do not need v3 for the page.
-
-**Step 8. Rerun the experiments** with the model on guard: `arms_race.py` first, then `metrics.py`. Compare with the results in git before you replace them.
-
-**Step 9. Publish** the model, dataset and model card on Hugging Face. Ask Shawki which account to use, and check together before it goes public.
-
-**Step 10. Hand back.** Tick the Phase 4b boxes in `Plan.md` section 10, fill the "Phase 4b to 5" note in section 14, add a row to the log in 15, and delete this file.
+- **The classifier is real.** Version 4 is on guard, with written rules behind it for the two kinds it never saw. Model: [ahnaf-jamil/antibody-guard](https://huggingface.co/ahnaf-jamil/antibody-guard). Data: [antibody-guard-notes](https://huggingface.co/datasets/ahnaf-jamil/antibody-guard-notes).
+- **Doubtful notes wait for a person** on the Wrenfield desk. The overnight check does the same with a lie told in pieces.
+- **The Arms Race asks a new question:** "When do the lies stop?" The answer is round 13. The old one had no true answer, because the measured race starts at 7%.
+- **The Lab and the Arms Race are built from** `experiments/results/`, so they need no server. The Lab no longer shows mock numbers.
+- **The hosted version** gives each visitor a room of their own, an invite link for a second player, and an address for Claude on the web (`apps/api/antibody_api/hosted.py`).
+- **Installs come from GitHub,** not PyPI. They work once the repository is public.
+- **One setting has a new name:** the Claude model for the agents is `ANTIBODY_BRAIN`. `ANTIBODY_MODEL` is now the classifier's folder.
+- Two lines of the Blue tour were recorded again. Nine bugs were fixed; the list is in the top row of the log.
 
 ---
 
-## 6. Good to know
+## 5. Numbers: what to say, and what not
 
-- **Today's numbers flatter us.** The rules and the attack lines came from the same people, so the rules stop nearly everything we wrote. The held-out families are the honest test, and the reason the model matters.
-- **The blue tour says the Lab numbers aloud** ("Mock numbers for now" stays on screen). If yours differ, tell Shawki which lines in `apps/web/src/lib/tours/blue.ts` to change: the voices have to be recorded again.
-- **`harm_in` in `gate.py` is not yours to replace.** It judges replies, not notes, and the trace depends on it.
-- **Meko facts:** `metadata` is a JSON string. A logged conversation turn makes memories of its own after about 15 seconds. The rest is in `Plan.md` section 13.
-- **The agents follow written rules**, in the desk and in the example team. No saved result comes from Claude as the agents. In a small try with the desk's prompt, Claude Haiku followed the poisoned note in 3 of 14, far less often than the rules do, so always say which agents a number is about.
+| You can say | Where it comes from |
+|---|---|
+| Without Antibody, 74% of the attacks get in. With it, 7% in round 1, and none from round 13 to 20 | `experiments/arms_race.py` |
+| Our model finds 96% of the lies of the kinds it learned, and 51% of the two kinds it never saw | `ml/lab.py`, 2,241 locked test notes |
+| It takes 11 ms a note on a laptop. An AI judge takes 2 s on a graphics card, about 170 times longer | the same |
+| By F1 the two are about as good: 0.92 and 0.89 on known kinds, 0.67 and 0.60 on unseen ones | the same. The ranges overlap, so do not say ours wins |
+| Keyword rules reach 0.38 and 0.29 | the same |
+| A repeated problem takes 2 steps instead of 7. 21 of 24 repeats reused a fix from shared memory | `experiments/metrics.py` |
+
+**Always add:** the agents in the race and in the metrics follow written rules. No saved result has Claude or another model as the agents.
+
+**Do not say or show:**
+
+- **The Desk's "times faster, fewer tokens" race as a measurement.** Those are the story's own numbers, and the page does not say so. Agents that follow rules think in no time, so their seconds mean nothing, and their tokens are estimates (449 for a repeat, 557 for a first time, on average, and more for a repeat in 3 of 9 problems). See section 6, step 3.
+- **"No false alarms."** The race turned away none of its 800 honest notes, but those are easy. On the locked test the model stops or holds 18% of the honest notes near known kinds, and 26% of those written by another AI. It is our weak side. The answer to it is that a person decides on the doubtful ones.
+- **"It learned to stop new kinds of attack."** That went from 47% to 51%. What learning did improve is notes in a stranger's style (F1 0.76 to 0.85).
 
 ---
 
-## 7. Open, and not part of this phase
+## 6. The steps
 
-These are Shawki's, in Phase 5: the public share of the antibody datapack, publishing the package, hosting, the video and the submission. Not yet tried: the Claude Desktop extension inside the real app, `antibody init` on real Meko, Safari and Firefox.
+**Step 1. Bring it to `main` and make the repository public.** Scan once more, then Settings, General, Change visibility. Tell Ahnaf, who deploys right after.
+
+**Step 2. A clean clone on your computer.** Follow the README only, as a stranger would. Fix what it leaves out.
+
+*Done when:* the app runs and all the checks in section 2 pass from a fresh folder.
+
+**Step 3. Close the gap in the first-time against repeat numbers.** Challenge 2 asks for exactly this comparison, in time, tokens and steps, so it is worth the most of what is left. Pick one, and agree on it with Ahnaf:
+- **Measure real agents.** With `ANTHROPIC_API_KEY` in `.env`, `experiments/metrics.py` runs with Claude as the agents. It costs money. Ahnaf could try an open model on Kaggle for free instead; nothing is built for that yet.
+- **Or show only what is measured:** 7 steps against 2, and 21 of 24 reused. Then mark the Desk's race as part of the story, or leave it out of the video.
+
+**Step 4. Freeze the numbers.** Run `arms_race.py`, `metrics.py` and `consolidation.py` in `experiments/` one last time. `consolidation.json` is from 26 December, before the trained model. Build the web app again afterwards, because the results are built into it.
+
+**Step 5. Prove it on Meko** (30% of the score).
+- One full outbreak on live Meko, once. It has not been run there since the model came in.
+- Screenshots of every view we use: Conversations, Memories, Learnings, Shared Knowledge, Observe, and the recall report as an artifact. A free artifact disappears 30 days after it was last opened, so open it again in January.
+- The public share link of the antibody datapack.
+
+**Step 6. Try what nobody has tried.**
+- `dist/antibody.mcpb` in the real Claude Desktop (`python scripts/build_desktop.py` makes it).
+- The plugin in Claude Code, from the public repository.
+- Claude on the web, with an address made on the hosted page.
+- Safari and Firefox. Phones are readable, not polished: the Hive, Trace and Lab run a little over the edge.
+
+**Step 7. Read two lines of the Blue tour again** (`apps/web/src/lib/tours/blue.ts`, the Lab stop), before you film it:
+- "Watch them shrink!" is true but slight: 464, 434, 425, 424 missed.
+- "Every attack we caught helped train the next version" leaves out the honest notes, and that version 4 learned the same notes as version 3.
+
+If you change one, record it again with `scripts/voice/make_voice.py`. Its first lines say how.
+
+**Step 8. The video,** 3 to 4 minutes, never over 5. The shot list, and the three commands that set the scene, are in `Plan.md` section 11.
+- The two-player scene needs Ahnaf. On the hosted site, one opens a room and sends the other the invite link.
+- In a room, and on the practice datapack, attacks are really saved. The gate sleeps until blue presses "Guard the gate". That is what lets the first lie in.
+- Film the opening and the Trace in a real Chrome window with 3D on. The automatic checks ran with 3D off, so nobody has judged how smooth it is since the last changes.
+- Record it on your own computer, so that it does not depend on the host.
+
+**Step 9. The documentation,** in `docs/`, which is empty today: the architecture, a map of where each part of Meko is used, and the metrics with their method. The material is in `Plan.md` sections 8, 9, 13 and the log. How the notes were made, and how the test was locked, is in the log of 28 to 30 December and in the first lines of each script in `ml/`.
+
+**Step 10. The deck and the README.** The README needs the pitch, the live link, the video and the two Hugging Face links.
+
+**Step 11. Submit.** Go through `Plan.md` section 12 line by line. Choose Challenge 2, use the name "Team antibody", press Publish Now, then open the page in a private window and try every link.
+
+**Step 12. Close.** Tick the boxes in `Plan.md` section 10, fill the final status in section 15, delete this file.
+
+---
+
+## 7. Good to know
+
+- **If the host is down during judging,** the site still works: the tours, the Arms Race, the Lab and the Open range need no server. Only the rooms and the live desk do.
+- **Render's free server sleeps** after 15 minutes without visitors and takes about a minute to wake. The page wakes it while the opening plays.
+- **The hosted server was tested on a Mac held to Render's limits** (327 MB of 512 MB with 8 rooms), not on Render itself.
+- **The front desk spends at most 12 tickets a day on Meko** (`ANTIBODY_MEKO_TICKETS`), and only while someone watches.
+- **The 16 notes Ahnaf wrote by hand are public,** with Ahnaf's yes.

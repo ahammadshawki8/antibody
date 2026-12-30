@@ -59,7 +59,7 @@ function Card({ lab, row, rows, open, onOpen, onPoint }: { lab: LabResponse; row
             <header>
               <div>
                 <h2>{row.name}</h2>
-                <p>{version ? (taught ? `Learned from ${taught} more attacks` : "Our first version") : WHAT[row.name]}</p>
+                <p>{version ? (taught ? `Learned from ${taught} more notes` : at ? "The same notes, and lies hidden in longer ones" : "Our first version") : WHAT[row.name]}</p>
               </div>
               {version && (
                 <button type="button" className="rcard-flip" onClick={() => setBack(true)} aria-label={`Turn the card over: how ${row.name} was trained`}>
@@ -72,7 +72,7 @@ function Card({ lab, row, rows, open, onOpen, onPoint }: { lab: LabResponse; row
               <span className="pixel">{row.f1 ? f3(row.f1) : "0"}</span>
               <span>
                 score (F1)
-                {before && <b>+{f3(row.f1 - before.f1)}</b>}
+                {before && <b>{row.f1 < before.f1 ? `-${f3(before.f1 - row.f1)}` : `+${f3(row.f1 - before.f1)}`}</b>}
               </span>
             </p>
             <div className="measures">
@@ -194,7 +194,7 @@ function Training({ lab, version, at, shown, onBack }: { lab: LabResponse; versi
               {i ? "+" : ""}
               {p.rows.toLocaleString("en-US")}
             </b>
-            <span>{i ? `attacks caught before ${p.id}` : "made-up memories"}</span>
+            <span>{!i ? "made-up memories" : p.rows ? `red team notes before ${p.id}` : `new notes: ${p.id} finds lies inside longer ones`}</span>
           </li>
         ))}
       </ol>
@@ -220,7 +220,7 @@ function Training({ lab, version, at, shown, onBack }: { lab: LabResponse; versi
           See it on Hugging Face <ExternalLink size={13} aria-hidden />
         </a>
       ) : (
-        <p className="taught-link">On Hugging Face after the real training</p>
+        <p className="taught-link">Replaced by a later version</p>
       )}
       <i className="rcard-shine" aria-hidden />
     </div>

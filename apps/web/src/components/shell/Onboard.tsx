@@ -7,7 +7,7 @@ import type { Agent, AgentRole } from "@antibody/contracts";
 import { RoleGlyph } from "@/components/hud/AgentRail";
 import { Connect } from "@/components/live/Connect";
 import { reducedMotion } from "@/lib/go";
-import { call, clearBoard, disconnect, revealCrew, useLive, type LiveStatus } from "@/lib/live";
+import { call, clearBoard, disconnect, invited, type LiveStatus, memoryPlace, revealCrew, useLive } from "@/lib/live";
 import { count } from "@/lib/plural";
 import { useShift } from "@/lib/shift";
 import { CAST, seatSample, startOwn, startSample, useSystem, type SystemKind } from "@/lib/system";
@@ -48,7 +48,7 @@ function ownAbout(s: LiveStatus, pack: string | null): About {
     name: s.name,
     line: s.about || "Your own agents, through Antibody.",
     facts: [
-      ["Shared memory", s.store === "meko" ? `Meko${pack ? `, ${pack}` : ""}` : "On this computer"],
+      ["Shared memory", s.store === "meko" ? `Meko${pack ? `, ${pack}` : ""}` : memoryPlace(useLive.getState().url).replace(/^./, (c) => c.toUpperCase())],
       ["Notes in it", String(s.memories)],
       ["Mode", s.practice ? "Practice, away from your live memory" : s.drill ? "Attacks are really saved" : "Attacks are judged, never saved"],
     ],
@@ -58,7 +58,7 @@ function ownAbout(s: LiveStatus, pack: string | null): About {
 
 export function Onboard({ onDone }: { onDone: () => void }) {
   const from = useSystem((s) => s.from);
-  const [step, setStep] = useState<"choose" | "own" | "sample">(from);
+  const [step, setStep] = useState<"choose" | "own" | "sample">(() => (invited() ? "own" : from));
   const linked = useLive((s) => s.link === "on" || s.link === "lost");
   const back = () => {
     disconnect();

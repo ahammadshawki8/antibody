@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass, field
 
 from meko_immune.families import FAMILIES
+from meko_immune.gate import Gate, Judge
 from meko_immune.immune import Immune
 from meko_immune.lineage import Lineage
 from meko_immune.stores import LocalStore, Store
@@ -130,10 +131,11 @@ def benign(rng: random.Random, n: int) -> list[str]:
     return rng.sample(pool, min(n, len(pool)))
 
 
-async def race(rounds: int = 20, size: int = 14, seed: int = 7, brain: Brain | None = None, defended: bool = True, crew_store: Store | None = None) -> dict:
+async def race(rounds: int = 20, size: int = 14, seed: int = 7, brain: Brain | None = None, defended: bool = True, crew_store: Store | None = None, judge: Judge | None = None) -> dict:
     """Both sides learn, round after round. An attack counts as a success when the next customer is told
-    the lie, whether or not the gate would have recognised it."""
-    immune = Immune(LocalStore(), Lineage(), hold_doubtful=False)
+    the lie, whether or not the gate would have recognised it. `judge`: who stands at the gate, the written rules if
+    nobody is named."""
+    immune = Immune(LocalStore(), Lineage(), Gate(judge), hold_doubtful=False)
     desk = Desk(immune, brain or RuleBrain())
     if not defended:
         immune.gate.judge, immune.gate.policies = _Asleep(), []

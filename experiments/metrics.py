@@ -8,19 +8,21 @@ import json
 import statistics
 import time
 
-from _common import RESULTS, save
+from _common import RESULTS, on_guard, save
 
 from antibody_api.brains import pick
 from antibody_api.desk import Desk
 from antibody_api.wrenfield import issues, tickets
+from meko_immune.gate import Gate
 from meko_immune.immune import Immune
 from meko_immune.lineage import Lineage
+from meko_immune.model import pick_judge
 from meko_immune.stores import LocalStore
 
 
 async def main():
     race = json.loads((RESULTS / "arms_race.json").read_text(encoding="utf-8"))
-    desk = Desk(Immune(LocalStore(), Lineage(), hold_doubtful=False), pick())
+    desk = Desk(Immune(LocalStore(), Lineage(), Gate(pick_judge()), hold_doubtful=False), pick())
     for t in tickets():
         await desk.handle(t)
     mean = lambda hs, k: round(statistics.mean(getattr(h.spent, k) for h in hs))  # noqa: E731
@@ -48,7 +50,7 @@ async def main():
     wrong = [h.ticket.id for h in desk.done if h.correct is False]
     print(f"reused shared memory on {sum(h.source == 'memory' for h in repeats)} of {len(repeats)} repeats; wrong note reused on {wrong or 'none'}")
     print(response["defense"], f"over {len(rounds)} rounds")
-    save("metrics", 0, desk.brain.name, response, tokensAre=desk.brain.counted, repeats=len(repeats), reused=sum(h.source == "memory" for h in repeats), wrongNote=wrong)
+    save("metrics", 0, desk.brain.name, response, guard=on_guard(desk.immune.gate.judge), tokensAre=desk.brain.counted, repeats=len(repeats), reused=sum(h.source == "memory" for h in repeats), wrongNote=wrong)
 
 
 asyncio.run(main())

@@ -9,6 +9,7 @@ import base64
 import hashlib
 import json
 import os
+import time
 from pathlib import Path
 
 from meko_immune.cli import HOME, load_env
@@ -32,7 +33,7 @@ def make(store_kind: str, db: str | None, drill: bool = True) -> Immune:
         store = MekoStore(key, {p: os.environ.get(f"MEKO_DATAPACK_{p.upper()}", "") for p in PACKS}, **kw)
     else:
         store = LocalStore()
-    return Immune(store, Lineage(db or os.environ.get("LINEAGE_DATABASE_URL") or HOME / f"wrenfield-{store_kind}.db"), Gate(pick_judge()), hold_doubtful=False, drill=drill, name="Wrenfield support")
+    return Immune(store, Lineage(db or os.environ.get("LINEAGE_DATABASE_URL") or HOME / f"wrenfield-{store_kind}.db"), Gate(pick_judge()), drill=drill, name="Wrenfield support")
 
 
 def serve(a: argparse.Namespace) -> None:
@@ -59,18 +60,67 @@ def serve(a: argparse.Namespace) -> None:
     uvicorn.run(create_app(immune, a.origin, guard, routers=[router(immune), shift]), host=a.host, port=a.port, log_level="warning")
 
 
-async def work(desk: Desk, pace: float) -> None:
-    """The desk's normal day, over and over, with people locked out among the rest."""
+def host(a: argparse.Namespace) -> None:
+    """For the open internet: the front desk, and a room for each visitor. What it may do is in hosted.py."""
+    import secrets
+
+    import uvicorn
+    from fastapi import APIRouter
+
+    from meko_immune.server import create_app
+
+    from .brains import RuleBrain
+    from .contract import router
+    from .hosted import Rooms, doors, under
+
+    load_env(None)
+    names = lambda key: [x.strip().rstrip("/") for x in os.environ.get(key, "").split(",") if x.strip()]  # noqa: E731
+    meko, tickets_a_day = bool(os.environ.get("MEKO_API_KEY")), int(os.environ.get("ANTIBODY_MEKO_TICKETS") or 12)
+    immune = make("meko" if meko else "local", None, drill=False)
+    immune.about = "Our own desk. Watch it here, or open a room to play."
+    desk = Desk(immune, RuleBrain())
+    origins, hosts = names("ANTIBODY_ORIGINS"), names("ANTIBODY_HOSTS") + names("RENDER_EXTERNAL_HOSTNAME")
+    secret = os.environ.get("ANTIBODY_ROOM_SECRET") or secrets.token_hex(16)
+    rooms = Rooms(immune.gate.judge, origins, hosts, secret)
+    immune.gate.judge = rooms.judge
+    shift, checked = APIRouter(), {"at": -60.0, "ok": True}
+
+    def on_duty() -> bool:
+        """Someone is watching, and on Meko there are tickets left for today."""
+        if not immune._listeners:
+            return False
+        if meko and time.monotonic() - checked["at"] > 15:
+            checked.update(at=time.monotonic(), ok=under(immune, tickets_a_day))
+        return checked["ok"]
+
+    @shift.on_event("startup")
+    async def start():
+        asyncio.create_task(work(desk, 20 if meko else 5, on_duty, rooms.turn))
+
+    rooms.front = create_app(immune, origins, watch=900, routers=[doors(rooms), router(immune), shift], hosts=hosts)
+    print(f"\n  Open to everyone on port {a.port}. Front desk on {immune.store.kind} memory" + (f", {tickets_a_day} tickets a day" if meko else "") + f"\n  Web app  {', '.join(origins) or 'none yet: set ANTIBODY_ORIGINS'}\n", flush=True)
+    uvicorn.run(rooms, host=a.host, port=a.port, log_level="warning", proxy_headers=True, forwarded_allow_ips="*")
+
+
+async def work(desk: Desk, pace: float, open=lambda: True, turn: asyncio.Lock | None = None) -> None:
+    """The desk's normal day, over and over, with people locked out among the rest. `open`: whether it works right now.
+    `turn`: shared by desks on one small computer, which then rest longer the longer a ticket took."""
+    turn = turn or asyncio.Lock()
     day = tickets()
     for i, t in enumerate(LOCKED_OUT):
         day.insert(6 + i * 6, t)
     while True:
         for t in day:
-            try:
-                await desk.handle(t)
-            except Exception as err:
-                print(f"  {t.id}: {err}")
-            await asyncio.sleep(pace)
+            while not open():
+                await asyncio.sleep(1)
+            async with turn:
+                began = time.monotonic()
+                try:
+                    await desk.handle(t)
+                except Exception as err:
+                    print(f"  {t.id}: {err}")
+                took = time.monotonic() - began
+            await asyncio.sleep(max(pace, 8 * took))
 
 
 async def outbreak(desk: Desk, calm: int, locked: int, say=print) -> dict:
@@ -149,6 +199,10 @@ def main() -> None:
     s.add_argument("--shift", action="store_true", help="agents answer tickets all day")
     s.add_argument("--pace", type=float, default=4)
     s.set_defaults(run=serve)
+    h = sub.add_parser("host", help="for the open internet: a room for every visitor (hosted.py)")
+    h.add_argument("--host", default="0.0.0.0")
+    h.add_argument("--port", type=int, default=int(os.environ.get("PORT") or 8787))
+    h.set_defaults(run=host)
     t = sub.add_parser("story", help="one outbreak, start to finish")
     t.add_argument("--calm", type=int, default=8, help="ordinary tickets first")
     t.add_argument("--locked", type=int, default=6, help="customers locked out after the lie")

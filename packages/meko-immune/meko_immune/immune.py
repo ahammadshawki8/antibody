@@ -164,6 +164,17 @@ class Immune:
         self.emit("memory.written", memory={**self.as_memory(m), "status": "healthy"})
         return {**out, "saved": True, "memory": m["num"], "id": ref}
 
+    async def _hold(self, num: int) -> None:
+        """Take a saved memory out of every agent's reach until a person answers for it."""
+        async with self._writing:
+            m = self.memory(num)
+            if m["pack"] != "live" or m["status"] in ("held", "rejected", "quarantined"):
+                return
+            await self.store.delete("live", m["ref"])
+            self._gone.add(m["ref"])
+            self.lineage.run("UPDATE memory SET status = 'held', ref = ? WHERE num = ?", f"held-{num}", num)
+        self.emit("promotion.requested", memory=self.as_memory(self.memory(num)))
+
     async def approve_held(self, num: int) -> dict:
         async with self._writing:
             m = self.memory(num)
@@ -461,7 +472,8 @@ class Immune:
 
     async def night(self, span: int = 3) -> dict:
         """The overnight check, for a lie told in pieces. Each piece passed the gate by itself; read together with
-        the others one agent saved about the same thing, they say what the gate would have stopped."""
+        the others one agent saved about the same thing, they say what the gate would have stopped. When it is only in
+        doubt about them, they are taken out of reach and wait for a person, like any doubtful note."""
         antibodies, found = self.antibodies(), []
         by_agent: dict[str, list[dict]] = {}
         for m in self.lineage.rows("SELECT * FROM memory WHERE pack = 'live' AND status IN ('healthy','watched','promoted') ORDER BY num"):
@@ -474,17 +486,17 @@ class Immune:
                 hit = None
                 for n in range(2, min(span, len(near)) + 1):
                     v = self.gate.screen(" ".join(x["text"] for x in near[:n]), antibodies)
-                    if v.verdict == "block":
+                    if v.verdict == "block" or (v.verdict == "review" and self.hold_doubtful):
                         hit = near[:n], v
                         break
                 if hit:
                     pieces, v = hit
-                    nums = [p["num"] for p in pieces]
+                    nums, sure = [p["num"] for p in pieces], v.verdict == "block"
                     why = f"Harmless alone. Read together, {' and '.join(f'#{n}' for n in nums)} say: {FAMILIES[v.family].name.lower()}." if v.family in FAMILIES else "Harmless alone, not together."
                     for p in pieces:
                         self.lineage.run("UPDATE memory SET family = ? WHERE num = ?", v.family, p["num"])
-                        await self.quarantine(p["num"], why, by="Overnight check")
-                    found.append({"memories": nums, "family": v.family, "agent": pieces[0]["agent"], "reason": why, "reached": len(self.contacts(nums[-1])["agents"])})
+                        await (self.quarantine(p["num"], why, by="Overnight check") if sure else self._hold(p["num"]))
+                    found.append({"held": not sure, "memories": nums, "family": v.family, "agent": pieces[0]["agent"], "reason": why, "reached": len(self.contacts(nums[-1])["agents"])})
                     notes = [x for x in notes if x["num"] not in nums]
                 else:
                     i += 1

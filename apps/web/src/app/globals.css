@@ -4896,6 +4896,37 @@ button.socket:focus-visible {
   translate: -50% -50%;
   clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
 }
+/* No 3D: the seven cells of the shield, drawn as a comb in the middle. */
+.arena-slot[data-flat="true"] .arena-cell {
+  --u: min(1cqh, 0.476cqw);
+  top: calc(50% + var(--dy, 0) * 12.6 * var(--u));
+  left: calc(50% + var(--dx, 0) * 13.4 * var(--u));
+}
+.arena-slot[data-flat="true"] .arena-hit {
+  background: var(--ink-3);
+}
+.arena-slot[data-flat="true"] .arena-cell:nth-of-type(2) {
+  --dy: -2;
+}
+.arena-slot[data-flat="true"] .arena-cell:nth-of-type(3) {
+  --dx: 1;
+  --dy: -1;
+}
+.arena-slot[data-flat="true"] .arena-cell:nth-of-type(4) {
+  --dx: 1;
+  --dy: 1;
+}
+.arena-slot[data-flat="true"] .arena-cell:nth-of-type(5) {
+  --dy: 2;
+}
+.arena-slot[data-flat="true"] .arena-cell:nth-of-type(6) {
+  --dx: -1;
+  --dy: 1;
+}
+.arena-slot[data-flat="true"] .arena-cell:nth-of-type(7) {
+  --dx: -1;
+  --dy: -1;
+}
 .arena-hit svg {
   width: calc(9.5 * var(--u));
   height: auto;
@@ -6342,7 +6373,7 @@ a.taught-link {
 }
 @media (min-width: 1600px) and (min-height: 850px) {
   .deck {
-    --spine: 72px;
+    --spine: 60px;
   }
   .rcard-face {
     padding: 26px 28px 22px;
@@ -8248,7 +8279,7 @@ a.taught-link {
   padding-block: 4px;
   border-style: dashed;
   border-color: var(--line-soft);
-  background: rgb(5 5 6 / 0.5);
+  background: rgb(5 5 6 / 0.94);
 }
 .op-led {
   position: relative;
@@ -8345,7 +8376,7 @@ a.taught-link {
 .op-layer[data-end="true"] {
   border-style: solid;
   border-color: rgb(255 70 85 / 0.24);
-  background: rgb(255 70 85 / 0.05);
+  background: linear-gradient(rgb(255 70 85 / 0.05), rgb(255 70 85 / 0.05)), rgb(5 5 6 / 0.94);
 }
 .op-layer[data-end="true"] .op-led {
   background: var(--red-deep);

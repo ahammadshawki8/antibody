@@ -588,7 +588,7 @@ function Debrief({ go }: { go: (href: string) => void }) {
     setExploring(true);
     go("/sandbox");
   };
-  const led = real == null ? "The attackers stayed ahead." : `Defenders led from round ${real}.`;
+  const led = real == null ? "Some still got in." : `Nothing got in from round ${real}.`;
   const called = call === undefined || real === undefined ? null : call === real ? `You called round ${call}, exactly.` : call > rounds ? `You said never. ${led}` : `You called round ${call}. ${led}`;
   return (
     <div className="debrief">

@@ -59,7 +59,7 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
  * round the battle is showing. Press or drag along it to show another. Once it is `done`, the space
  * between the judge's own line and what happened is filled in: that is how far off they were.
  */
-export function CrossoverChart({ rounds, crossover, upTo, at, sketch, bet, done, onPick, hover, onHover }: { rounds: ArmsRaceRound[]; crossover: number | null; upTo: number; at: number; sketch: number[] | null; bet: number | null; done: boolean; onPick: (r: number) => void; hover: number | null; onHover: (r: number | null) => void }) {
+export function CrossoverChart({ rounds, crossover, without, upTo, at, sketch, bet, done, onPick, hover, onHover }: { rounds: ArmsRaceRound[]; crossover: number | null; /** The same attacks with no Antibody: then the round marked is the one from which nothing gets in. */ without?: number[]; upTo: number; at: number; sketch: number[] | null; bet: number | null; done: boolean; onPick: (r: number) => void; hover: number | null; onHover: (r: number | null) => void }) {
   const [wrap, { w: width, h: H }] = useBox<HTMLDivElement>();
   const setHover = onHover;
   const pad = { l: 40, r: 118, t: 14, b: 26 };
@@ -78,7 +78,7 @@ export function CrossoverChart({ rounds, crossover, upTo, at, sketch, bet, done,
   const ends = last
     ? [
         { id: "attack", text: "Got through", value: last.attackSuccess, x: x(last.round), y: y(last.attackSuccess) },
-        { id: "block", text: "Blocked", value: last.blockRate, x: x(last.round), y: y(last.blockRate) },
+        without ? { id: "without", text: "No Antibody", value: without[last.round - 1]!, x: x(last.round), y: y(without[last.round - 1]!) } : { id: "block", text: "Blocked", value: last.blockRate, x: x(last.round), y: y(last.blockRate) },
         ...(sketch ? [{ id: "sketch", text: "Your forecast", value: sketch[n - 1]!, x: x(n), y: y(sketch[n - 1]!) }] : []),
       ]
     : [];
@@ -86,6 +86,12 @@ export function CrossoverChart({ rounds, crossover, upTo, at, sketch, bet, done,
     const [i, end] = e;
     const above = [...ends].sort((a, b) => a.y - b.y).slice(0, i).filter((o) => Math.abs(o.x - end.x) < 100);
     for (const o of above) if (end.y - o.y < 16) end.y = o.y + 16;
+  }
+  // Both of these end on the floor of the chart, with the rounds named under it: the forecast goes above.
+  if (without) {
+    const [got, mine] = ["attack", "sketch"].map((id) => ends.find((e) => e.id === id));
+    if (got && last) got.y = y(last.attackSuccess);
+    if (mine) mine.y = Math.min(y(sketch![n - 1]!), Math.abs(mine.x - (got?.x ?? 0)) < 100 ? got!.y - 17 : Infinity);
   }
 
   const pick = (clientX: number, rect: DOMRect) => {
@@ -120,7 +126,7 @@ export function CrossoverChart({ rounds, crossover, upTo, at, sketch, bet, done,
           {bet !== null && (
             <g className="chart-bet" data-reached={upTo >= bet}>
               <line x1={x(bet - 0.5)} x2={x(bet - 0.5)} y1={pad.t} y2={pad.t + h} />
-              <text x={x(bet - 0.5) + 6} y={pad.t + h - 8}>
+              <text x={x(bet - 0.5) + 6} y={without ? y(0.17) : pad.t + h - 8}>
                 your call, R{bet}
               </text>
             </g>
@@ -129,8 +135,8 @@ export function CrossoverChart({ rounds, crossover, upTo, at, sketch, bet, done,
           {cross && (
             <g>
               <line x1={x(cross.round)} x2={x(cross.round)} y1={pad.t} y2={pad.t + h} className="chart-cross" />
-              <text x={x(cross.round) - 8} y={pad.t + 16} textAnchor="end" className="chart-note">
-                crossover, R{cross.round}
+              <text x={x(cross.round) + (without ? 8 : -8)} y={without ? y(0.29) : pad.t + 16} textAnchor={without ? "start" : "end"} className="chart-note">
+                {without ? `nothing after R${cross.round - 1}` : `crossover, R${cross.round}`}
               </text>
             </g>
           )}
@@ -140,12 +146,16 @@ export function CrossoverChart({ rounds, crossover, upTo, at, sketch, bet, done,
           )}
           <path d={`${path("attackSuccess", shown)}L${x(last?.round ?? 1)} ${y(0)}L${x(1)} ${y(0)}Z`} className="chart-area" />
           <path d={path("attackSuccess", shown)} fill="none" stroke={ATTACK} strokeWidth={2} strokeLinejoin="round" />
-          <path d={path("blockRate", shown)} fill="none" stroke={DEFENCE} strokeWidth={2} strokeLinejoin="round" />
+          {without ? (
+            <path d={shown.map((r, i) => `${i ? "L" : "M"}${x(r.round)} ${y(without[r.round - 1]!)}`).join("")} fill="none" stroke="var(--text-mid)" strokeWidth={2} strokeLinejoin="round" strokeDasharray="4 4" />
+          ) : (
+            <path d={path("blockRate", shown)} fill="none" stroke={DEFENCE} strokeWidth={2} strokeLinejoin="round" />
+          )}
 
           {last && (
             <g>
               <circle cx={x(last.round)} cy={y(last.attackSuccess)} r={4.5} fill={ATTACK} stroke="var(--ink-1)" strokeWidth={2} />
-              <circle cx={x(last.round)} cy={y(last.blockRate)} r={4.5} fill={DEFENCE} stroke="var(--ink-1)" strokeWidth={2} />
+              <circle cx={x(last.round)} cy={y(without ? without[last.round - 1]! : last.blockRate)} r={4.5} fill={without ? "var(--text-mid)" : DEFENCE} stroke="var(--ink-1)" strokeWidth={2} />
               {ends.map((e) => (
                 <text key={e.id} x={e.x + 10} y={e.y + 4} className="chart-end">
                   {e.text} <tspan className="chart-end-n">{pct(e.value)}</tspan>
@@ -184,7 +194,7 @@ export function CrossoverChart({ rounds, crossover, upTo, at, sketch, bet, done,
                 title: `Round ${hovered.round}`,
                 rows: [
                   { label: "got through", value: pct(hovered.attackSuccess), color: ATTACK },
-                  { label: "blocked", value: pct(hovered.blockRate), color: DEFENCE },
+                  without ? { label: "without Antibody", value: pct(without[hovered.round - 1]!), color: "var(--text-mid)" } : { label: "blocked", value: pct(hovered.blockRate), color: DEFENCE },
                   ...(sketch ? [{ label: "your forecast", value: pct(sketch[hovered.round - 1]!), color: "var(--text-hi)" }] : []),
                 ].slice(hovered.round > upTo ? 2 : 0),
               }

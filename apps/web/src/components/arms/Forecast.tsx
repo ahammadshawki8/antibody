@@ -3,7 +3,7 @@
 import { useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import type { ArmsRaceRound } from "@antibody/contracts";
-import { betLine, smooth } from "@/lib/sketch";
+import { betLine, goalOf, smooth } from "@/lib/sketch";
 import { emit } from "@/lib/tourBus";
 import { useBox } from "./charts";
 
@@ -13,13 +13,17 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /**
  * Before the rounds are shown, the judge makes one call: the round from which most attacks fail, or
  * that they never do. That round is the only thing the result is compared with, so it is the only thing
- * asked. The line it stands for is drawn for them, and the real rounds are later drawn over it.
+ * asked. The line it stands for is drawn for them, and the real rounds are later drawn over it. When the guard is
+ * ahead from round 1, the call is the round from which nothing gets in, and the scale is drawn to fit that.
  * A bet is a round from 2 to n; n + 1 stands for "never".
  */
 export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; onDone: (sketch: number[]) => void; onSkip: () => void }) {
   const n = rounds.length;
   const never = n + 1;
   const first = rounds[0]!.attackSuccess;
+  const none = goalOf(rounds.map((r) => r.attackSuccess)) === "none";
+  /** The top of the scale: all of them, or a little over the most that ever got in. */
+  const top = none ? Math.ceil(Math.max(...rounds.map((r) => r.attackSuccess)) * 20 + 1) / 20 : 1;
   const [box, size] = useBox<HTMLDivElement>();
   const [bet, setBet] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -33,8 +37,9 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
   const w0 = Math.max(0, w - NEVER_W - 10);
   const col = w0 / (n - 1);
   const x = (r: number) => px(pad.l + (r - 1) * col);
-  const y = (v: number) => px(pad.t + (1 - v) * h);
-  const half = y(0.5);
+  const y = (v: number) => px(pad.t + (1 - v / top) * h);
+  /** The line a call stands on: one half, or none at all. */
+  const half = y(none ? 0 : 0.5);
   /** Where a call stands: just before its round, where the line goes under one half. */
   const goal = (r: number) => (r >= never ? px(pad.l + w - NEVER_W / 2) : x(r - 0.5));
   /** The sides are named where no line crosses one half, so the two never cover each other. */
@@ -45,7 +50,7 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
   const named = leftFree || aside;
 
   const lineOf = (b: number) => betLine(first, b >= never ? null : b, n);
-  const pathOf = (b: number) => smooth(lineOf(b).map((v, i) => [x(i + 1), y(v)]));
+  const pathOf = (b: number) => (none ? lineOf(b).map((v, i) => `${i ? "L" : "M"}${x(i + 1)} ${y(v)}`).join("") : smooth(lineOf(b).map((v, i) => [x(i + 1), y(v)])));
   const roundAt = (e: ReactPointerEvent<SVGRectElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const at = e.clientX - rect.left;
@@ -67,7 +72,7 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
   };
 
   const call = (r: number) => (r >= never ? "Never" : `R${r}`);
-  const say = bet === null ? "" : bet >= never ? "Your call: the attackers stay ahead for all 20 rounds." : `Your call: from round ${bet}, most attacks fail.`;
+  const say = bet === null ? "" : bet >= never ? `Your call: ${none ? "some still get in after 20 rounds" : "the attackers stay ahead for all 20 rounds"}.` : `Your call: from round ${bet}, ${none ? "nothing gets in" : "most attacks fail"}.`;
 
   return (
     <section className="forecast" aria-label="Your forecast">
@@ -75,27 +80,27 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
         {w > 0 && h > 0 && (
           <svg width={size.w} height={size.h}>
             <rect x={pad.l} y={pad.t} width={w0} height={h} className="pad-base" />
-            <rect x={pad.l} y={pad.t} width={w0} height={h / 2} className="pad-attack" />
-            <rect x={pad.l} y={half} width={w0} height={h / 2} className="pad-defend" />
+            <rect x={pad.l} y={pad.t} width={w0} height={none ? h : h / 2} className="pad-attack" />
+            {!none && <rect x={pad.l} y={half} width={w0} height={h / 2} className="pad-defend" />}
             <rect x={pad.l + w - NEVER_W} y={pad.t} width={NEVER_W} height={h} className="pad-never" />
-            <text x={aside ? pad.l + w0 - 8 : pad.l + 14} y={half - 14} className="pad-side" textAnchor={aside ? "end" : "start"} opacity={named ? 1 : 0}>
+            {!none && <text x={aside ? pad.l + w0 - 8 : pad.l + 14} y={half - 14} className="pad-side" textAnchor={aside ? "end" : "start"} opacity={named ? 1 : 0}>
               Attackers ahead
-            </text>
-            <text x={aside ? pad.l + w0 - 8 : pad.l + 14} y={half + 28} className="pad-side" textAnchor={aside ? "end" : "start"} opacity={named ? 1 : 0}>
+            </text>}
+            {!none && <text x={aside ? pad.l + w0 - 8 : pad.l + 14} y={half + 28} className="pad-side" textAnchor={aside ? "end" : "start"} opacity={named ? 1 : 0}>
               Defenders ahead
-            </text>
-            {[0, 1].map((v) => (
+            </text>}
+            {[0, top].map((v) => (
               <g key={v}>
                 <line x1={pad.l} x2={pad.l + w0} y1={y(v)} y2={y(v)} className="chart-grid" />
                 <text x={pad.l - 10} y={y(v) + 4} className="chart-axis" textAnchor="end">
-                  {v * 100}%
+                  {Math.round(v * 100)}%
                 </text>
               </g>
             ))}
             <line x1={pad.l} x2={pad.l + w0} y1={half} y2={half} className="pad-half" />
-            <text x={pad.l - 10} y={half + 4} className="chart-axis" textAnchor="end">
+            {!none && <text x={pad.l - 10} y={half + 4} className="chart-axis" textAnchor="end">
               50%
-            </text>
+            </text>}
             {rounds.map((r) =>
               r.round === 1 || r.round % 5 === 0 ? (
                 <text key={r.round} x={x(r.round)} y={size.h - 8} className="chart-axis" textAnchor="middle">
@@ -145,7 +150,7 @@ export function Forecast({ rounds, onDone, onSkip }: { rounds: ArmsRaceRound[]; 
               className="pad-hit"
               role="slider"
               tabIndex={0}
-              aria-label="Your call: the round from which most attacks fail. Left and right change it; the last step is never"
+              aria-label={`Your call: the round from which ${none ? "nothing gets in" : "most attacks fail"}. Left and right change it; the last step is never`}
               aria-valuemin={2}
               aria-valuemax={never}
               aria-valuenow={bet ?? undefined}

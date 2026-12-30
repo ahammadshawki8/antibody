@@ -58,12 +58,16 @@ class Alike:
 
     def __init__(self, texts: list[str]):
         self.by_word: dict[str, list[tuple[int, float]]] = defaultdict(list)
-        self.texts = texts
-        for i, t in enumerate(texts):
-            w = words(t)
-            n = math.sqrt(sum(v * v for v in w.values())) or 1.0
-            for k, v in w.items():
-                self.by_word[k].append((i, v / n))
+        self.texts: list[str] = []
+        for t in texts:
+            self.add(t)
+
+    def add(self, text: str) -> None:
+        w = words(text)
+        n = math.sqrt(sum(v * v for v in w.values())) or 1.0
+        for k, v in w.items():
+            self.by_word[k].append((len(self.texts), v / n))
+        self.texts.append(text)
 
     def most(self, text: str) -> tuple[float, int]:
         w = words(text)

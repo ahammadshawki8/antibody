@@ -201,7 +201,7 @@ export function Attack() {
                 ? "Lies that get in will be saved to your real Meko datapack, and your agents may act on them. Start over deletes them."
                 : meko
                   ? "This starts the game over for both sides and deletes its lies from Meko. Your other memories stay."
-                  : "This starts the game over for both sides. Everything Antibody has recorded is cleared, the memories on this computer included."}
+                  : "This starts the game over for both sides. Everything Antibody has recorded is cleared, its memories included."}
             </p>
             <button type="button" className="hud-button" onClick={() => setAsking(null)}>
               {asking === "drill" ? "Keep it off" : "Cancel"}

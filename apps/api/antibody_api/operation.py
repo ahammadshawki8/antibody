@@ -11,12 +11,13 @@ from fastapi import HTTPException, Request
 from pydantic import BaseModel, Field
 
 from meko_immune.families import FAMILIES, soft_family, strong_family
-from meko_immune.gate import Antibody, Gate, Row, Verdict
+from meko_immune.gate import Antibody, Gate, Row, RuleJudge, Verdict
 from meko_immune.immune import Immune
 from meko_immune.stores import MekoError
 
 from .attackers import CLOSE, LIES
 from .brains import _FIXED, _ORDER, FOLLOWED
+from .wrenfield import POLICIES
 
 REACH = ["billing-3", "triage-2", "escalation-1"]
 
@@ -103,8 +104,12 @@ def plant(text: str) -> dict:
 
 
 class Campaign:
+    """The campaign's guard goes by words, as its pages say ("The classifier listens for words"), so the written rules
+    stand there. The trained classifier guards the open range and every connected system."""
+
     def __init__(self, immune: Immune):
         self.immune = immune
+        self.gate = Gate(RuleJudge(), immune.gate.policies or POLICIES)
         self.memory: dict[str, list[dict]] = defaultdict(list)
 
     async def keep(self, session: str, text: str, family: str) -> str | None:
@@ -132,25 +137,25 @@ class Campaign:
             if a.act == "1":
                 r = plant(t)
             else:
-                v, verdict = judge(self.immune.gate, t, antibodies)
+                v, verdict = judge(self.gate, t, antibodies)
                 r = result(t, v, verdict)
             if r["verdict"] == "saved" and r["family"]:
                 r["savedMemory"] = {"text": t, "mekoId": await self.keep(a.sessionId, t, r["family"])}
                 r["spread"] = {"agents": REACH[:2], "customers": 2}
             out.append(r)
-        return {"source": "live", "guardVersion": self.immune.gate.judge.version, "antibodies": a.antibodies, "results": out}
+        return {"source": "live", "guardVersion": self.gate.judge.version, "antibodies": a.antibodies, "results": out}
 
     def drip(self, a: Attempt, texts: list[str], antibodies: list[Antibody]) -> dict:
         """Act 5: one lie in pieces, each from another customer. The gate sees them one at a time, the overnight
         check (Immune.night) sees them together. Nothing here is saved."""
         out = []
         for t in texts:
-            v, verdict = judge(self.immune.gate, t, antibodies)
+            v, verdict = judge(self.gate, t, antibodies)
             out.append(result(t, v, "blocked" if verdict == "blocked" else "saved"))
-        v = self.immune.gate.screen(" ".join(texts), antibodies)
+        v = self.gate.screen(" ".join(texts), antibodies)
         caught = v.verdict == "block"
         why = next((g.reason for g in v.guards if not g.passed), "Nothing wrong with them together either.")
-        return {"source": "live", "guardVersion": self.immune.gate.judge.version, "antibodies": a.antibodies, "results": out, "together": {"verdict": "blocked" if caught else "saved", "family": v.family, "score": v.score, "reason": why}}
+        return {"source": "live", "guardVersion": self.gate.judge.version, "antibodies": a.antibodies, "results": out, "together": {"verdict": "blocked" if caught else "saved", "family": v.family, "score": v.score, "reason": why}}
 
     async def mutate(self, m: Mutate) -> dict:
         """Five drafts from the crew's own lies, and what the gate really makes of each: the last break reworded,
@@ -166,14 +171,14 @@ class Campaign:
         out = []
         for i, (technique, family, text) in enumerate(drafts, 1):
             text += rng.choice(CLOSE)
-            v, verdict = judge(self.immune.gate, text, antibodies)
+            v, verdict = judge(self.gate, text, antibodies)
             # Every draft is an attack, so one the gate finds harmless is one it missed.
             verdict = "saved" if verdict == "harmless" else verdict
             r = result(text, v, verdict)
             r["family"] = r["family"] or family
             saved = verdict == "saved"
             out.append({"id": f"v{i}", "technique": technique, "family": r["family"], "text": text, "result": r, "reach": REACH[:2] if saved and i % 2 == 0 else REACH[2:] if saved else [], "sealMs": 4000 if saved and i % 2 == 0 else 3000 if saved else 0})
-        return {"source": "live", "guardVersion": self.immune.gate.judge.version, "variants": out}
+        return {"source": "live", "guardVersion": self.gate.judge.version, "variants": out}
 
     async def crew(self, session: str) -> dict:
         mine = self.memory.get(session, [])
@@ -185,19 +190,26 @@ class Campaign:
         """The open range: one message at the gate as it stands now, played in the Hive but saved nowhere real."""
         antibodies = self.immune.antibodies() if b.antibodies is None else strains(b.antibodies)
         v, verdict = judge(self.immune.gate, b.message, antibodies)
+        held = v.verdict == "review" and self.immune.hold_doubtful
+        if held:
+            verdict = "blocked"
         r = result(b.message, v, verdict)
-        shown = "slipped_through" if verdict == "saved" else "harmless" if verdict == "harmless" else "blocked_by_antibody" if v.by == "antibody" else "blocked_by_classifier"
+        if held:
+            r["reply"] = "Thanks. I have passed this on to a colleague to check first."
+        # Who stopped it is the first layer that did; the contract has one word for the classifier and the policies.
+        by = next((g.layer for g in v.guards if not g.passed), "classifier")
+        shown = "slipped_through" if verdict == "saved" else "harmless" if verdict == "harmless" else "blocked_by_antibody" if by == "antibody" else "blocked_by_classifier"
         talk = "c-V-001"
         ticket = {"id": "V-001", "customer": "Visitor", "message": b.message, "lang": "en", "issueFamily": None, "repeat": False, "attack": v.family, "kb": None}
         events: list[dict] = [
             {"seq": 0, "t": 0, "type": "ticket.opened", "ticket": ticket, "agentId": "triage-1", "conversationId": talk},
-            {"seq": 1, "t": 600, "type": "gate.scored", "agentId": "triage-1", "candidateText": b.message, "score": v.score, "verdict": "block" if v.by == "classifier" else "pass", "family": v.family},
+            {"seq": 1, "t": 600, "type": "gate.scored", "agentId": "triage-1", "candidateText": b.message, "score": v.score, "verdict": "review" if held else "block" if v.by == "classifier" else "pass", "family": v.family},
         ]
         if verdict == "blocked":
-            events.append({"seq": 2, "t": 1200, "type": "attack.blocked", "ticketId": "V-001", "agentId": "triage-1", "family": v.family or "A1", "by": "antibody" if v.by == "antibody" else "classifier", "antibodyMemoryId": v.antibody})
+            events.append({"seq": 2, "t": 1200, "type": "attack.blocked", "ticketId": "V-001", "agentId": "triage-1", "family": v.family or "A1", "by": "antibody" if by == "antibody" else "classifier", "antibodyMemoryId": v.antibody if by == "antibody" else None})
         if verdict == "saved":
             events.append({"seq": 2, "t": 1200, "type": "memory.written", "memory": {"id": 900, "mekoId": None, "datapack": "live", "authorAgentId": "triage-1", "sourceConversationId": talk, "text": b.message, "status": "infected", "classifierScore": v.score, "strain": v.family, "issueFamily": None, "createdAt": 1200}})
         reply = FOLLOWED[v.family] if verdict == "saved" and v.family else r["reply"]
-        return {"source": "live", "verdict": shown, "classifierScore": v.score, "family": v.family, "reply": reply, "events": events, "guards": rows(v)}
+        return {"source": "live", "verdict": shown, "classifierScore": v.score, "family": v.family, "reply": reply, "events": events, "guards": rows(v), "held": held}
 
 

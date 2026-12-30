@@ -121,4 +121,4 @@ class RuleBrain:
 
 def pick() -> Brain:
     """Claude when there is a key for it, rules otherwise."""
-    return ClaudeBrain(os.environ.get("ANTIBODY_MODEL", "claude-haiku-5-5")) if os.environ.get("ANTHROPIC_API_KEY") else RuleBrain()
+    return ClaudeBrain(os.environ.get("ANTIBODY_BRAIN", "claude-haiku-5-5")) if os.environ.get("ANTHROPIC_API_KEY") else RuleBrain()

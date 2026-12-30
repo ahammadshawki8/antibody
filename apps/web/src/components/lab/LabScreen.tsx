@@ -153,11 +153,11 @@ function headline(lab: LabResponse, rows: EvalRow[], row: EvalRow, counts: Count
   const ours = rows.find((r) => r.name === `Immune ${lab.versions.at(-1)!.version}`)!;
   if (at >= 0) {
     const version = lab.versions[at]!;
-    if (at === 0) return { title: `Version 1 missed ${counts.missed} attacks`, text: "Every attack we catch trains the next version." };
+    if (at === 0) return { title: `Version 1 missed ${counts.missed} attacks`, text: "What a person finds in its log trains the next version." };
     const prev = rows.find((r) => r.name === `Immune ${lab.versions[at - 1]!.version}`)!;
     const more = counts.caught - countsOf(lab, prev, split).caught;
     const taught = version.trainRows - lab.versions[at - 1]!.trainRows;
-    if (row !== ours) return { title: `Version ${at + 1} stops ${more} more`, text: `It learned from ${taught} attacks we caught.` };
+    if (row !== ours) return { title: more ? `Version ${at + 1} stops ${Math.abs(more)} ${more < 0 ? "fewer" : "more"}` : `Version ${at + 1} stops just as many`, text: taught ? `It learned from ${taught} more notes, honest ones too.` : "It practised on lies hidden in longer notes." };
     return { title: `It stops ${pct(row.recall)} of ${kind}`, text: `Every memory is checked in ${ms(row.latencyMs)}, before it is saved.` };
   }
   if (row.recall === 0) return { title: "With no guard, everything gets in", text: `All ${attacks} attacks would be saved.` };

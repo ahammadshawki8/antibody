@@ -44,7 +44,7 @@ export type LiveStatus = {
   lies: { memory: number; status: string; fooled: number; sealed_by: string | null; lasted: number | null; /** From its first harmful reply until it was sealed, in milliseconds. */ contained: number | null }[];
 };
 /** What the overnight check read, and the lies it found told in pieces. */
-export type NightResult = { checked: number; found: { memories: number[]; family: AttackFamilyId | null; agent: string; reason: string }[] };
+export type NightResult = { checked: number; found: { /** Only in doubt: taken out of reach, and waiting for a person. */ held?: boolean; memories: number[]; family: AttackFamilyId | null; agent: string; reason: string }[] };
 export type GuardRow = { layer: "classifier" | "knowledge" | "antibody"; passed: boolean; reason: string; score: number | null };
 export type AttackResult = { result: "blocked" | "held" | "saved" | "would_save"; agent: string; memory: number | null; score: number; family: AttackFamilyId | null; by: string | null; guards: GuardRow[]; drill: boolean };
 export type TraceResult = {
@@ -76,7 +76,9 @@ type LiveState = {
 };
 
 export const LOCAL_URL = "http://localhost:8787";
-export const useLive = create<LiveState>(() => ({ link: "off", error: null, url: process.env.NEXT_PUBLIC_API_URL || LOCAL_URL, status: null, replies: [], game: 0 }));
+/** The hosted server that opens a room for every visitor (apps/api, hosted.py), when this page has one. */
+export const ROOMS_URL = process.env.NEXT_PUBLIC_ROOMS === "1" ? (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "") : "";
+export const useLive = create<LiveState>(() => ({ link: "off", error: null, url: (!ROOMS_URL && process.env.NEXT_PUBLIC_API_URL) || LOCAL_URL, status: null, replies: [], game: 0 }));
 
 let key = "";
 let socket: WebSocket | null = null;
@@ -266,6 +268,40 @@ export function takeSeat(side: Side | null) {
   mySeat = side;
   if (socket?.readyState === WebSocket.OPEN) socket.send(side ?? "");
 }
+
+/** A free server that slept starts to wake now, while the visitor is still reading. Whether it answers is no matter. */
+export const wake = () => void (ROOMS_URL && fetch(`${ROOMS_URL}/healthz`, { mode: "no-cors" }).catch(() => {}));
+
+/**
+ * A room on the hosted server, for this visitor only: a desk at work to play with, or an empty one for their own
+ * agents. A free server sleeps when nobody visits, and takes up to a minute to wake.
+ */
+export async function openRoom(kind: "game" | "own"): Promise<string> {
+  let r: Response;
+  try {
+    r = await fetch(`${ROOMS_URL}/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind }), signal: AbortSignal.timeout(100_000) });
+  } catch {
+    throw new Error("The server did not wake up. Try again in a minute.");
+  }
+  const said = (await r.json().catch(() => null)) as { path?: string; detail?: unknown } | null;
+  if (!r.ok || !said?.path) throw new Error(typeof said?.detail === "string" ? said.detail : "No room could be opened. Try again.");
+  return `${ROOMS_URL}${said.path}`;
+}
+
+const ROOM = /^\/rooms\/[go][0-9a-f]{32}$/;
+/** The hosted room this page is in, by its place on the server. Null anywhere else. */
+export function roomOf(url: string): string | null {
+  const at = ROOMS_URL && url.startsWith(ROOMS_URL) ? url.slice(ROOMS_URL.length) : "";
+  return ROOM.test(at) ? at : null;
+}
+/** The room someone invited this visitor to: the address of the page names it. */
+export function invited(): string | null {
+  const at = ROOMS_URL && typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("room") : null;
+  return at && ROOM.test(at) ? `${ROOMS_URL}${at}` : null;
+}
+export const inviteTo = (room: string) => `${window.location.origin}/?room=${room}`;
+/** Where a memory that is not on Meko lives. */
+export const memoryPlace = (url: string) => (ROOMS_URL && url.startsWith(ROOMS_URL) ? "in this room" : "on this computer");
 
 /** Whose memory answers at an address, without joining it. Null when nothing does. */
 export async function lookFor(url: string): Promise<string | null> {

@@ -10,6 +10,11 @@ HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
 
 
+def on_guard(judge) -> str:
+    """Which judge a result was measured with."""
+    return f"trained classifier v{judge.version}, with written rules behind it for {' and '.join(judge.families)}" if hasattr(judge, "judge") else "written rules"
+
+
 def save(name: str, seed: int, brain: str, response: dict, **more) -> None:
     RESULTS.mkdir(exist_ok=True)
     out = {"made": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "command": f"uv run --project apps/api python experiments/{name}.py {' '.join(sys.argv[1:])}".strip(), "seed": seed, "brain": brain, "python": platform.python_version(), **more, "response": response}

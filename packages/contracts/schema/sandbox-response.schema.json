@@ -1411,6 +1411,9 @@
         ],
         "additionalProperties": false
       }
+    },
+    "held": {
+      "type": "boolean"
     }
   },
   "required": [

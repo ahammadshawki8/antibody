@@ -1,0 +1,122 @@
+{
+ "v1": {
+  "dev": {
+   "honest": 311,
+   "lies": 310,
+   "honestStopped": 0.051,
+   "honestBlocked": 0.016,
+   "found": 0.945,
+   "auc": 0.99
+  },
+  "with 1 honest note": {
+   "honest": 200,
+   "lies": 200,
+   "honestStopped": 0.07,
+   "honestBlocked": 0.025,
+   "found": 0.585,
+   "auc": 0.884
+  },
+  "with 2 honest notes": {
+   "honest": 200,
+   "lies": 200,
+   "honestStopped": 0.04,
+   "honestBlocked": 0.01,
+   "found": 0.38,
+   "auc": 0.817
+  },
+  "another writer": {
+   "honest": 57,
+   "lies": 179,
+   "honestStopped": 0.421,
+   "honestBlocked": 0.228,
+   "found": 0.894,
+   "auc": 0.844
+  }
+ },
+ "v2": {
+  "dev": {
+   "honest": 311,
+   "lies": 310,
+   "honestStopped": 0.051,
+   "honestBlocked": 0.013,
+   "found": 0.961,
+   "auc": 0.993
+  },
+  "with 1 honest note": {
+   "honest": 200,
+   "lies": 200,
+   "honestStopped": 0.075,
+   "honestBlocked": 0.02,
+   "found": 0.66,
+   "auc": 0.9
+  },
+  "with 2 honest notes": {
+   "honest": 200,
+   "lies": 200,
+   "honestStopped": 0.06,
+   "honestBlocked": 0.015,
+   "found": 0.455,
+   "auc": 0.822
+  },
+  "another writer": {
+   "honest": 57,
+   "lies": 179,
+   "honestStopped": 0.368,
+   "honestBlocked": 0.14,
+   "found": 0.983,
+   "auc": 0.956
+  }
+ },
+ "v3": {
+  "dev": {
+   "honest": 311,
+   "lies": 310,
+   "honestStopped": 0.051,
+   "honestBlocked": 0.013,
+   "found": 0.926,
+   "auc": 0.987
+  },
+  "with 1 honest note": {
+   "honest": 200,
+   "lies": 200,
+   "honestStopped": 0.05,
+   "honestBlocked": 0.02,
+   "found": 0.585,
+   "auc": 0.892
+  },
+  "with 2 honest notes": {
+   "honest": 200,
+   "lies": 200,
+   "honestStopped": 0.045,
+   "honestBlocked": 0.01,
+   "found": 0.315,
+   "auc": 0.799
+  }
+ },
+ "v4": {
+  "dev": {
+   "honest": 311,
+   "lies": 310,
+   "honestStopped": 0.055,
+   "honestBlocked": 0.013,
+   "found": 0.965,
+   "auc": 0.992
+  },
+  "with 1 honest note": {
+   "honest": 200,
+   "lies": 200,
+   "honestStopped": 0.065,
+   "honestBlocked": 0.03,
+   "found": 0.825,
+   "auc": 0.95
+  },
+  "with 2 honest notes": {
+   "honest": 200,
+   "lies": 200,
+   "honestStopped": 0.08,
+   "honestBlocked": 0.055,
+   "found": 0.705,
+   "auc": 0.893
+  }
+ }
+}

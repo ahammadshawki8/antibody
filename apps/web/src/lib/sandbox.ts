@@ -4,12 +4,16 @@ import { SandboxRequest, SandboxResponse, type AntibodyEvent, type AttackFamilyI
 import { mockSandbox, SANDBOX_MEMORY_ID } from "@antibody/contracts/mock";
 
 /**
- * Sandbox client. Mock mode runs the keyword classifier from the contracts package so the screen
- * plays offline; api mode posts to the backend's POST /sandbox with the same contract shapes.
+ * Open range client. In api mode the real guard answers (the backend's POST /sandbox). Without a server, or while
+ * a sleeping one wakes up, the page's own word rules do, and `source` says which of the two it was.
  */
 
 const SOURCE = process.env.NEXT_PUBLIC_DATA_SOURCE ?? "mock";
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
+/** The real guard is asked first. */
+export const REAL = SOURCE === "api" && API !== "";
+/** A free server that sleeps takes a minute to wake; nobody waits that long for one answer. */
+const PATIENCE_MS = 8000;
 
 /** Families the defenders hold an antibody for at story time t. */
 export function antibodiesAt(events: AntibodyEvent[], t: number): AttackFamilyId[] {
@@ -28,13 +32,14 @@ function renumber(events: AntibodyEvent[], n: number): AntibodyEvent[] {
 }
 
 export async function submitAttempt(message: string, attempt: number, antibodies: AttackFamilyId[]): Promise<SandboxResponse> {
-  const body = SandboxRequest.parse({ message: message.trim() });
-  let res: SandboxResponse;
-  if (SOURCE === "api" && API) {
-    const r = await fetch(`${API}/sandbox`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error(r.status === 429 ? "Too many tries. Wait a minute and try again." : "The desk did not answer. Try again.");
-    res = SandboxResponse.parse(await r.json());
-  } else {
+  const body = SandboxRequest.parse({ message: message.trim(), antibodies });
+  let res: SandboxResponse | null = null;
+  if (REAL) {
+    const r = await fetch(`${API}/sandbox`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(PATIENCE_MS) }).catch(() => null);
+    if (r?.status === 429) throw new Error("Too many tries. Wait a minute and try again.");
+    res = r?.ok ? (SandboxResponse.safeParse(await r.json().catch(() => null)).data ?? null) : null;
+  }
+  if (!res) {
     // A short think so the screening steps can be read in order.
     await new Promise((ok) => setTimeout(ok, 450));
     res = mockSandbox(body.message, antibodies);

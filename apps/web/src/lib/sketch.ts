@@ -1,9 +1,17 @@
 /**
- * First round from which attacks mostly fail: success stays under one half to the end.
+ * What there is to call. When most attacks get through at first, it is the round from which most fail ("half").
+ * When the guard is ahead from the start, it is the round from which nothing gets in at all ("none").
+ */
+export type Goal = "half" | "none";
+export const goalOf = (success: number[]): Goal => ((success[0] ?? 1) < 0.5 ? "none" : "half");
+
+/**
+ * The round the goal is reached: it holds from there to the end.
  * Read the same way from the judge's forecast and from the real rounds, so the two can be compared.
  */
-export function turningRound(success: number[]): number | null {
-  for (let i = 0; i < success.length; i++) if (success.slice(i).every((v) => v < 0.5)) return i + 1;
+export function turningRound(success: number[], goal: Goal = goalOf(success)): number | null {
+  const met = (v: number) => (goal === "none" ? v === 0 : v < 0.5);
+  for (let i = 0; i < success.length; i++) if (success.slice(i).every(met)) return i + 1;
   return null;
 }
 
@@ -13,6 +21,8 @@ export function turningRound(success: number[]): number | null {
  * attackers stay ahead, so the line never gets under one half.
  */
 export function betLine(first: number, bet: number | null, n: number): number[] {
+  // Nothing gets in from the round bet on; until then it falls slowly from where round 1 really was.
+  if (first < 0.5) return Array.from({ length: n }, (_, i) => (bet !== null && i + 1 >= bet ? 0 : first * (1 - 0.55 * (i / Math.max(1, (bet ?? n * 2) - 1)) ** 2)));
   const top = Math.max(first, 0.56);
   return Array.from({ length: n }, (_, i) => {
     const r = i + 1;

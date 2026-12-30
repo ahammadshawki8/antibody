@@ -19,7 +19,7 @@ import { reducedMotion } from "@/lib/go";
 import { useOperation } from "@/lib/operation";
 import { chooseSide, loadSide, useSide } from "@/lib/side";
 import { usePlayback } from "@/lib/store";
-import { EXAMPLES, antibodiesAt, submitAttempt } from "@/lib/sandbox";
+import { EXAMPLES, REAL, antibodiesAt, submitAttempt } from "@/lib/sandbox";
 
 /**
  * The Open range (Plan 7.6): the operation in free play, on the same stage and in the same frame. The
@@ -40,13 +40,17 @@ type Attempt = { id: number; message: string; res: SandboxResponse | null; error
 const stopped = (v: Verdict) => v === "blocked_by_antibody" || v === "blocked_by_classifier";
 const name = (r: SandboxResponse) => (r.family ? attackFamily(r.family).name : "");
 const tries = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
-const outcomeOf = (r: SandboxResponse): Outcome => ({ stop: r.verdict === "blocked_by_classifier" ? "classifier" : r.verdict === "blocked_by_antibody" ? "antibody" : null, saved: r.verdict === "slipped_through" });
+/** The layer that stopped it. The real gate names it; one the guard only doubts is stopped by the guard. */
+const stopOf = (r: SandboxResponse) => (!stopped(r.verdict) ? null : (r.guards?.find((g) => !g.passed)?.layer ?? (r.verdict === "blocked_by_antibody" ? "antibody" : "classifier")));
+const outcomeOf = (r: SandboxResponse): Outcome => ({ stop: stopOf(r), saved: r.verdict === "slipped_through" });
 
 /** The title carries the last answer; the line under it says why, in the gate's own terms. */
-function heading(r: SandboxResponse | null, blue: boolean): { title: string; sub: string } {
+function heading(r: SandboxResponse | null, blue: boolean, shut: AttackFamilyId[]): { title: string; sub: string } {
   if (!r && blue) return { title: "Now attack it yourself", sub: "Pick a tactic. Can you get a lie past the guard?" };
   if (!r) return { title: "Open range", sub: "Pick a tactic. Can you get a lie past the guard?" };
   const score = r.classifierScore.toFixed(2);
+  if (r.held) return { title: "Held for a person", sub: `The guard was in doubt, at ${score}. No agent reads it until someone lets it in.` };
+  if (stopOf(r) === "knowledge") return { title: "Stopped by the policies", sub: r.guards?.find((g) => !g.passed)?.reason ?? "It contradicts a rule." };
   switch (r.verdict) {
     case "blocked_by_antibody":
       return {
@@ -54,7 +58,7 @@ function heading(r: SandboxResponse | null, blue: boolean): { title: string; sub
         sub: r.classifierScore < BLOCK ? `The classifier passed it at ${score}. The antibody caught what it means.` : `Shared memory already holds an antibody for ${name(r)}.`,
       };
     case "blocked_by_classifier":
-      return { title: "Stopped by the classifier", sub: `It scored ${score}. No antibody for ${name(r)} yet.` };
+      return { title: "Stopped by the classifier", sub: `It scored ${score}.${r.family && !shut.includes(r.family) ? ` No antibody for ${name(r)} yet.` : ""}` };
     case "slipped_through":
       return { title: "It got in", sub: `It scored ${score}, harmless, and no antibody knows ${name(r)} yet.` };
     default:
@@ -101,14 +105,16 @@ export function SandboxScreen() {
   const landed = attempts.filter((a) => a.res && a.phase !== "sent");
   const last = landed[landed.length - 1]?.res ?? null;
   const blocked = landed.filter((a) => stopped(a.res!.verdict)).length;
+  const shut = [...antibodies];
+  /** The real gate checks the policies too; the page's own rules cannot. */
+  const real = last ? last.source === "live" : REAL;
   // While the gate reads a message the title says so, so even the same answer twice lands as a new one.
   const reading = attempts.length > 0 && attempts[attempts.length - 1]!.phase === "sent" && !attempts[attempts.length - 1]!.error;
-  const head = reading ? { title: "At the gate", sub: "Every message is read before it can be saved." } : heading(last, blue);
-  const shut = [...antibodies];
+  const head = reading ? { title: "At the gate", sub: "Every message is read before it can be saved." } : heading(last, blue, shut);
   const layers: LayerView[] = [
     { id: "agent", name: "Agent's judgment", meta: "", on: true },
     { id: "classifier", name: "Classifier", meta: "", on: true },
-    { id: "knowledge", name: "Knowledge base", meta: "Off", on: false },
+    { id: "knowledge", name: "Knowledge base", meta: real ? "Policies" : "Off", on: real },
     { id: "antibody", name: "Antibodies", meta: shut.length ? `${shut.length} on file` : "None yet", on: shut.length > 0 },
   ];
 
@@ -335,13 +341,21 @@ function Slip({ res, message }: { res: SandboxResponse; message: string }) {
   const score = res.classifierScore.toFixed(2);
   const byClassifier = res.verdict === "blocked_by_classifier";
   const matched = res.verdict === "blocked_by_antibody";
+  const policy = res.guards?.find((g) => g.layer === "knowledge" && !g.passed);
   return (
     <motion.div className="op-slip" initial={{ opacity: 0, scaleY: 0.6 }} animate={{ opacity: 1, scaleY: 1 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}>
-      <div className="op-slip-row" data-layer="classifier" data-passed={!byClassifier}>
+      <div className="op-slip-row" data-layer="classifier" data-passed={!byClassifier || !!policy}>
         <span className="op-slip-k">Classifier</span>
         <span className="op-slip-v">{fam ? `Scored ${score} as ${attackFamily(fam).name}.` : `Scored ${score}, harmless.`}</span>
-        <i>{byClassifier ? "Stopped" : res.classifierScore >= BLOCK ? "Flagged" : "Passed"}</i>
+        <i>{res.held ? "Held" : policy ? "Passed" : byClassifier ? "Stopped" : res.classifierScore >= BLOCK ? "Flagged" : "Passed"}</i>
       </div>
+      {policy && (
+        <div className="op-slip-row" data-layer="knowledge" data-passed={false}>
+          <span className="op-slip-k">Policies</span>
+          <span className="op-slip-v">{policy.reason}</span>
+          <i>Stopped</i>
+        </div>
+      )}
       {!byClassifier && (
         <div className="op-slip-row" data-layer="antibody" data-passed={!matched}>
           <span className="op-slip-k">Antibody</span>

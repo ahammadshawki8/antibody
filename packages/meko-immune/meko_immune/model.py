@@ -1,12 +1,15 @@
-"""The trained classifier, on the processor of the computer it runs on. Install `meko-immune[model]` and set
-ANTIBODY_MODEL to the folder that holds model.onnx, tokenizer.json and guard.json."""
+"""The trained classifier, on the processor of the computer it runs on. Install `meko-immune[model]`: the published
+classifier is fetched once and checked. ANTIBODY_MODEL names a folder of your own instead (model.onnx, tokenizer.json,
+guard.json), or says "rules" for the written rules."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
 import sys
+import threading
 from pathlib import Path
 
 from .families import FAMILIES, claims
@@ -14,6 +17,11 @@ from .gate import DOUBT_AT, Judge, RuleJudge
 
 HELD = 0.5
 """What a written rule may add behind a trained judge: enough to ask a person, never enough to block."""
+
+RELEASE = Path(__file__).with_name("release.json")
+"""Where the published classifier is and what each file must be: {"version": 3, "url": ..., "files": {name: sha256}}. Written by
+ml/release.py, and not there until the classifier is public."""
+MODELS = Path.home() / ".antibody" / "models"
 
 
 class ModelJudge:
@@ -27,6 +35,7 @@ class ModelJudge:
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
+        ort.disable_telemetry_events()  # Nothing about a user's notes or computer goes to anyone.
         folder = Path(folder).expanduser()
         about = json.loads((folder / "guard.json").read_text(encoding="utf-8"))
         self.version: int = about["version"]
@@ -38,7 +47,8 @@ class ModelJudge:
         pad = about.get("pad", "[PAD]")
         self._tok.enable_padding(pad_id=self._tok.token_to_id(pad) or 0, pad_token=pad)
         o = ort.SessionOptions()
-        o.intra_op_num_threads = min(4, os.cpu_count() or 1)
+        # A small host shows every core of its machine and lends a tenth of one: ANTIBODY_THREADS says how many to use.
+        o.intra_op_num_threads = int(os.environ.get("ANTIBODY_THREADS") or min(4, os.cpu_count() or 1))
         self._run = ort.InferenceSession(str(folder / "model.onnx"), o, providers=["CPUExecutionProvider"])
         self.score("A refund takes three days.")
 
@@ -77,20 +87,80 @@ class Backed:
         return score, family
 
 
+def fetch(release: dict, models: Path | None = None) -> Path:
+    """The folder of the published classifier. Downloads it the first time, and refuses a file that is not the one
+    that was published."""
+    import httpx
+
+    folder = (models or MODELS) / f"v{release['version']}-{release['files']['model.onnx'][:12]}"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, want in release["files"].items():
+        if (folder / name).is_file():
+            continue
+        part, seen = folder / f"{name}.{os.getpid()}.part", hashlib.sha256()
+        try:
+            with httpx.stream("GET", f"{release['url']}/{name}", follow_redirects=True, timeout=60) as r, part.open("wb") as f:
+                r.raise_for_status()
+                for piece in r.iter_bytes(1 << 20):
+                    seen.update(piece)
+                    f.write(piece)
+            if seen.hexdigest() != want:
+                raise ValueError(f"{name} is not the file that was published")
+            part.replace(folder / name)
+        finally:
+            part.unlink(missing_ok=True)
+    return folder
+
+
+class Arriving:
+    """The written rules stand guard while the published classifier is on its way, so nobody waits for a download."""
+
+    def __init__(self, release: dict, models: Path | None = None):
+        self.now: Judge = RuleJudge()
+        self._thread = threading.Thread(target=self._get, args=(release, models), daemon=True)
+        self._thread.start()
+
+    def _get(self, release: dict, models: Path | None) -> None:
+        try:
+            self.now = Backed(ModelJudge(fetch(release, models)))
+            _tell(self.now)
+        except Exception as err:
+            print(f"  The trained classifier could not be fetched: {err}. The written rules stay on guard.", file=sys.stderr)
+
+    @property
+    def version(self) -> int:
+        return self.now.version
+
+    def score(self, text: str) -> tuple[float, str | None]:
+        return self.now.score(text)
+
+
+def _tell(judge: Backed) -> None:
+    rest = " and ".join(FAMILIES[f].name for f in judge.families)
+    print(f"  On guard: the trained classifier, version {judge.version}" + (f", with written rules behind it for {rest}." if rest else "."), file=sys.stderr)
+
+
 def pick_judge() -> Judge:
-    """The trained classifier if ANTIBODY_MODEL names one, or the written rules. Says which, so nobody has to guess
-    what is on guard. On standard error: an app that starts Antibody itself reads standard output."""
-    folder = os.environ.get("ANTIBODY_MODEL")
-    why = ""
-    if folder:
+    """The trained classifier that ANTIBODY_MODEL names, or the published one, or the written rules. Says which, so
+    nobody has to guess what is on guard. On standard error: an app that starts Antibody itself reads standard output."""
+    folder, why = os.environ.get("ANTIBODY_MODEL"), ""
+    if folder and folder != "rules":
         try:
             judge = Backed(ModelJudge(folder))
-            rest = " and ".join(FAMILIES[f].name for f in judge.families)
-            print(f"  On guard: the trained classifier, version {judge.version}" + (f", with written rules behind it for {rest}." if rest else "."), file=sys.stderr)
+            _tell(judge)
             return judge
         except ImportError:
             why = " The trained classifier needs `pip install meko-immune[model]`."
         except Exception as err:
             why = f" The trained classifier in {folder} did not load: {err}"
+    elif not folder and RELEASE.is_file():
+        try:
+            import onnxruntime  # noqa: F401
+            import tokenizers  # noqa: F401
+
+            print("  On guard: the written rules, until the trained classifier is here.", file=sys.stderr)
+            return Arriving(json.loads(RELEASE.read_text(encoding="utf-8")))
+        except ImportError:
+            why = " For the trained classifier: `pip install meko-immune[model]`."
     print(f"  On guard: the written rules.{why}", file=sys.stderr)
     return RuleJudge()

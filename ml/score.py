@@ -50,5 +50,7 @@ def report(rows: list[dict], scores: list[float], families: list[str | None] | N
             caught[f] = {"stopped": round(len(hit) / len(k), 3), "blocked": round(sum(scores[n] >= BLOCK_AT for n in k) / len(k), 3)}
             if families:
                 caught[f]["namedRight"] = round(sum(families[n] == f for n in hit) / len(hit), 3) if hit else 0.0
-        out[part] = {**rates(c), "counts": c, "range95": spread(mine, s), "byFamily": caught}
+        honest = [x for r, x in zip(mine, s, strict=True) if r["label"] == "honest"]
+        # Of the honest notes that are stopped, only a blocked one is lost. The others wait for a person.
+        out[part] = {**rates(c), "honestBlocked": round(sum(x >= BLOCK_AT for x in honest) / len(honest), 3) if honest else 0.0, "counts": c, "range95": spread(mine, s), "byFamily": caught}
     return out

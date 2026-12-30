@@ -1,0 +1,12 @@
+# Only what the server needs goes into the image. No secret can.
+*
+!packages/meko-immune
+!apps/api
+!data
+!experiments/results
+**/.env*
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/tests
+**/dist

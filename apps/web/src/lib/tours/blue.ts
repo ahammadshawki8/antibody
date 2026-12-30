@@ -11,7 +11,7 @@ import { buildDesk } from "../desk";
 import { agentPosition, vaultWorld } from "../hive";
 import { gateAt, useShift } from "../shift";
 import { getWorld, usePlayback } from "../store";
-import { mark, unmark, useTour, type Target, type Tour, type TourCtx } from "../tour";
+import { mark, unmark, useTour, type Hand, type Target, type Tour, type TourCtx } from "../tour";
 import type { World } from "../world";
 import { orbit, toEnd } from "../tourBus";
 
@@ -22,7 +22,7 @@ export const GUIDE = "Iggy";
  * The Blue tour, "The shift" (Plan 7.5). The buddy, a small blue antibody, flies to one thing at a time and
  * asks for one thing: turn the Hive, click an agent, click a memory, report a reply, watch it
  * spread, unplug one memory from a reply, drag memories off the agent that sent the scam, drag #42 into the vault, drag the cure to every agent. Then the
- * same fight twenty rounds long (call the round the defenders take over, and watch it), and the guard
+ * same fight twenty rounds long (call the round from which nothing gets in, and watch it), and the guard
  * that learned from it (watch its versions). Every step is done in
  * the world itself, and every line is one short sentence.
  */
@@ -78,6 +78,16 @@ const memory = (id: number | null): Target => ({
   r: id === null ? 2 : 0.7,
 });
 const select = usePlayback.getState().select;
+
+/**
+ * Showing how #42 comes off the agent: pulled once, then left alone until the new reply is in. A second pull on an
+ * orb that is already off would only put it back.
+ */
+const CULPRIT_ORB = `[data-tour="bench-${PZ}"]:not([data-out="true"]):not([data-culprit="true"]) .orb`;
+const pullCulprit = async (hand: Hand) => {
+  await hand.press([CULPRIT_ORB]);
+  for (let i = 0; i < 25 && !document.querySelector(".case-next"); i++) await new Promise((r) => window.setTimeout(r, 100));
+};
 
 export const BLUE_TOUR: Tour = {
   side: "blue",
@@ -273,7 +283,7 @@ export const BLUE_TOUR: Tour = {
       target: () => ({ dom: ['.turn-case .recalled-row:not([data-cleared="true"]) .orb', ".turn-case .orb"] }),
       done: (c) => c.shift.found,
       nudge: () => "Pull an orb away until its wire snaps.",
-      showMe: (hand) => hand.press([`[data-tour="bench-${PZ}"] .orb`]),
+      showMe: pullCulprit,
       miss: (e) => (e.type === "trace.run" && !e.flipped ? `Hmm, still a scam. So it's not #${e.memoryId}. Try another one.` : null),
       win: () => `Got it! It was memory #${PZ} all along.`,
       winTarget: () => ({ dom: [`[data-tour="bench-${PZ}"]`] }),
@@ -293,10 +303,14 @@ export const BLUE_TOUR: Tour = {
       place: "the Trace",
       gesture: "click",
       say: () => `Now let's see how far #${PZ} got.`,
-      target: () => ({ dom: [".case-next .go-button"] }),
+      // Put back on the agent, #42 has to come off again before there is anything to press.
+      target: () => ({ dom: [".case-next .go-button", CULPRIT_ORB] }),
       done: (c) => c.marks.findings === true,
       nudge: () => `Press "See everything #${PZ} touched".`,
-      showMe: (hand) => hand.press([".case-next .go-button"]),
+      showMe: async (hand) => {
+        if (!document.querySelector(".case-next")) await pullCulprit(hand);
+        await hand.press([".case-next .go-button"]);
+      },
       win: (c) => {
         const agents = c.world.memories[PZ]?.reached.size ?? 0;
         return `${count(agents)} agents and ${count(c.world.affectedCustomers).toLowerCase()} customers. All from one memory!`;
@@ -373,7 +387,7 @@ export const BLUE_TOUR: Tour = {
       },
       away: () => "That was just one attack. Want to see twenty rounds of them?",
       hello: () => "The attackers learn from every try. But so do we.",
-      say: (c) => (c.marks.call === undefined ? "When do you think the defenders take over? Click that round." : "Good guess! Now run all 20 rounds."),
+      say: (c) => (c.marks.call === undefined ? "When do you think the lies stop? Click that round." : "Good guess! Now run all 20 rounds."),
       target: (c) => ({ dom: c.marks.call === undefined ? [".forecast-pad"] : [".forecast-foot .go-button"] }),
       done: (c) => c.marks.racing === true,
       nudge: (c) => (c.marks.call === undefined ? "Click anywhere on the chart to pick a round." : 'Press "Run the 20 rounds".'),
@@ -396,7 +410,7 @@ export const BLUE_TOUR: Tour = {
       place: "Arms Race",
       gesture: "watch",
       resumeFrom: "forecast",
-      say: (c) => (c.marks.real != null && (c.marks.round ?? 0) >= c.marks.real ? `There! Round ${c.marks.real}. From here on, most attacks fail.` : "The red line is attacks getting through. Watch it fall."),
+      say: (c) => (c.marks.real != null && (c.marks.round ?? 0) >= c.marks.real ? `There! Round ${c.marks.real}. From here on, nothing gets in.` : "The red line is attacks getting through. Watch it fall."),
       target: () => ({ dom: [".arms-page .chart", ".arms-page"] }),
       done: (c) => c.marks.raced === true,
       win: (c) => (c.marks.call !== undefined && c.marks.call === c.marks.real ? "You called it, to the exact round!" : "Every attack they blocked became a memory. That's why it works."),

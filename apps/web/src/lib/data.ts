@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { create } from "zustand";
+import { useMemo } from "react";
 import { ArmsRaceResponse as ArmsRaceShape, LabResponse as LabShape, MetricsResponse as MetricsShape } from "@antibody/contracts";
 import type { Agent, ArmsRaceResponse, Decision, ImmunityResponse, LabResponse, Memory, MetricsResponse, StoryResponse, Ticket, TraceResponse } from "@antibody/contracts";
-import { mockArmsRace, mockImmunity, mockLab, mockMetrics, mockTrace } from "@antibody/contracts/mock";
+import { mockImmunity, mockMetrics, mockTrace } from "@antibody/contracts/mock";
+import racedFile from "../../../../experiments/results/arms_race.json";
+import labFile from "../../../../experiments/results/lab.json";
+import metricsFile from "../../../../experiments/results/metrics.json";
 import { usePlayback } from "./store";
 
 /**
- * Data access for the screens. The guided story is written, and always the same. With NEXT_PUBLIC_DATA_SOURCE=api
- * the measured parts (arms race, metrics, lab) come from the backend instead, in the same shapes.
+ * Data access for the screens. The guided story is written, and always the same. The arms race and the lab show
+ * what was measured.
  */
 
 export type StoryIndex = {
@@ -65,46 +67,21 @@ export function useImmunity(): ImmunityResponse {
 }
 
 /**
- * In api mode these come from the experiments the backend serves. Until they arrive, or if nobody has run them,
- * the written numbers stand in, and `source` says which of the two is on screen.
+ * What was measured is built into the site from the files the experiments saved (experiments/results), so these
+ * screens say the same with or without a server. Run an experiment again, build again, and they follow.
  */
-const API = process.env.NEXT_PUBLIC_DATA_SOURCE === "api" ? (process.env.NEXT_PUBLIC_API_URL ?? "") : "";
-const useMeasured = create<{ arms: ArmsRaceResponse | null; metrics: MetricsResponse | null; lab: LabResponse | null }>(() => ({ arms: null, metrics: null, lab: null }));
-let asked = false;
-function useFetched() {
-  useEffect(() => {
-    if (!API || asked) return;
-    asked = true;
-    const get = async <T,>(path: string, shape: { parse: (x: unknown) => T }) => {
-      const r = await fetch(`${API}${path}`, { signal: AbortSignal.timeout(8000) }).catch(() => null);
-      return r?.ok ? shape.parse(await r.json()) : null;
-    };
-    void get("/arms-race", ArmsRaceShape).then((arms) => arms && useMeasured.setState({ arms }));
-    void get("/metrics", MetricsShape).then((metrics) => metrics && useMeasured.setState({ metrics }));
-    void get("/lab", LabShape).then((lab) => lab && useMeasured.setState({ lab }));
-  }, []);
-}
+const armsRace = ArmsRaceShape.parse(racedFile.response);
+export const useArmsRace = (): ArmsRaceResponse => armsRace;
 
-const armsRace = mockArmsRace();
-export function useArmsRace(): ArmsRaceResponse {
-  useFetched();
-  return useMeasured((s) => s.arms) ?? armsRace;
-}
+const lab = LabShape.parse(labFile.response);
+export const useLab = (): LabResponse => lab;
 
-const lab = mockLab();
-export function useLab(): LabResponse {
-  useFetched();
-  return useMeasured((s) => s.lab) ?? lab;
-}
-
-let metrics: MetricsResponse | null = null;
-/** First time against repeat (Theme 2) and the defence numbers. Read from the told story, never a visitor's attempts. */
-export function useMetrics(): MetricsResponse {
-  useFetched();
-  const measured = useMeasured((s) => s.metrics);
-  metrics ??= mockMetrics();
-  return measured ?? metrics;
-}
+/**
+ * First time against repeat (Theme 2). Agents that follow written rules read and think in no time, so their tokens
+ * and seconds say nothing about real ones: until real agents have been measured, the told story's own are shown.
+ */
+const metrics = metricsFile.brain === "rules" ? mockMetrics() : MetricsShape.parse(metricsFile.response);
+export const useMetrics = (): MetricsResponse => metrics;
 
 export const agentName = (idx: StoryIndex, id: string) => idx.agents.get(id)?.name ?? id;
 

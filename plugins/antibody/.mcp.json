@@ -4,7 +4,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "meko-immune",
+        "meko-immune[model] @ git+https://github.com/ahammadshawki8/antibody#subdirectory=packages/meko-immune",
         "antibody",
         "desktop"
       ],

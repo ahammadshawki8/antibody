@@ -1,0 +1,4 @@
+{
+ "1": {"base": "answerdotai/ModernBERT-base", "seeds": [1, 2, 3, 4, 5], "how": {"hide": 0.15}, "notes": {"unseen": true, "held": true}},
+ "4": {"base": "answerdotai/ModernBERT-base", "seeds": [1, 2, 3, 4, 5], "how": {"hide": 0.15}, "notes": {"unseen": true, "held": true}, "way": "judged, padded"}
+}

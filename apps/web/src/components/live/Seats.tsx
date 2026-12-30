@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { attackFamily } from "@antibody/contracts/mock";
-import { call, say, takeSeat, useLive, type LiveStatus } from "@/lib/live";
+import { call, inviteTo, roomOf, say, takeSeat, useLive, type LiveStatus } from "@/lib/live";
 import { count } from "@/lib/plural";
 import type { Side } from "@/lib/side";
 import { useSystem } from "@/lib/system";
@@ -16,12 +16,24 @@ const other = (s: Side): Side => (s === "blue" ? "red" : "blue");
 /** Whether someone is on the other side right now. */
 export function OtherSeat({ side }: { side: Side }) {
   const here = useLive((s) => (s.status?.seats?.[other(side)] ?? 0) > 0);
+  const room = useLive((s) => roomOf(s.url));
   const name = side === "blue" ? "Red team" : "Blue team";
   return (
     <p className="live-other" data-here={here} data-seat={other(side)} role="status">
       <i aria-hidden />
-      {here ? `${name} is playing` : `${name} is not here yet. Open this page in another window to join.`}
+      {here ? `${name} is playing` : room ? `${name} is not here yet.` : `${name} is not here yet. Open this page in another window to join.`}
+      {!here && room && <Invite room={room} />}
     </p>
+  );
+}
+
+/** A hosted room is found by its link only. */
+function Invite({ room }: { room: string }) {
+  const [said, setSaid] = useState("Copy an invite link");
+  return (
+    <button type="button" className="live-link" onClick={() => void navigator.clipboard.writeText(inviteTo(room)).then(() => setSaid("Copied. Send it to them"), () => setSaid(inviteTo(room)))}>
+      {said}
+    </button>
   );
 }
 

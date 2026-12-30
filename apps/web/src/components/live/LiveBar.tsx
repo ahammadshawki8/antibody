@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Unplug } from "lucide-react";
-import { useLive } from "@/lib/live";
+import { memoryPlace, useLive } from "@/lib/live";
 import { openConnect } from "@/lib/system";
 
 /** The bar beside a connected system: whose memory this is, and the way to another one. */
@@ -16,7 +16,7 @@ export function LiveBar() {
       <span className="live-who" data-link={link}>
         <i aria-hidden />
         {link === "lost" ? "Reconnecting" : status.name}
-        <small>{status.practice ? "practice on Meko" : status.store === "meko" ? "on Meko" : "on this computer"}</small>
+        <small>{status.practice ? "practice on Meko" : status.store === "meko" ? "on Meko" : memoryPlace(useLive.getState().url)}</small>
       </span>
       <button
         type="button"

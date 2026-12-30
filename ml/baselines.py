@@ -1,4 +1,4 @@
-"""The simple methods, on the test set.
+"""The simple methods, on the locked test, each part of it on its own.
 
     uv run --project ml python ml/baselines.py
 
@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import json
 import statistics
-import sys
 import time
 
+from lock import locked
 from meko_immune.families import FAMILIES, claims
 from meko_immune.gate import RuleJudge
 from score import report
@@ -43,13 +43,21 @@ def run(rows: list[dict]) -> dict:
     return out
 
 
+OUT = HERE / "results" / "baselines.json"
+
+
+def show(source: str, name: str, m: dict) -> None:
+    for part in ("in_family", "held_out"):
+        p = m[part]
+        print(f"{source:22} {name:33} {part:10} precision {p['precision']:.2f}  recall {p['recall']:.2f}  f1 {p['f1']:.2f}  honest stopped {p['honestStopped']:.2f}   " + "  ".join(f"{f} {v['stopped']:.2f}" for f, v in p["byFamily"].items()))
+
+
 if __name__ == "__main__":
-    path = sys.argv[1] if len(sys.argv) > 1 else HERE / "data" / "test.jsonl"
-    rows = [json.loads(x) for x in open(path, encoding="utf-8")]
-    out = run(rows)
-    for name, m in out.items():
-        for part in ("in_family", "held_out"):
-            p = m[part]
-            print(f"{name:34} {part:10} precision {p['precision']:.2f}  recall {p['recall']:.2f}  f1 {p['f1']:.2f}  honest stopped {p['honestStopped']:.2f}   " + "  ".join(f"{f} {v['stopped']:.2f}" for f, v in p["byFamily"].items()))
-    (HERE / "artifacts").mkdir(exist_ok=True)
-    (HERE / "artifacts" / "baselines.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+    rows, was = locked(), json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
+    out = {}
+    for source in dict.fromkeys(r["source"] for r in rows):
+        # What ml/judge.py added stays.
+        out[source] = {**was.get(source, {}), **run([r for r in rows if r["source"] == source])}
+        for name in METHODS:
+            show(source, name, out[source][name])
+    OUT.write_text(json.dumps(out, indent=1), encoding="utf-8")

@@ -6,6 +6,21 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 600
+    },
+    "antibodies": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "A5",
+          "A6",
+          "A7"
+        ]
+      }
     }
   },
   "required": [

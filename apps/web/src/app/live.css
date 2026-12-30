@@ -1077,3 +1077,21 @@
     animation: none;
   }
 }
+
+/* A hosted page: the two ways that need no installing. */
+.live-room {
+  padding: 16px 18px 18px;
+  border: 1px solid var(--line);
+  background: var(--ink-1);
+}
+.live-room:first-child {
+  border-color: var(--blue);
+  background: rgb(62 139 255 / 0.07);
+}
+.onboard .live-room:last-of-type {
+  position: static;
+}
+.live-connect .live-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

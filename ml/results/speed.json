@@ -1,0 +1,25 @@
+{
+ "command": "uv run --project ml python ml/speed.py 300",
+ "on": "arm64 Darwin, at most 4 of 8 threads",
+ "notes": 300,
+ "medianMs": {
+  "guard-v1": 24.7,
+  "guard-v1-small": 11.2,
+  "guard-v2": 23.1,
+  "guard-v2-small": 11.4,
+  "guard-v3": 25.0,
+  "guard-v3-small": 11.3,
+  "guard-v4": 23.3,
+  "guard-v4-small": 11.3
+ },
+ "slowest5pctMs": {
+  "guard-v1": 45.1,
+  "guard-v1-small": 16.6,
+  "guard-v2": 33.2,
+  "guard-v2-small": 17.0,
+  "guard-v3": 37.6,
+  "guard-v3-small": 17.1,
+  "guard-v4": 37.1,
+  "guard-v4-small": 17.0
+ }
+}

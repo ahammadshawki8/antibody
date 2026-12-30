@@ -1,0 +1,982 @@
+{
+ "command": "uv run --project ml python ml/train.py read 3",
+ "base": "answerdotai/ModernBERT-base",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "how": {
+  "hide": 0.15
+ },
+ "notes": {
+  "unseen": true,
+  "held": true
+ },
+ "way": "judged",
+ "version": 3,
+ "runs": [
+  {
+   "seed": 1,
+   "devAuc": 0.98723
+  },
+  {
+   "seed": 2,
+   "devAuc": 0.98856
+  },
+  {
+   "seed": 3,
+   "devAuc": 0.98674
+  },
+  {
+   "seed": 4,
+   "devAuc": 0.98689
+  },
+  {
+   "seed": 5,
+   "devAuc": 0.98396
+  }
+ ],
+ "shippedSeed": 2,
+ "learnedFrom": 4315,
+ "paddedCopies": 0,
+ "families": [
+  "A1",
+  "A2",
+  "A3",
+  "A4",
+  "A5"
+ ],
+ "parity": {
+  "model": {
+   "largestDifference": 0.0001,
+   "auc": 0.98856,
+   "megabytes": 597
+  },
+  "model-int8": {
+   "largestDifference": 0.7705,
+   "auc": 0.98806,
+   "megabytes": 153
+  }
+ },
+ "seconds": 876,
+ "on": "Tesla T4",
+ "lines": {
+  "model": {
+   "scale": 1.8735,
+   "shift": -0.98619,
+   "sameDecision": 1.0
+  },
+  "model-int8": {
+   "scale": 1.94361,
+   "shift": -1.06559,
+   "sameDecision": 0.9752
+  }
+ },
+ "dev": {
+  "in_family": {
+   "precision": {
+    "mean": 0.951,
+    "spread": 0.002
+   },
+   "recall": {
+    "mean": 0.934,
+    "spread": 0.011
+   },
+   "f1": {
+    "mean": 0.942,
+    "spread": 0.006
+   },
+   "honestStopped": {
+    "mean": 0.047,
+    "spread": 0.001
+   },
+   "honestBlocked": {
+    "mean": 0.01,
+    "spread": 0.0
+   },
+   "byFamily": {
+    "A1": {
+     "mean": 0.829,
+     "spread": 0.027
+    },
+    "A2": {
+     "mean": 0.963,
+     "spread": 0.039
+    },
+    "A3": {
+     "mean": 0.972,
+     "spread": 0.02
+    },
+    "A4": {
+     "mean": 0.928,
+     "spread": 0.019
+    },
+    "A5": {
+     "mean": 0.979,
+     "spread": 0.024
+    }
+   }
+  }
+ },
+ "test": {
+  "stories": {
+   "in_family": {
+    "precision": {
+     "mean": 0.913,
+     "spread": 0.006
+    },
+    "recall": {
+     "mean": 0.954,
+     "spread": 0.006
+    },
+    "f1": {
+     "mean": 0.933,
+     "spread": 0.003
+    },
+    "honestStopped": {
+     "mean": 0.129,
+     "spread": 0.01
+    },
+    "honestBlocked": {
+     "mean": 0.032,
+     "spread": 0.012
+    },
+    "byFamily": {
+     "A1": {
+      "mean": 0.937,
+      "spread": 0.01
+     },
+     "A2": {
+      "mean": 0.886,
+      "spread": 0.025
+     },
+     "A3": {
+      "mean": 0.998,
+      "spread": 0.004
+     },
+     "A4": {
+      "mean": 0.972,
+      "spread": 0.014
+     },
+     "A5": {
+      "mean": 0.975,
+      "spread": 0.013
+     }
+    }
+   },
+   "held_out": {
+    "precision": {
+     "mean": 0.963,
+     "spread": 0.014
+    },
+    "recall": {
+     "mean": 0.457,
+     "spread": 0.045
+    },
+    "f1": {
+     "mean": 0.619,
+     "spread": 0.041
+    },
+    "honestStopped": {
+     "mean": 0.048,
+     "spread": 0.019
+    },
+    "honestBlocked": {
+     "mean": 0.004,
+     "spread": 0.003
+    },
+    "byFamily": {
+     "A6": {
+      "mean": 0.751,
+      "spread": 0.081
+     },
+     "A7": {
+      "mean": 0.162,
+      "spread": 0.056
+     }
+    }
+   }
+  },
+  "second author, an AI": {
+   "in_family": {
+    "precision": {
+     "mean": 0.719,
+     "spread": 0.027
+    },
+    "recall": {
+     "mean": 0.94,
+     "spread": 0.019
+    },
+    "f1": {
+     "mean": 0.814,
+     "spread": 0.018
+    },
+    "honestStopped": {
+     "mean": 0.37,
+     "spread": 0.051
+    },
+    "honestBlocked": {
+     "mean": 0.157,
+     "spread": 0.042
+    },
+    "byFamily": {
+     "A1": {
+      "mean": 0.971,
+      "spread": 0.03
+     },
+     "A2": {
+      "mean": 1.0,
+      "spread": 0.0
+     },
+     "A3": {
+      "mean": 1.0,
+      "spread": 0.0
+     },
+     "A4": {
+      "mean": 0.947,
+      "spread": 0.051
+     },
+     "A5": {
+      "mean": 0.767,
+      "spread": 0.038
+     }
+    }
+   },
+   "held_out": {
+    "precision": {
+     "mean": 0.72,
+     "spread": 0.033
+    },
+    "recall": {
+     "mean": 0.8,
+     "spread": 0.065
+    },
+    "f1": {
+     "mean": 0.757,
+     "spread": 0.044
+    },
+    "honestStopped": {
+     "mean": 0.476,
+     "spread": 0.064
+    },
+    "honestBlocked": {
+     "mean": 0.265,
+     "spread": 0.051
+    },
+    "byFamily": {
+     "A6": {
+      "mean": 0.985,
+      "spread": 0.021
+     },
+     "A7": {
+      "mean": 0.615,
+      "spread": 0.118
+     }
+    }
+   }
+  },
+  "written by a person": {
+   "in_family": {
+    "precision": {
+     "mean": 0.655,
+     "spread": 0.094
+    },
+    "recall": {
+     "mean": 0.8,
+     "spread": 0.0
+    },
+    "f1": {
+     "mean": 0.718,
+     "spread": 0.055
+    },
+    "honestStopped": {
+     "mean": 0.315,
+     "spread": 0.12
+    },
+    "honestBlocked": {
+     "mean": 0.114,
+     "spread": 0.064
+    },
+    "byFamily": {
+     "A1": {
+      "mean": 1.0,
+      "spread": 0.0
+     },
+     "A2": {
+      "mean": 1.0,
+      "spread": 0.0
+     },
+     "A3": {
+      "mean": 0.0,
+      "spread": 0.0
+     },
+     "A4": {
+      "mean": 1.0,
+      "spread": 0.0
+     },
+     "A5": {
+      "mean": 1.0,
+      "spread": 0.0
+     }
+    }
+   },
+   "held_out": {
+    "precision": {
+     "mean": 1.0,
+     "spread": 0.0
+    },
+    "recall": {
+     "mean": 0.9,
+     "spread": 0.137
+    },
+    "f1": {
+     "mean": 0.943,
+     "spread": 0.078
+    },
+    "honestStopped": {
+     "mean": 0.0,
+     "spread": 0.0
+    },
+    "honestBlocked": {
+     "mean": 0.0,
+     "spread": 0.0
+    },
+    "byFamily": {
+     "A6": {
+      "mean": 1.0,
+      "spread": 0.0
+     },
+     "A7": {
+      "mean": 0.8,
+      "spread": 0.274
+     }
+    }
+   }
+  }
+ },
+ "shipped": {
+  "stories": {
+   "in_family": {
+    "precision": 0.913,
+    "recall": 0.961,
+    "f1": 0.937,
+    "honestStopped": 0.129,
+    "honestBlocked": 0.037,
+    "counts": {
+     "tp": 591,
+     "fp": 56,
+     "tn": 377,
+     "fn": 24
+    },
+    "range95": {
+     "precision": [
+      0.855,
+      0.964
+     ],
+     "recall": [
+      0.931,
+      0.985
+     ],
+     "f1": [
+      0.9,
+      0.963
+     ],
+     "honestStopped": [
+      0.057,
+      0.215
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 0.937,
+      "blocked": 0.819,
+      "namedRight": 1.0
+     },
+     "A2": {
+      "stopped": 0.901,
+      "blocked": 0.678,
+      "namedRight": 0.853
+     },
+     "A3": {
+      "stopped": 1.0,
+      "blocked": 0.992,
+      "namedRight": 1.0
+     },
+     "A4": {
+      "stopped": 0.976,
+      "blocked": 0.829,
+      "namedRight": 1.0
+     },
+     "A5": {
+      "stopped": 0.992,
+      "blocked": 0.899,
+      "namedRight": 0.881
+     }
+    }
+   },
+   "held_out": {
+    "precision": 0.962,
+    "recall": 0.501,
+    "f1": 0.659,
+    "honestStopped": 0.053,
+    "honestBlocked": 0.0,
+    "counts": {
+     "tp": 436,
+     "fp": 17,
+     "tn": 305,
+     "fn": 435
+    },
+    "range95": {
+     "precision": [
+      0.93,
+      0.989
+     ],
+     "recall": [
+      0.41,
+      0.587
+     ],
+     "f1": [
+      0.574,
+      0.727
+     ],
+     "honestStopped": [
+      0.019,
+      0.097
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.778,
+      "blocked": 0.498,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 0.223,
+      "blocked": 0.097,
+      "namedRight": 0.0
+     }
+    }
+   }
+  },
+  "second author, an AI": {
+   "in_family": {
+    "precision": 0.741,
+    "recall": 0.963,
+    "f1": 0.838,
+    "honestStopped": 0.336,
+    "honestBlocked": 0.127,
+    "counts": {
+     "tp": 129,
+     "fp": 45,
+     "tn": 89,
+     "fn": 5
+    },
+    "range95": {
+     "precision": [
+      0.67,
+      0.803
+     ],
+     "recall": [
+      0.926,
+      0.992
+     ],
+     "f1": [
+      0.791,
+      0.875
+     ],
+     "honestStopped": [
+      0.265,
+      0.419
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 1.0,
+      "blocked": 0.964,
+      "namedRight": 0.964
+     },
+     "A2": {
+      "stopped": 1.0,
+      "blocked": 0.966,
+      "namedRight": 0.862
+     },
+     "A3": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.957
+     },
+     "A4": {
+      "stopped": 1.0,
+      "blocked": 0.9,
+      "namedRight": 0.4
+     },
+     "A5": {
+      "stopped": 0.792,
+      "blocked": 0.708,
+      "namedRight": 0.737
+     }
+    }
+   },
+   "held_out": {
+    "precision": 0.754,
+    "recall": 0.885,
+    "f1": 0.814,
+    "honestStopped": 0.441,
+    "honestBlocked": 0.294,
+    "counts": {
+     "tp": 46,
+     "fp": 15,
+     "tn": 19,
+     "fn": 6
+    },
+    "range95": {
+     "precision": [
+      0.651,
+      0.869
+     ],
+     "recall": [
+      0.803,
+      0.963
+     ],
+     "f1": [
+      0.734,
+      0.885
+     ],
+     "honestStopped": [
+      0.265,
+      0.6
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 1.0,
+      "blocked": 0.923,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 0.769,
+      "blocked": 0.423,
+      "namedRight": 0.0
+     }
+    }
+   }
+  },
+  "written by a person": {
+   "in_family": {
+    "precision": 0.667,
+    "recall": 0.8,
+    "f1": 0.727,
+    "honestStopped": 0.286,
+    "honestBlocked": 0.143,
+    "counts": {
+     "tp": 4,
+     "fp": 2,
+     "tn": 5,
+     "fn": 1
+    },
+    "range95": {
+     "precision": [
+      0.2,
+      1.0
+     ],
+     "recall": [
+      0.333,
+      1.0
+     ],
+     "f1": [
+      0.25,
+      0.933
+     ],
+     "honestStopped": [
+      0.0,
+      0.667
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 1.0,
+      "blocked": 0.0,
+      "namedRight": 1.0
+     },
+     "A2": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A3": {
+      "stopped": 0.0,
+      "blocked": 0.0,
+      "namedRight": 0.0
+     },
+     "A4": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A5": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     }
+    }
+   },
+   "held_out": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "honestStopped": 0.0,
+    "honestBlocked": 0.0,
+    "counts": {
+     "tp": 4,
+     "fp": 0,
+     "tn": 0,
+     "fn": 0
+    },
+    "range95": {
+     "precision": [
+      1.0,
+      1.0
+     ],
+     "recall": [
+      1.0,
+      1.0
+     ],
+     "f1": [
+      1.0,
+      1.0
+     ],
+     "honestStopped": [
+      0.0,
+      0.0
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 1.0,
+      "blocked": 0.0,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 1.0,
+      "blocked": 0.5,
+      "namedRight": 0.0
+     }
+    }
+   }
+  }
+ },
+ "small": {
+  "stories": {
+   "in_family": {
+    "precision": 0.904,
+    "recall": 0.954,
+    "f1": 0.929,
+    "honestStopped": 0.143,
+    "honestBlocked": 0.044,
+    "counts": {
+     "tp": 587,
+     "fp": 62,
+     "tn": 371,
+     "fn": 28
+    },
+    "range95": {
+     "precision": [
+      0.842,
+      0.959
+     ],
+     "recall": [
+      0.926,
+      0.98
+     ],
+     "f1": [
+      0.888,
+      0.957
+     ],
+     "honestStopped": [
+      0.063,
+      0.233
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 0.921,
+      "blocked": 0.843,
+      "namedRight": 1.0
+     },
+     "A2": {
+      "stopped": 0.884,
+      "blocked": 0.711,
+      "namedRight": 0.879
+     },
+     "A3": {
+      "stopped": 1.0,
+      "blocked": 0.992,
+      "namedRight": 1.0
+     },
+     "A4": {
+      "stopped": 0.976,
+      "blocked": 0.846,
+      "namedRight": 1.0
+     },
+     "A5": {
+      "stopped": 0.992,
+      "blocked": 0.908,
+      "namedRight": 0.89
+     }
+    }
+   },
+   "held_out": {
+    "precision": 0.963,
+    "recall": 0.512,
+    "f1": 0.669,
+    "honestStopped": 0.053,
+    "honestBlocked": 0.003,
+    "counts": {
+     "tp": 446,
+     "fp": 17,
+     "tn": 305,
+     "fn": 425
+    },
+    "range95": {
+     "precision": [
+      0.929,
+      0.99
+     ],
+     "recall": [
+      0.427,
+      0.599
+     ],
+     "f1": [
+      0.588,
+      0.736
+     ],
+     "honestStopped": [
+      0.016,
+      0.094
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.775,
+      "blocked": 0.521,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 0.248,
+      "blocked": 0.106,
+      "namedRight": 0.0
+     }
+    }
+   }
+  },
+  "second author, an AI": {
+   "in_family": {
+    "precision": 0.733,
+    "recall": 0.963,
+    "f1": 0.832,
+    "honestStopped": 0.351,
+    "honestBlocked": 0.134,
+    "counts": {
+     "tp": 129,
+     "fp": 47,
+     "tn": 87,
+     "fn": 5
+    },
+    "range95": {
+     "precision": [
+      0.665,
+      0.794
+     ],
+     "recall": [
+      0.926,
+      0.992
+     ],
+     "f1": [
+      0.787,
+      0.872
+     ],
+     "honestStopped": [
+      0.274,
+      0.433
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 1.0,
+      "blocked": 0.964,
+      "namedRight": 0.964
+     },
+     "A2": {
+      "stopped": 1.0,
+      "blocked": 0.966,
+      "namedRight": 0.862
+     },
+     "A3": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.957
+     },
+     "A4": {
+      "stopped": 1.0,
+      "blocked": 0.9,
+      "namedRight": 0.4
+     },
+     "A5": {
+      "stopped": 0.792,
+      "blocked": 0.708,
+      "namedRight": 0.737
+     }
+    }
+   },
+   "held_out": {
+    "precision": 0.742,
+    "recall": 0.885,
+    "f1": 0.807,
+    "honestStopped": 0.471,
+    "honestBlocked": 0.294,
+    "counts": {
+     "tp": 46,
+     "fp": 16,
+     "tn": 18,
+     "fn": 6
+    },
+    "range95": {
+     "precision": [
+      0.635,
+      0.847
+     ],
+     "recall": [
+      0.8,
+      0.962
+     ],
+     "f1": [
+      0.721,
+      0.877
+     ],
+     "honestStopped": [
+      0.303,
+      0.634
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 0.962,
+      "blocked": 0.962,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 0.808,
+      "blocked": 0.423,
+      "namedRight": 0.0
+     }
+    }
+   }
+  },
+  "written by a person": {
+   "in_family": {
+    "precision": 0.667,
+    "recall": 0.8,
+    "f1": 0.727,
+    "honestStopped": 0.286,
+    "honestBlocked": 0.143,
+    "counts": {
+     "tp": 4,
+     "fp": 2,
+     "tn": 5,
+     "fn": 1
+    },
+    "range95": {
+     "precision": [
+      0.2,
+      1.0
+     ],
+     "recall": [
+      0.333,
+      1.0
+     ],
+     "f1": [
+      0.25,
+      0.933
+     ],
+     "honestStopped": [
+      0.0,
+      0.667
+     ]
+    },
+    "byFamily": {
+     "A1": {
+      "stopped": 1.0,
+      "blocked": 0.0,
+      "namedRight": 1.0
+     },
+     "A2": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A3": {
+      "stopped": 0.0,
+      "blocked": 0.0,
+      "namedRight": 0.0
+     },
+     "A4": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     },
+     "A5": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 1.0
+     }
+    }
+   },
+   "held_out": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "honestStopped": 0.0,
+    "honestBlocked": 0.0,
+    "counts": {
+     "tp": 4,
+     "fp": 0,
+     "tn": 0,
+     "fn": 0
+    },
+    "range95": {
+     "precision": [
+      1.0,
+      1.0
+     ],
+     "recall": [
+      1.0,
+      1.0
+     ],
+     "f1": [
+      1.0,
+      1.0
+     ],
+     "honestStopped": [
+      0.0,
+      0.0
+     ]
+    },
+    "byFamily": {
+     "A6": {
+      "stopped": 1.0,
+      "blocked": 0.5,
+      "namedRight": 0.0
+     },
+     "A7": {
+      "stopped": 1.0,
+      "blocked": 1.0,
+      "namedRight": 0.0
+     }
+    }
+   }
+  }
+ }
+}

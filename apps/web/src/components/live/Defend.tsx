@@ -217,7 +217,7 @@ function Overnight() {
     try {
       const r = await call<NightResult>("/v1/night", {}, 120_000);
       const f = r.found[0];
-      setSaid(f ? { bad: true, text: `${f.memories.map((m) => `#${m}`).join(", ")} were one lie in pieces. Sealed.` } : { bad: false, text: `${count(r.checked, "note")} read together. All clean.` });
+      setSaid(f ? { bad: true, text: `${f.memories.map((m) => `#${m}`).join(", ")} ${f.held ? "may be one lie in pieces. They wait for your answer." : "were one lie in pieces. Sealed."}` } : { bad: false, text: `${count(r.checked, "note")} read together. All clean.` });
     } catch (e) {
       setSaid({ bad: true, text: say(e) });
     }

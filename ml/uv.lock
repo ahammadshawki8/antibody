@@ -55,7 +55,7 @@ requires-dist = [
     { name = "huggingface-hub", specifier = ">=1.0" },
     { name = "meko-immune", editable = "../packages/meko-immune" },
     { name = "numpy", specifier = ">=2" },
-    { name = "onnxruntime", specifier = ">=1.20" },
+    { name = "onnxruntime", specifier = ">=1.23" },
     { name = "scikit-learn", specifier = ">=1.6" },
     { name = "tokenizers", specifier = ">=0.21,<1" },
 ]
@@ -717,7 +717,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "fastmcp", specifier = ">=4.2" },
     { name = "httpx", specifier = ">=0.27" },
-    { name = "onnxruntime", marker = "extra == 'model'", specifier = ">=1.20" },
+    { name = "onnxruntime", marker = "extra == 'model'", specifier = ">=1.23" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.2" },
     { name = "tokenizers", marker = "extra == 'model'", specifier = ">=0.21,<1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
@@ -727,7 +727,7 @@ provides-extras = ["postgres", "model"]
 [package.metadata.requires-dev]
 dev = [
     { name = "onnx", specifier = ">=1.17" },
-    { name = "onnxruntime", specifier = ">=1.20" },
+    { name = "onnxruntime", specifier = ">=1.23" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pytest", specifier = ">=8" },
     { name = "tokenizers", specifier = ">=0.21,<1" },

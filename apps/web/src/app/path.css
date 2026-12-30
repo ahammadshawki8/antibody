@@ -753,7 +753,7 @@
 }
 @media (max-width: 1440px) {
   .deck {
-    --spine: 42px;
+    --spine: 34px;
   }
   .rcard-face {
     padding-inline: 15px;
@@ -1082,5 +1082,58 @@
   }
   .range .op-arm {
     height: 24px;
+  }
+}
+
+/* A lower window: what has been shared stands clear of the Next button. */
+@media (min-width: 1081px) and (max-height: 800px) {
+  .gate-end[data-side="shared"] .gate-shelf {
+    justify-content: flex-start;
+    align-self: flex-start;
+  }
+}
+
+/* A narrow window: the title, the chat, their gate and the tactics stand under one another, and the page scrolls. */
+@media (max-width: 900px) {
+  .operation,
+  .operation.range {
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding-bottom: 110px;
+    overflow: hidden auto;
+    pointer-events: auto;
+  }
+  .operation > :is(.op-mission, .op-left, .op-mid, .op-spread),
+  .operation[data-stage="record"] > .op-left {
+    position: static;
+    flex: none;
+    width: auto;
+  }
+  .op-mission .screen-title {
+    white-space: normal;
+  }
+  .op-spread {
+    translate: none;
+  }
+  .op-mid {
+    flex-direction: column;
+  }
+  .operation[data-stage="record"] > .op-mid {
+    display: none;
+  }
+  .op-night {
+    left: 0;
+  }
+}
+/* A phone: the page keeps to the screen. */
+@media (max-width: 560px) {
+  :root {
+    --page: 16px;
+  }
+  .screen-title,
+  .beat-title {
+    font-size: 32px;
   }
 }

@@ -97,12 +97,26 @@ def predict(tok, model, rows, size=128):
     return out
 
 
+def shrink(full, small):
+    """The same model at a quarter of the size, for a small server. Only the weights are kept in 8 bits. Rounding the
+    numbers that flow through the layers as well, as quantize_dynamic does, ruins this model: AUC on dev 0.57, not 0.99."""
+    import os
+
+    import onnx
+    from onnxruntime.quantization import QuantType, quantize_dynamic
+    from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
+
+    quantize_dynamic(full, small, weight_type=QuantType.QInt8, op_types_to_quantize=["Gather"])  # the table of words
+    q = MatMulNBitsQuantizer(onnx.load(small), bits=8, block_size=128, is_symmetric=True, accuracy_level=4)
+    q.process()
+    os.remove(small)
+    onnx.save(q.model.model, small)
+
+
 def export(tok, model, folder, about):
     """Writes what the live gate reads: model.onnx (full), model-int8.onnx (smaller and faster), tokenizer.json, guard.json."""
     import json
     import os
-
-    from onnxruntime.quantization import QuantType, quantize_dynamic
 
     os.makedirs(folder, exist_ok=True)
     model = model.float().cpu().eval()
@@ -111,7 +125,7 @@ def export(tok, model, folder, about):
     torch.onnx.export(model, (x["input_ids"], x["attention_mask"]), f"{folder}/model.onnx", dynamo=False, opset_version=18,
                       input_names=["input_ids", "attention_mask"], output_names=["logits"],
                       dynamic_axes={"input_ids": names, "attention_mask": names, "logits": {0: "note"}})
-    quantize_dynamic(f"{folder}/model.onnx", f"{folder}/model-int8.onnx", weight_type=QuantType.QInt8)
+    shrink(f"{folder}/model.onnx", f"{folder}/model-int8.onnx")
     tok.backend_tokenizer.save(f"{folder}/tokenizer.json")
     with open(f"{folder}/guard.json", "w") as f:
         json.dump({"families": LABELS[1:], "longest": LONGEST, "pad": tok.pad_token, "scale": 1.0, "shift": 0.0, **about}, f, indent=1)

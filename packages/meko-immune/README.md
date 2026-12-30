@@ -53,7 +53,7 @@ memory.on_replay(lambda agent, question, notes: my_agent(question, notes))
 
 **HTTP.** The same calls as JSON: `POST /v1/remember`, `/v1/recall`, `/v1/decided`. Events arrive on the WebSocket `/v1/events`.
 
-**Claude Code.** The plugin starts Antibody itself (it needs [uv](https://docs.astral.sh/uv/)). It adds the tools, `/antibody:status`, `/antibody:heal` and `/antibody:screen`, and a hook that screens notes written straight to Meko. If Antibody cannot answer, those writes wait. Claude Code asks for your Meko key and datapacks; leave them empty to keep the memory on this computer. It installs `meko-immune` from PyPI, so it works once the package is published.
+**Claude Code.** The plugin starts Antibody itself (it needs [uv](https://docs.astral.sh/uv/)). It adds the tools, `/antibody:status`, `/antibody:heal` and `/antibody:screen`, and a hook that screens notes written straight to Meko. If Antibody cannot answer, those writes wait. Claude Code asks for your Meko key and datapacks; leave them empty to keep the memory on this computer. It installs `meko-immune` straight from GitHub, so it works once the repository is public.
 
 ```
 /plugin marketplace add ahammadshawki8/antibody
@@ -88,7 +88,7 @@ A ready team to try it with is in `examples/team`: six agents with a page of the
 | `--name`, `--about` | what the web app calls your system, and one line about it |
 | `--policies rules.json` | your own rules: `[{"id": "LIMITS", "rule": "The daily limit is $5,000.", "forbid": ["regular expression"]}]` |
 | `LINEAGE_DATABASE_URL` | keep the record in Postgres or YugabyteDB, not in a local file (install `meko-immune[postgres]`) |
-| `ANTIBODY_MODEL` | the folder of the trained classifier (install `meko-immune[model]`); without it the written rules are on guard |
+| `ANTIBODY_MODEL` | empty: the published classifier, fetched once and checked, when `meko-immune[model]` is installed. A folder: your own. `rules`: the written rules |
 | `--origin https://...` | a website that may connect |
 | `ANTIBODY_KEY` | a key every caller must send; needed with `--host` on a network |
 
@@ -96,7 +96,8 @@ Your Meko key stays in the server process. It is never logged and never sent to 
 
 ## What it does not do yet
 
-- The gate is written rules for seven families of attack. A trained classifier replaces them later, and other kinds of lie can get past until then.
+- The classifier was trained on five kinds of attack. For two more it has written rules behind it, which know only some wordings and send a note to a person. Other kinds of lie can get past. Without `meko-immune[model]`, and while the model is on its way the first time, the written rules guard all seven.
+- It also stops honest notes: 18% of them on our own test, 26% with a writer it did not know. About half of those are blocked, the rest wait for a person, so look at what it holds.
 - Harmful replies are spotted for those same families. A person can report any other reply.
 - One server guards one team.
 

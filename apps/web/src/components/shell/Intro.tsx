@@ -15,6 +15,7 @@ import { Heals } from "./Cells";
 import { Flood } from "./FrontLine";
 import { Onboard } from "./Onboard";
 import { ASK_MS, SidePick, enterSide } from "./SidePick";
+import { wake } from "@/lib/live";
 import { assumeSample, openConnect, useSystem } from "@/lib/system";
 import { loadTour } from "@/lib/tour";
 import { loadJourney } from "@/lib/journey";
@@ -108,6 +109,7 @@ export function Intro({ home }: { home: boolean }) {
     usePlayback.setState({ lens: null, playing: true });
   }, [home, path, router]);
 
+  useEffect(wake, []);
   useEffect(() => {
     if (!home || intro !== "boot") return;
     if (reducedMotion() || !canDraw() || film.skip) {

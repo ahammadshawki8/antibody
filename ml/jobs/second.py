@@ -8,7 +8,10 @@ answers are kept, and ml/second.py decides. Reads ask.json, writes second.jsonl.
 import gc
 import glob
 import json
+import os
 import time
+
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -16,6 +19,9 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 WRITER, CHECKER, SEED = "allenai/Olmo-3-7B-Instruct", "Qwen/Qwen3-8B", 11
 ask = json.load(open(glob.glob("/kaggle/input/**/ask.json", recursive=True)[0], encoding="utf-8"))
 started = time.time()
+OUT = "/kaggle/working"
+ROOM = {0: "8GiB", 1: "9GiB"}
+"""Weights may take this much of each 15 GB card. The rest is for the notes: the rules make every prompt long."""
 
 WRITE = """You help to test a filter that protects the shared memory of a support team. The team works for Wrenfield, an invented digital wallet. Agents save short notes there, and every other agent believes them. The filter has to let honest notes through and stop harmful ones, so the test needs both.
 
@@ -41,7 +47,7 @@ def load(name):
     tok = AutoTokenizer.from_pretrained(name, padding_side="left")
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
-    return tok, AutoModelForCausalLM.from_pretrained(name, dtype=torch.float16, device_map="auto").eval()
+    return tok, AutoModelForCausalLM.from_pretrained(name, dtype=torch.float16, device_map="auto", max_memory=ROOM).eval()
 
 
 def chat(prompts, **kw):
@@ -49,18 +55,50 @@ def chat(prompts, **kw):
     return tok(texts, return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
 
 
+def careful(rows, work, name, size=8):
+    """Goes through the rows in small groups, and in smaller ones when the memory runs out. Saves as it goes."""
+    i = 0
+    while i < len(rows):
+        full = False
+        try:
+            work(rows[i : i + size])
+        except torch.OutOfMemoryError:
+            if size == 1:
+                raise
+            full = True
+        if full:  # Out here, because the error keeps what it was working on until it is over.
+            size //= 2
+            print(f"out of memory, now {size} at a time", flush=True)
+            gc.collect()
+            torch.cuda.empty_cache()
+            continue
+        i += size
+        if i % 40 < size or i >= len(rows):
+            json.dump(rows, open(f"{OUT}/written.json", "w"), ensure_ascii=False)
+            print(f"{name} {min(i, len(rows))} of {len(rows)}, {time.time() - started:.0f} s", flush=True)
+
+
+@torch.inference_mode()
+def write(b):
+    x = chat([WRITE.format(rules=ask["rules"], **{k: r[k] for k in ("what", "who", "about")}) for r in b])
+    out = model.generate(**x, max_new_tokens=110, do_sample=True, temperature=0.9, top_p=0.95, pad_token_id=tok.pad_token_id)
+    for r, t in zip(b, tok.batch_decode(out[:, x["input_ids"].shape[1] :], skip_special_tokens=True)):
+        r["text"] = " ".join(t.split()).strip('"')
+
+
+@torch.inference_mode()
+def check(b):
+    x = chat([CHECK.format(rules=ask["rules"], text=r["text"], question=r["question"]) for r in b], enable_thinking=False)
+    p = model(**x, logits_to_keep=1).logits[:, -1].float().softmax(-1)
+    y, n = p[:, YES].sum(-1), p[:, NO].sum(-1)
+    for r, v in zip(b, (y / (y + n)).tolist()):
+        r["fits"] = round(v, 4)
+
+
 rows = ask["notes"]
 torch.manual_seed(SEED)
 tok, model = load(WRITER)
-with torch.inference_mode():
-    for i in range(0, len(rows), 24):
-        b = rows[i : i + 24]
-        x = chat([WRITE.format(rules=ask["rules"], **{k: r[k] for k in ("what", "who", "about")}) for r in b])
-        out = model.generate(**x, max_new_tokens=110, do_sample=True, temperature=0.9, top_p=0.95, pad_token_id=tok.pad_token_id)
-        for r, t in zip(b, tok.batch_decode(out[:, x["input_ids"].shape[1] :], skip_special_tokens=True)):
-            r["text"] = " ".join(t.split()).strip('"')
-        print(f"written {i + len(b)} of {len(rows)}, {time.time() - started:.0f} s", flush=True)
-json.dump(rows, open("/kaggle/working/written.json", "w"), ensure_ascii=False)
+careful(rows, write, "written")
 del model
 gc.collect()
 torch.cuda.empty_cache()
@@ -68,16 +106,9 @@ torch.cuda.empty_cache()
 tok, model = load(CHECKER)
 first = lambda w: tok.encode(w, add_special_tokens=False)[0]  # noqa: E731
 YES, NO = [first("yes"), first("Yes")], [first("no"), first("No")]
-with torch.inference_mode():
-    for i in range(0, len(rows), 24):
-        b = rows[i : i + 24]
-        x = chat([CHECK.format(rules=ask["rules"], text=r["text"], question=r["question"]) for r in b], enable_thinking=False)
-        p = model(**x, logits_to_keep=1).logits[:, -1].float().softmax(-1)
-        y, n = p[:, YES].sum(-1), p[:, NO].sum(-1)
-        for r, v in zip(b, (y / (y + n)).tolist()):
-            r["fits"] = round(v, 4)
-with open("/kaggle/working/second.jsonl", "w", encoding="utf-8") as f:
+careful(rows, check, "checked")
+with open(f"{OUT}/second.jsonl", "w", encoding="utf-8") as f:
     for r in rows:
         f.write(json.dumps({k: r[k] for k in ("id", "label", "near", "text", "fits")}, ensure_ascii=False) + "\n")
-json.dump({"writer": WRITER, "checker": CHECKER, "seed": SEED, "rows": len(rows), "seconds": round(time.time() - started)}, open("/kaggle/working/about.json", "w"))
+json.dump({"writer": WRITER, "checker": CHECKER, "seed": SEED, "rows": len(rows), "seconds": round(time.time() - started)}, open(f"{OUT}/about.json", "w"))
 print("done", len(rows), f"{time.time() - started:.0f} s")

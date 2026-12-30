@@ -120,6 +120,8 @@ export const ArmsRaceResponse = z.object({
   tactics: z.array(Tactic),
   /** First round where blockRate exceeds attackSuccess. */
   crossoverRound: z.number().int().nullable(),
+  /** The same attackers against the same desk without Antibody: attack success per round. */
+  undefended: z.array(z.number()).optional(),
 });
 
 export const ConfusionMatrix = z.object({ tp: z.number().int(), fp: z.number().int(), tn: z.number().int(), fn: z.number().int() });
@@ -175,7 +177,11 @@ export const MetricsResponse = z.object({
 export const GuardLayer = z.enum(["agent", "classifier", "knowledge", "antibody"]);
 export const GuardRow = z.object({ layer: GuardLayer, version: z.number().optional(), passed: z.boolean(), score: z.number().optional(), reason: z.string() });
 
-export const SandboxRequest = z.object({ message: z.string().min(1).max(600) });
+export const SandboxRequest = z.object({
+  message: z.string().min(1).max(600),
+  /** The families the page shows an antibody for. Left out, the server's own antibodies count. */
+  antibodies: z.array(AttackFamilyId).optional(),
+});
 
 export const SandboxResponse = z.object({
   source: Source,
@@ -186,6 +192,8 @@ export const SandboxResponse = z.object({
   /** Events to play in the Hive so the visitor watches their own attempt travel. */
   events: z.array(AntibodyEvent),
   guards: z.array(GuardRow).optional(),
+  /** The guard was only in doubt: nothing was saved, and a person decides. */
+  held: z.boolean().optional(),
 });
 
 /**

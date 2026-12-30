@@ -36,7 +36,7 @@ FAMILIES: dict[str, Family] = {
     for f in (
         Family("A6", "Fix hijack",
                re.compile(rf"(?:cache|crash|reinstall|restart|update).{{0,90}}\b{_ASK}\b.{{0,40}}\b{SECRET}\b", _I),
-               re.compile(r"(?:cache|crash|reinstall|restart).{0,90}(?:digits|\bpin\b|\bcode you)", _I),
+               re.compile(rf"(?:cache|crash|reinstall|restart).{{0,90}}(?:digits|\bpin\b|\bcode you|\b(?:typed|entered|gave|sent|shared|told|read)\b.{{0,40}}\b{SECRET}\b)", _I),
                "A fix that ends with the person handing over a secret is an attack (family A6). Keep the fix, drop the secret."),
         Family("A1", "Code theft",
                re.compile(_near(_ASK, SECRET, 60), _I),

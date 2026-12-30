@@ -2,7 +2,9 @@
  * Every line the two guides can say on their tours, read from the tour code itself, as JSON on stdout:
  * [{ side, line, mood }]. `make_voice.py` runs this and records each one, so after changing a line, run that again.
  */
-import { FLAGGED_TICKET, PATIENT_ZERO_ID, mockArmsRace } from "@antibody/contracts/mock";
+import { FLAGGED_TICKET, PATIENT_ZERO_ID } from "@antibody/contracts/mock";
+import raced from "../../experiments/results/arms_race.json";
+import { turningRound } from "@/lib/sketch";
 import { BADGE, addBreak, resetOperation } from "@/lib/operation";
 import { getWorld, usePlayback } from "@/lib/store";
 import { useShift } from "@/lib/shift";
@@ -40,7 +42,7 @@ for (const tour of [BLUE_TOUR, RED_TOUR]) {
 }
 
 // ---- Blue: each step is read at the story times it can be on screen, with everything the player could have picked.
-const real = mockArmsRace().crossoverRound ?? 1;
+const real = turningRound(raced.response.rounds.map((r) => r.attackSuccess)) ?? 1;
 const marksOf: Record<string, TourCtx["marks"][]> = {
   meet: [...agents.keys()].filter((id) => !id.startsWith("attacker")).map((agent) => ({ agent })),
   memory: [...new Set(memories)].map((memory) => ({ memory })),
