@@ -62,7 +62,7 @@ None needs a key. The model needs no setup: the first start fetches it from Hugg
 
 **Before you make it public:** on 2026-12-30 a script read every file and commit in the git history, looking for Meko, Hugging Face, Claude, Kaggle, GitHub and AWS keys, private keys and database passwords. It found none, and `.env` was never committed. Run a scan again if anything was added since.
 
-Ahnaf needs from you, sent privately and never through git: the ids of the live, quarantine and antibody datapacks, if the hosted front desk is to run on Meko. It also runs without them.
+Ahnaf already has the Meko key and the datapack ids for the hosted front desk. Only the `antibody-sandbox` pack is not shared with Ahnaf, and hosting does not need it.
 
 ---
 
