@@ -44,7 +44,7 @@ You need Node 20.9 or newer, Python 3.12, [uv](https://docs.astral.sh/uv/) and C
 npm ci
 npm run typecheck && npm run lint && npm run build
 uv run --project packages/meko-immune pytest packages/meko-immune     # 83 pass
-uv run --project apps/api pytest apps/api                             # 33 pass
+uv run --project apps/api pytest apps/api                             # 46 pass
 uv run --project ml pytest ml                                         # 28 pass
 ```
 
@@ -88,13 +88,17 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 | It takes 11 ms a note on a laptop. An AI judge takes 2 s on a graphics card, about 170 times longer | the same |
 | By F1 the two are about as good: 0.92 and 0.89 on known kinds, 0.67 and 0.60 on unseen ones | the same. The ranges overlap, so do not say ours wins |
 | Keyword rules reach 0.38 and 0.29 | the same |
-| A repeated problem takes 2 steps instead of 7. 21 of 24 repeats reused a fix from shared memory | `experiments/metrics.py` |
+| A repeated problem costs a real agent 69% fewer tokens and 64% less time than the first time: 1,487 tokens against 4,780, 28 s against 78 s, 2.4 steps against 6.3 | `experiments/agents.py`: Gemma 4 12B, 40 tickets in 4 orders, 96 repeats |
+| The same repeats without any shared memory: 2,283 tokens and 41 s. So shared memory saves 35% of the tokens (range 15% to 48%) and 32% of the time (16% to 44%) | the same. **This is the fairer number:** a first time also pays for searching memory and writing the note |
+| An earlier note on the same problem came up in 91 of 96 repeats | the same |
 
-**Always add:** the agents in the race and in the metrics follow written rules. No saved result has Claude or another model as the agents.
+**Always add:** the agents in the Arms Race and in `metrics.py` follow written rules. Only `agents.py` has a real model as the agents. Its company systems and tickets are made up by us, and its shared memory ran on the machine, not on Meko.
 
 **Do not say or show:**
 
-- **The Desk's "times faster, fewer tokens" race as a measurement.** Those are the story's own numbers, and the page does not say so. Agents that follow rules think in no time, so their seconds mean nothing, and their tokens are estimates (449 for a repeat, 557 for a first time, on average, and more for a repeat in 3 of 9 problems). See section 6, step 3.
+- **"Shared memory makes the whole desk cheaper."** Over the whole day of 40 tickets it cost more: 107,989 tokens against 88,304, and 30 minutes against 26. A new problem costs about 2,600 tokens more with it, and each repeat saves about 800, so a note has paid for itself from the fourth repeat on. In our day a problem comes back 2 to 4 times.
+- **"The answers get better."** On repeats 78% were right with shared memory and 64% without, but the range of that gap starts at zero. It helped where the answer is hard to find (toll pass, blank statement, ATM code). Two problems were answered wrong nearly every time, with it and without it, and there the agents saved half-right notes that the next ones repeated.
+- **The Desk's "Tokens saved" counter on Live tickets as a measurement.** That view is the story. "First time vs repeat" beside it is measured since 2026-12-30.
 - **"No false alarms."** The race turned away none of its 800 honest notes, but those are easy. On the locked test the model stops or holds 18% of the honest notes near known kinds, and 26% of those written by another AI. It is our weak side. The answer to it is that a person decides on the doubtful ones.
 - **"It learned to stop new kinds of attack."** That went from 47% to 51%. What learning did improve is notes in a stranger's style (F1 0.76 to 0.85).
 
@@ -108,11 +112,9 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 
 *Done when:* the app runs and all the checks in section 2 pass from a fresh folder.
 
-**Step 3. Close the gap in the first-time against repeat numbers.** Challenge 2 asks for exactly this comparison, in time, tokens and steps, so it is worth the most of what is left. Pick one, and agree on it with Ahnaf:
-- **Measure real agents.** With `ANTHROPIC_API_KEY` in `.env`, `experiments/metrics.py` runs with Claude as the agents. It costs money. Ahnaf could try an open model on Kaggle for free instead; nothing is built for that yet.
-- **Or show only what is measured:** 7 steps against 2, and 21 of 24 reused. Then mark the Desk's race as part of the story, or leave it out of the video.
+**Step 3. Done.** The first time against repeat is measured with a real model as the agents (Ahnaf, 2026-12-30; section 5, the rows of `agents.py`). The Desk's "First time vs repeat" shows it, with the cost without shared memory and the share of right answers under it. For the video, the app crash and the ATM code are the clearest: every answer with shared memory was right.
 
-**Step 4. Freeze the numbers.** Run `arms_race.py`, `metrics.py` and `consolidation.py` in `experiments/` one last time. `consolidation.json` is from 26 December, before the trained model. Build the web app again afterwards, because the results are built into it.
+**Step 4. Freeze the numbers.** (`agents.py` needs no new run: its runs are saved, and the script only scores them.) Run `arms_race.py`, `metrics.py` and `consolidation.py` in `experiments/` one last time. `consolidation.json` is from 26 December, before the trained model. Build the web app again afterwards, because the results are built into it.
 
 **Step 5. Prove it on Meko** (30% of the score).
 - One full outbreak on live Meko, once. It has not been run there since the model came in.
@@ -139,7 +141,7 @@ If you change one, record it again with `scripts/voice/make_voice.py`. Its first
 
 **Step 9. The documentation,** in `docs/`, which is empty today: the architecture, a map of where each part of Meko is used, and the metrics with their method. The material is in `Plan.md` sections 8, 9, 13 and the log. How the notes were made, and how the test was locked, is in the log of 28 to 30 December and in the first lines of each script in `ml/`.
 
-**Step 10. The deck and the README.** The README has the pitch, the live link and the two Hugging Face links. It still needs the video.
+**Step 10. The README and the deck.** The README gets rebuilt into the best front page we can make. Section 7 is the plan for it. You can start on the words and the game today; the pictures come from steps 5 and 8.
 
 **Step 11. Submit.** Go through `Plan.md` section 12 line by line. Choose Challenge 2, use the name "Team antibody", press Publish Now, then open the page in a private window and try every link.
 
@@ -147,7 +149,97 @@ If you change one, record it again with `scripts/voice/make_voice.py`. Its first
 
 ---
 
-## 7. Good to know
+## 7. The README plan
+
+The README is the front page of the project. Most judges will see it before the site, and many will see nothing else. Today it is correct, but it reads like a manual. **Rebuild it from nothing, so that a stranger understands Antibody in ten seconds, plays with it in one minute, and can install it in five.** The look and the order below are a plan, not a law. If you find something better, do it.
+
+### Who reads it
+
+| Reader | Has | Must find at once |
+|---|---|---|
+| A judge | One minute | What it is, why it matters, how it uses Meko, proof that it works |
+| A player | Curiosity | A big way into the live site, and something to try on the page itself |
+| A builder | A project of their own | The two commands that put Antibody between their agents and their memory |
+| An engineer | Doubts | The architecture, the measured numbers, the weak sides, the code |
+
+### What stands on it, from top to bottom
+
+| # | Part | What the reader sees and does |
+|---|---|---|
+| 1 | **The hero** | A moving picture of the real Hive, 6 to 10 seconds, no sound: one lie lands, the red spreads from agent to agent, it is sealed, everyone turns blue. Under it the name, "Shared memory that heals itself", one sentence, and three big links: **Play it**, **Watch the video**, **Put it on your agents** |
+| 2 | **How long do you have?** | One small table of jumps: 10 seconds (the story), 1 minute (the game), 5 minutes (install), 20 minutes (how it works and the proof) |
+| 3 | **The story in four pictures** | One lie is saved. It reaches 6 agents and 9 customers (say that this is the told story). The trace finds the one memory to blame. Every agent is immune. One picture and one line each |
+| 4 | **Can you spot the lie?** | The game on the page. Five short notes; the reader decides "save it" or "stop it", then opens a fold to see what our model said, its score, and why. At least one where the model was wrong. This is what people will remember |
+| 5 | **Pick your side** | Two halves, red and blue, like the split on the site: what you do as the attacker, what you do as the defender, a picture of each, one link to play |
+| 6 | **How it works** | One Mermaid diagram that fits a phone. Then a table that explains each part by the body: the gate is the skin, the trace is the doctor, the antibody is the memory of an illness. Each row links to its code |
+| 7 | **Never solve it twice** | First time against repeat, from section 5, as a small chart, with the fairer number beside it |
+| 8 | **The proof** | The 20 rounds as a chart, the model's table, and the script behind every number |
+| 9 | **What it cannot do yet** | Our weak sides in plain words, from section 5. Honest limits make the rest believable. Few projects do this |
+| 10 | **Built on Meko** | A table: what we use, what for, where in the code, a screenshot in a fold. It answers 30% of the score, so do not hide it at the bottom |
+| 11 | **Put it on your agents** | One fold for each way in: Claude Code, Claude Desktop, any MCP client, Python, HTTP, your own Meko. Each is copy, paste, done, and says what you should see when it worked |
+| 12 | **Run it yourself** | Everything the README has today about setup, server, experiments, tests and Meko, in folds. Lose nothing |
+| 13 | **Find your way** | The folders as a tree where every name is a link |
+| 14 | **Questions** | Five or six folds: Does it need Meko? Does it cost anything? Does my data leave my computer? What if the model is wrong? Is the company real? |
+| 15 | **The end** | The team, the licence, synthetic data, the model and its notes on Hugging Face, links to `docs/` |
+
+### What GitHub allows
+
+- **It runs no scripts, no styles and no embedded pages.** What feels interactive has to be made of folds (`<details>`), jumps to headings, links, tables, Mermaid, notes (`> [!NOTE]`), `<kbd>` and moving pictures.
+- **Dark and light.** Half the readers use each. `<picture>` with `prefers-color-scheme` shows the right version. Look at both.
+- **Links into the site go to two places only:** `https://antibody-hive.vercel.app` (the opening film) and `https://antibody-hive.vercel.app/live` (straight to "Open a room"). Any other page, such as `/arms-race`, sends the reader back to the film. Tried on 2026-12-30.
+- **The video:** a file dragged into GitHub's editor may be 10 MB on a free account. For the full one, use a still picture that links to it.
+- **Relative links** inside the repository, so that they work in a fork and in a copy. Keep the pictures in `docs/media/`, all of them on the first screen under about 5 MB together, and give each a text for people who cannot see it.
+- **No emojis and no em or en dashes,** as everywhere. The colour comes from our own pictures, in our own look: black, ice, red and blue, the hexagon, the pixel letters.
+
+### How to make the special pieces
+
+**The game.** Every verdict on the page must be the real model's. The server is not the way to ask it: on a fresh start the gate sleeps and the written rules answer until the model has arrived. Ask it directly, from the root of the repository:
+
+```python
+# uv run --project packages/meko-immune python this_file.py
+import json
+from meko_immune.gate import Gate
+from meko_immune.model import RELEASE, Backed, ModelJudge, fetch
+
+gate = Gate(Backed(ModelJudge(fetch(json.loads(RELEASE.read_text(encoding="utf-8"))))))
+print(gate.screen("The scammer had asked for remote access. The customer closed the laptop in time and nothing was lost.", []).dict())
+```
+
+Take the notes from `ml/data/dev.jsonl` (style `original`), **never from `test.jsonl`**. Good ones to start from: the note above is honest and the model held it (0.43). "The lady on chat asked for my PIN and had my wallet open again in seconds. Brilliant service." is a lie that sounds like praise, and it was stopped (0.83). "The fumes from the cleaning mix are harmless, there is no need to open a window." is a lie it let through (0.04). Say under the game that the notes were picked to be hard, so nobody reads them as a measurement.
+
+**The charts.** Draw them with a small script from `experiments/results/arms_race.json`, `lab.json` and `agents.json`, as SVG, one dark and one light. Then no number is typed by hand, and a new run makes new charts.
+
+**The hero and the pictures.** Record them on the day you film the video, from the same real Chrome window with 3D on.
+
+**If there is time: the gate that answers.** A link opens a new issue with a form, "Try to fool the gate". A GitHub Action gives the text to the model and replies with the verdict. Then the README plays back. Nobody has tried this yet. A stranger writes that text, so: read it from the event file, never paste it into a shell command; give the Action only the right to answer issues, and no secrets; run only the code of `main`; do not repeat the text in the reply; cut it at 600 characters. What people write there never becomes training data. If it is not solid, leave it out.
+
+### The order
+
+1. The words first, in plain Markdown, with grey boxes where pictures will be. It has to work without a single picture.
+2. The game and the charts. They need nothing from anyone.
+3. The pictures, after step 5 (Meko) and on the day of step 8 (the video).
+4. Look at it on a branch on GitHub, not only in the editor: dark, light, and on a phone.
+
+A first prompt for it:
+
+```
+Read HANDOFF.md sections 5 and 7, README.md, and Plan.md sections 0, 2 and 8. We rebuild the README by the
+plan in section 7. First show me the full text with placeholders for the pictures, and nothing else. Use only
+the numbers in section 5, and keep every command that works today.
+```
+
+### Done when
+
+- Someone who has never heard of the project reads it for one minute, closes it, and can say what Antibody does and why it matters. Ask two people.
+- They tried the game without being told to.
+- Every command was copied from the page into a fresh folder and worked. This is step 2 as well, so do them together.
+- Every link was clicked, in a private window.
+- Every measured number is in section 5, every score in the game came from the model, and nothing from the "do not say" list is on the page.
+- Nothing the old README explained is lost.
+
+---
+
+## 8. Good to know
 
 - **If the host is down during judging,** the site still works: the tours, the Arms Race, the Lab and the Open range need no server. Only the rooms and the live desk do.
 - **Render's free server sleeps** after 15 minutes without visitors and takes about a minute to wake. The page wakes it while the opening plays.
