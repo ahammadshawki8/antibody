@@ -1,6 +1,6 @@
 # Handoff: Phase 5, finalize, video, submission
 
-From Ahnaf to Shawki, 2026-12-30. It describes the branch `phase-4b` as committed with this file.
+From Ahnaf to Shawki, 2026-12-30. It describes `main` as pushed with this file. The branch `phase-4b` is merged and gone.
 
 The model is trained, public and on guard. The app was played from start to end with it. What is left is yours: the last checks, the proof on Meko, the video, the deck, the documentation and the submission. Ahnaf puts the site online.
 
@@ -56,11 +56,11 @@ None needs a key. The model needs no setup: the first start fetches it from Hugg
 
 | Ahnaf | Shawki |
 |---|---|
-| Render, Vercel, the uptime check (Plan.md section 10) | Make the repository public. It is yours, and hosting and every install wait for it |
+| Render, Vercel, the uptime check (Plan.md section 10) | The last checks and fixes, and the frozen numbers (section 6) |
 | The two public pages on Hugging Face | Meko: screenshots, the public share of the antibody pack |
 | Red or blue in the two-player scene of the video | The video, the deck, `docs/`, the README, HackerEarth |
 
-**Before you make it public:** on 2026-12-30 a script read every file and commit in the git history, looking for Meko, Hugging Face, Claude, Kaggle, GitHub and AWS keys, private keys and database passwords. It found none, and `.env` was never committed. Run a scan again if anything was added since.
+**The repository is public since 2026-12-30,** so whatever you push is seen by everyone at once. Before that, a script read every file and commit in the git history, looking for Meko, Hugging Face, Claude, Kaggle, GitHub and AWS keys, private keys and database passwords. It found none, and `.env` was never committed.
 
 Ahnaf already has the Meko key and the datapack ids for the hosted front desk. Only the `antibody-sandbox` pack is not shared with Ahnaf, and hosting does not need it.
 
@@ -73,7 +73,7 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 - **The Arms Race asks a new question:** "When do the lies stop?" The answer is round 13. The old one had no true answer, because the measured race starts at 7%.
 - **The Lab and the Arms Race are built from** `experiments/results/`, so they need no server. The Lab no longer shows mock numbers.
 - **The hosted version** gives each visitor a room of their own, an invite link for a second player, and an address for Claude on the web (`apps/api/antibody_api/hosted.py`).
-- **Installs come from GitHub,** not PyPI. They work once the repository is public.
+- **Installs come from GitHub,** not PyPI. Tried on 2026-12-30 from an empty folder, without a login: it works.
 - **One setting has a new name:** the Claude model for the agents is `ANTIBODY_BRAIN`. `ANTIBODY_MODEL` is now the classifier's folder.
 - Two lines of the Blue tour were recorded again. Nine bugs were fixed; the list is in the top row of the log.
 
@@ -102,9 +102,9 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 
 ## 6. The steps
 
-**Step 1. Bring it to `main` and make the repository public.** Scan once more, then Settings, General, Change visibility. Tell Ahnaf, who deploys right after.
+**Step 1. Done.** The work is on `main` and the repository is public. Ahnaf deploys next. Until the submission, tell each other before a push to `main`.
 
-**Step 2. A clean clone on your computer.** Follow the README only, as a stranger would. Fix what it leaves out.
+**Step 2. A clean clone on your computer.** Follow the README only, as a stranger would. Fix what it leaves out. (On Ahnaf's Mac a fresh copy from GitHub installed, built and passed every check on 2026-12-30. Nobody has followed the README by eye.)
 
 *Done when:* the app runs and all the checks in section 2 pass from a fresh folder.
 

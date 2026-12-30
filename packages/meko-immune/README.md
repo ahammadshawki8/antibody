@@ -53,7 +53,7 @@ memory.on_replay(lambda agent, question, notes: my_agent(question, notes))
 
 **HTTP.** The same calls as JSON: `POST /v1/remember`, `/v1/recall`, `/v1/decided`. Events arrive on the WebSocket `/v1/events`.
 
-**Claude Code.** The plugin starts Antibody itself (it needs [uv](https://docs.astral.sh/uv/)). It adds the tools, `/antibody:status`, `/antibody:heal` and `/antibody:screen`, and a hook that screens notes written straight to Meko. If Antibody cannot answer, those writes wait. Claude Code asks for your Meko key and datapacks; leave them empty to keep the memory on this computer. It installs `meko-immune` straight from GitHub, so it works once the repository is public.
+**Claude Code.** The plugin starts Antibody itself (it needs [uv](https://docs.astral.sh/uv/)). It adds the tools, `/antibody:status`, `/antibody:heal` and `/antibody:screen`, and a hook that screens notes written straight to Meko. If Antibody cannot answer, those writes wait. Claude Code asks for your Meko key and datapacks; leave them empty to keep the memory on this computer. It installs `meko-immune` straight from GitHub.
 
 ```
 /plugin marketplace add ahammadshawki8/antibody
