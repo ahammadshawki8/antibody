@@ -2,7 +2,7 @@
 
 From Ahnaf to Shawki, 2026-12-30. It describes `main` as pushed with this file. The branch `phase-4b` is merged and gone.
 
-The model is trained, public and on guard. The app was played from start to end with it. What is left is yours: the last checks, the proof on Meko, the video, the deck, the documentation and the submission. Ahnaf puts the site online.
+The model is trained, public and on guard. The app was played from start to end with it. The site is online: **https://antibody-hive.vercel.app**. What is left is yours: the last checks, the proof on Meko, the video, the deck, the documentation and the submission.
 
 `Plan.md` stays the single source of truth, and wins where the two disagree. Delete this file when the submission is in.
 
@@ -56,7 +56,7 @@ None needs a key. The model needs no setup: the first start fetches it from Hugg
 
 | Ahnaf | Shawki |
 |---|---|
-| Render, Vercel, the uptime check (Plan.md section 10) | The last checks and fixes, and the frozen numbers (section 6) |
+| The site: Render, Vercel and the uptime check (online since 2026-12-30), and publishing new versions of it | The last checks and fixes, and the frozen numbers (section 6) |
 | The two public pages on Hugging Face | Meko: screenshots, the public share of the antibody pack |
 | Red or blue in the two-player scene of the video | The video, the deck, `docs/`, the README, HackerEarth |
 
@@ -102,7 +102,7 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 
 ## 6. The steps
 
-**Step 1. Done.** The work is on `main` and the repository is public. Ahnaf deploys next. Until the submission, tell each other before a push to `main`.
+**Step 1. Done.** The work is on `main` and the repository is public. The site is online. **A push to `main` does not update it:** tell Ahnaf, who publishes the new version.
 
 **Step 2. A clean clone on your computer.** Follow the README only, as a stranger would. Fix what it leaves out. (On Ahnaf's Mac a fresh copy from GitHub installed, built and passed every check on 2026-12-30. Nobody has followed the README by eye.)
 
@@ -139,7 +139,7 @@ If you change one, record it again with `scripts/voice/make_voice.py`. Its first
 
 **Step 9. The documentation,** in `docs/`, which is empty today: the architecture, a map of where each part of Meko is used, and the metrics with their method. The material is in `Plan.md` sections 8, 9, 13 and the log. How the notes were made, and how the test was locked, is in the log of 28 to 30 December and in the first lines of each script in `ml/`.
 
-**Step 10. The deck and the README.** The README needs the pitch, the live link, the video and the two Hugging Face links.
+**Step 10. The deck and the README.** The README has the pitch, the live link and the two Hugging Face links. It still needs the video.
 
 **Step 11. Submit.** Go through `Plan.md` section 12 line by line. Choose Challenge 2, use the name "Team antibody", press Publish Now, then open the page in a private window and try every link.
 
@@ -151,6 +151,8 @@ If you change one, record it again with `scripts/voice/make_voice.py`. Its first
 
 - **If the host is down during judging,** the site still works: the tours, the Arms Race, the Lab and the Open range need no server. Only the rooms and the live desk do.
 - **Render's free server sleeps** after 15 minutes without visitors and takes about a minute to wake. The page wakes it while the opening plays.
-- **The hosted server was tested on a Mac held to Render's limits** (327 MB of 512 MB with 8 rooms), not on Render itself.
+- **The server is live** at `https://antibody-qfjo.onrender.com`, on Ahnaf's Render account and Ahnaf's Meko key. On 2026-12-30 the whole game was played in two rooms at once there, from the lie to the cure, and a client saved and searched through a room's address.
+- **A Meko key finds only the notes it saved itself.** `memory_search` never returns a teammate's notes, though the list shows them. So the server on Ahnaf's key did not find the fixes you saved on 26 December, and worked them out again. For the video and the screenshots, use one key from start to end.
+- **On live Meko a ticket takes the desk 20 seconds to a minute.** In a room it takes 4 seconds, and a lie comes back in a reply after about 40.
 - **The front desk spends at most 12 tickets a day on Meko** (`ANTIBODY_MEKO_TICKETS`), and only while someone watches.
 - **The 16 notes Ahnaf wrote by hand are public,** with Ahnaf's yes.

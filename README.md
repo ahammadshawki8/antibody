@@ -4,6 +4,8 @@
 
 Shared memory lets AI agents learn together, and lets one poisoned memory infect them all. Antibody traces it, recalls it and makes every agent immune.
 
+**Try it: [antibody-hive.vercel.app](https://antibody-hive.vercel.app).** No install and no account. Take a guided tour, or choose **Your system** and open a room to play attack against defense with a friend.
+
 Built for ContextCon: Remember Everything (YugabyteDB, Challenge 2: Never Solve It Twice) on [Meko](https://mekodata.ai), the context layer for multi-agent systems.
 
 ## What it does
