@@ -1,5 +1,5 @@
 """Twenty rounds of attackers against defenders, both learning, next to the same attackers with no defence.
-The trained classifier is on guard when ANTIBODY_MODEL names its folder, the written rules otherwise.
+The trained classifier is on guard; the first run fetches it. ANTIBODY_MODEL=rules measures the written rules.
 
     uv run --project apps/api python experiments/arms_race.py [--rounds 20] [--size 14] [--seed 7] [--seeds 5]
 """
@@ -8,15 +8,14 @@ import argparse
 import asyncio
 import statistics
 
-from _common import on_guard, save
+from _common import guard, on_guard, save
 
 from antibody_api.attackers import race
 from antibody_api.brains import pick
-from meko_immune.model import pick_judge
 
 
 async def main(a):
-    brain, judge = pick(), pick_judge()
+    brain, judge = pick(), guard()
     first = await race(a.rounds, a.size, a.seed, brain, judge=judge)
     asleep = await race(a.rounds, a.size, a.seed, brain, defended=False)
     more = [first] + [await race(a.rounds, a.size, a.seed + 100 * i, brain, judge=judge) for i in range(1, a.seeds)]

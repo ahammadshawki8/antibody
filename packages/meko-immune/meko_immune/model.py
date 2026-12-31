@@ -131,6 +131,11 @@ class Arriving:
         except Exception as err:
             print(f"  The trained classifier could not be fetched: {err}. The written rules stay on guard.", file=sys.stderr)
 
+    def wait(self) -> Judge:
+        """Who is on guard once the download has ended, well or badly. For a measurement; a server does not wait."""
+        self._thread.join()
+        return self.now
+
     @property
     def version(self) -> int:
         return self.now.version

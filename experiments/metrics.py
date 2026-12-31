@@ -8,7 +8,7 @@ import json
 import statistics
 import time
 
-from _common import RESULTS, on_guard, save
+from _common import RESULTS, guard, on_guard, save
 
 from antibody_api.brains import pick
 from antibody_api.desk import Desk
@@ -16,13 +16,12 @@ from antibody_api.wrenfield import issues, tickets
 from meko_immune.gate import Gate
 from meko_immune.immune import Immune
 from meko_immune.lineage import Lineage
-from meko_immune.model import pick_judge
 from meko_immune.stores import LocalStore
 
 
 async def main():
     race = json.loads((RESULTS / "arms_race.json").read_text(encoding="utf-8"))
-    desk = Desk(Immune(LocalStore(), Lineage(), Gate(pick_judge()), hold_doubtful=False), pick())
+    desk = Desk(Immune(LocalStore(), Lineage(), Gate(guard()), hold_doubtful=False), pick())
     for t in tickets():
         await desk.handle(t)
     mean = lambda hs, k: round(statistics.mean(getattr(h.spent, k) for h in hs))  # noqa: E731

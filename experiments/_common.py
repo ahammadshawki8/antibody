@@ -1,6 +1,7 @@
 """Shared by the experiments: every result says how, when and with what it was made."""
 
 import json
+import os
 import platform
 import sys
 from datetime import datetime, timezone
@@ -8,6 +9,19 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
+
+
+def guard():
+    """The judge to measure with. A server may begin on the written rules while the classifier is on its way; a
+    measurement waits for it, and stops when it does not come, so the rules' numbers never pass for the classifier's."""
+    from meko_immune.gate import RuleJudge
+    from meko_immune.model import Arriving, pick_judge
+
+    judge = pick_judge()
+    judge = judge.wait() if isinstance(judge, Arriving) else judge
+    if isinstance(judge, RuleJudge) and os.environ.get("ANTIBODY_MODEL") != "rules":
+        raise SystemExit("Nothing was measured: the trained classifier is not here. ANTIBODY_MODEL=rules measures the written rules instead.")
+    return judge
 
 
 def on_guard(judge) -> str:

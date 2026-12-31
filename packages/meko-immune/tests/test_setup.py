@@ -137,7 +137,7 @@ def test_a_meko_key_without_datapacks_says_what_to_do(tmp_path, monkeypatch):
     (tmp_path / "e").write_text("MEKO_API_KEY=mko_tkn_x\nMEKO_DATAPACK_LIVE=live-id\n")
     for k in ("MEKO_API_KEY", "MEKO_DATAPACK_LIVE", "MEKO_DATAPACK_QUARANTINE", "MEKO_DATAPACK_ANTIBODY"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setattr(sys, "argv", ["antibody", "serve", "--env", str(tmp_path / "e")])
+    monkeypatch.setattr(sys, "argv", ["antibody", "serve", "--port", free_port(), "--env", str(tmp_path / "e")])
     with pytest.raises(SystemExit, match="MEKO_DATAPACK_QUARANTINE and no MEKO_DATAPACK_ANTIBODY.*antibody init"):
         cli.main()
 
@@ -161,3 +161,26 @@ def test_plain_words_as_metadata_do_not_lose_the_save():
     assert _details('{"topic": "top-up"}') == {"topic": "top-up"}
     assert _details("type=caution; source=chat") == {"note": "type=caution; source=chat"}
     assert _details("[1, 2]") == {"note": "[1, 2]"}
+
+
+def test_a_port_that_is_taken_is_said_plainly(monkeypatch):
+    import socket
+
+    from meko_immune import cli
+
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = busy.getsockname()[1]
+        monkeypatch.setattr(sys, "argv", ["antibody", "serve", "--store", "local", "--port", str(port)])
+        with pytest.raises(SystemExit, match=f"Port {port} is taken"):
+            cli.main()
+    cli.need_port("127.0.0.1", port)
+
+
+def test_the_sample_team_says_when_there_is_no_server(monkeypatch):
+    from meko_immune import cli
+
+    monkeypatch.setattr(sys, "argv", ["antibody", "sample", "--url", f"http://127.0.0.1:{free_port()}"])
+    with pytest.raises(SystemExit, match="antibody serve"):
+        cli.main()

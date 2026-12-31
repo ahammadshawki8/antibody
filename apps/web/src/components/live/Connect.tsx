@@ -28,7 +28,7 @@ const WAYS: Way[] = [
     id: "desktop",
     name: ROOMS_URL ? "Claude Code" : "Claude Desktop",
     line: ROOMS_URL ? "The plugin starts Antibody by itself, so step 1 is not needed. Type these two in Claude Code." : "Makes dist/antibody.mcpb. Open that file to install it.",
-    code: ROOMS_URL ? PLUGIN : "python scripts/build_desktop.py",
+    code: ROOMS_URL ? PLUGIN : "uv run python scripts/build_desktop.py",
   },
   {
     id: "python",

@@ -12,7 +12,7 @@ import os
 import time
 from pathlib import Path
 
-from meko_immune.cli import HOME, load_env
+from meko_immune.cli import HOME, load_env, need_port
 from meko_immune.gate import Gate
 from meko_immune.immune import Immune
 from meko_immune.lineage import Lineage
@@ -44,6 +44,7 @@ def serve(a: argparse.Namespace) -> None:
 
     from .contract import router
 
+    need_port(a.host, a.port)
     immune = make(a.store, a.data)
     desk = Desk(immune)
     guard = os.environ.get("ANTIBODY_KEY")
@@ -73,6 +74,7 @@ def host(a: argparse.Namespace) -> None:
     from .contract import router
     from .hosted import Rooms, doors, under
 
+    need_port(a.host, a.port)
     load_env(None)
     names = lambda key: [x.strip().rstrip("/") for x in os.environ.get(key, "").split(",") if x.strip()]  # noqa: E731
     meko, tickets_a_day = bool(os.environ.get("MEKO_API_KEY")), int(os.environ.get("ANTIBODY_MEKO_TICKETS") or 12)

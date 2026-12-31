@@ -43,7 +43,7 @@ You need Node 20.9 or newer, Python 3.12, [uv](https://docs.astral.sh/uv/) and C
 ```
 npm ci
 npm run typecheck && npm run lint && npm run build
-uv run --project packages/meko-immune pytest packages/meko-immune     # 83 pass
+uv run --project packages/meko-immune pytest packages/meko-immune     # 86 pass
 uv run --project apps/api pytest apps/api                             # 46 pass
 uv run --project ml pytest ml                                         # 28 pass
 ```
@@ -111,13 +111,11 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 
 **Step 1. Done.** The work is on `main` and the repository is public. The site is online. **A push to `main` does not update it:** tell Ahnaf, who publishes the new version.
 
-**Step 2. A clean clone on your computer.** Follow the README only, as a stranger would. Fix what it leaves out. (On Ahnaf's Mac a fresh copy from GitHub installed, built and passed every check on 2026-12-30. Nobody has followed the README by eye.)
-
-*Done when:* the app runs and all the checks in section 2 pass from a fresh folder.
+**Step 2. Done** (2026-12-31, on Shawki's Windows laptop). A fresh clone with an empty home folder, following the README only: it installs, builds, passes every check in section 2, and plays the whole game in two windows, from the lie to the cure. The README now starts with the clone and says which terminals to open. What was broken is in the top row of the log in `Plan.md`. Not tried: `docker build` on this laptop (Render builds from the same file).
 
 **Step 3. Done.** The first time against repeat is measured with a real model as the agents (Ahnaf, 2026-12-30; section 5, the rows of `agents.py`). The Desk's "First time vs repeat" shows it, with the cost without shared memory and the share of right answers under it. For the video, the app crash and the ATM code are the clearest: every answer with shared memory was right.
 
-**Step 4. Freeze the numbers.** (`agents.py` needs no new run: its runs are saved, and the script only scores them.) All three were run again on 2026-12-30 on Shawki's Windows laptop, with the final gate and `ANTIBODY_MODEL` set to the model's folder. Run `arms_race.py`, `metrics.py` and `consolidation.py` in `experiments/` again only if the gate or the model changes, and then `scripts/voice/make_voice.py` too, because the Blue tour says the round. Build the web app again afterwards, because the results are built into it.
+**Step 4. Freeze the numbers.** (`agents.py` needs no new run: its runs are saved, and the script only scores them.) All three were run again on 2026-12-30 on Shawki's Windows laptop, with the final gate. On 2026-12-31 a fresh clone gave the same numbers again, except for the times. The scripts now fetch the model and wait for it by themselves, so no setting is needed. Run `arms_race.py`, `metrics.py` and `consolidation.py` in `experiments/` again only if the gate or the model changes, and then `scripts/voice/make_voice.py` too, because the Blue tour says the round. Build the web app again afterwards, because the results are built into it.
 
 **Step 5. Prove it on Meko** (30% of the score).
 - One full outbreak on live Meko, once. It has not been run there since the model came in.

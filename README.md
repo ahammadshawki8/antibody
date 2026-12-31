@@ -35,33 +35,42 @@ docs/                  documentation and diagrams
 Dockerfile, render.yaml  the hosted server, with a room for every visitor
 ```
 
-## Use it with your own agents
-Two commands put Antibody between your agents and their shared memory, on Meko or on a memory in your computer:
+## Run it on your computer
+You need [Node.js](https://nodejs.org) 20.9 or newer and [uv](https://docs.astral.sh/uv/), which fetches Python by itself. No keys and no account.
 ```
-uv run --project packages/meko-immune antibody serve
+git clone https://github.com/ahammadshawki8/antibody.git
+cd antibody
+npm install
+npm run dev            # http://localhost:3000
+```
+That is enough for the guided tours. To play for real, open two more terminals in the same folder:
+```
+uv run --project packages/meko-immune antibody serve     # stands between the agents and their memory
+uv run --project packages/meko-immune antibody sample    # a small team of agents at work
+```
+Choose **Your system** and press Connect. Open the page in a second window and two people can play at once, one attacking and one defending. The memory stays on your computer. The first start fetches the classifier (153 MB, once); the written rules stand guard until it is there.
+
+## Use it with your own agents
+Leave out the sample team and point your own agents at the server, for example Claude Code:
+```
 claude mcp add --transport http antibody http://localhost:8787/mcp
 ```
-Then open `http://localhost:3000`, choose **Your system** and press Connect. Open it in a second window and two people can play at once, one attacking and one defending. Python, HTTP and the Claude Code plugin are covered in [packages/meko-immune](packages/meko-immune/README.md).
+With a Meko key, `antibody serve` guards your Meko datapack instead of a memory on your computer (see [Meko](#meko)). Python, HTTP and the Claude Code plugin are covered in [packages/meko-immune](packages/meko-immune/README.md).
 
 In Claude Code, the plugin installs with:
 ```
 /plugin marketplace add ahammadshawki8/antibody
 /plugin install antibody@antibody
 ```
-For Claude Desktop, `python scripts/build_desktop.py` makes `dist/antibody.mcpb`, which installs with a double click.
+For Claude Desktop, `uv run python scripts/build_desktop.py` makes `dist/antibody.mcpb`, which installs with a double click.
 
-## Setup
+## The other parts
 
-### Frontend (the guided story needs no keys)
-Requires Node.js 20.9 or newer.
-```
-npm install
-npm run dev            # http://localhost:3000
-```
-Other scripts from the repo root: `npm run build`, `npm run typecheck`, `npm run contracts:schema` (writes JSON Schema to `packages/contracts/schema/`), `npm run story -w @antibody/contracts` (validates and prints the mock demo story).
+### Web app
+From the repo root: `npm run build`, `npm run typecheck`, `npm run contracts:schema` (writes JSON Schema to `packages/contracts/schema/`), `npm run story -w @antibody/contracts` (validates and prints the mock demo story).
 
-### Backend
-Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
+### The Wrenfield desk
+It opens on the same port as `antibody serve`, so stop that one first.
 ```
 uv run --project apps/api antibody-api serve --shift                 # the Wrenfield desk at work, on a local memory
 uv run --project apps/api antibody-api serve --shift --store meko    # the same desk on Meko
@@ -73,14 +82,14 @@ NEXT_PUBLIC_API_URL=http://localhost:8787
 ```
 The guided tours are a written story and stay the same in both modes. The Arms Race, the Lab and the Desk's "First time vs repeat" always show the measured results in `experiments/results/`.
 
-The server for the open internet gives every visitor a room of their own (`apps/api/antibody_api/hosted.py`). To try it here, add `NEXT_PUBLIC_ROOMS=1` to `.env.local` and run:
+The server for the open internet gives every visitor a room of their own (`apps/api/antibody_api/hosted.py`). To try it here, stop the desk, add `NEXT_PUBLIC_ROOMS=1` to `.env.local` and run:
 ```
 uv run --project apps/api antibody-api host
 ```
 or build it as it is hosted: `docker build -t antibody-host .` The steps to deploy it are in [Plan.md](Plan.md), section 10.
 
 ### Experiments
-Every script saves its result, seed and date in `experiments/results/`.
+Every script saves its result, seed and date in `experiments/results/`, over the published one. The first run fetches the classifier (153 MB, once). Times are those of your own computer. Run them in this order:
 ```
 uv run --project apps/api python experiments/arms_race.py       # attack success over 20 rounds, with and without Antibody
 uv run --project apps/api python experiments/agents.py          # first time against repeat, with real agents: scores the saved runs
@@ -93,12 +102,13 @@ In `agents.py` an open model (Gemma 4 12B) works every ticket out by itself. The
 ```
 uv run --project packages/meko-immune pytest packages/meko-immune
 uv run --project apps/api pytest apps/api
+uv run --project ml pytest ml
 npm run typecheck && npm run lint
 ```
 
 ### Meko
 1. Copy `.env.example` to `.env` and add a Meko personal access token (`mko_tkn_...`) as `MEKO_API_KEY`.
-2. Create the datapacks: `python scripts/setup_meko.py` (add `--share email@example.com` to invite a teammate as maintainer). Only the datapack owner runs this; teammates copy the datapack IDs instead, so no duplicate datapacks are created.
+2. Create the datapacks: `uv run python scripts/setup_meko.py` (add `--share email@example.com` to invite a teammate as maintainer). Only the datapack owner runs this; teammates copy the datapack IDs instead, so no duplicate datapacks are created.
 
 Guarding a Meko datapack of your own instead? `uv run --project packages/meko-immune antibody init` finds what is missing, asks before it makes anything, and writes `.env`.
 

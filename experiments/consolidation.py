@@ -6,7 +6,7 @@
 import asyncio
 import random
 
-from _common import on_guard, save
+from _common import guard, on_guard, save
 
 from antibody_api.brains import RuleBrain
 from antibody_api.desk import Desk
@@ -15,7 +15,6 @@ from antibody_api.wrenfield import AGENTS, issues, tickets
 from meko_immune.gate import Gate
 from meko_immune.immune import Immune
 from meko_immune.lineage import Lineage
-from meko_immune.model import pick_judge
 from meko_immune.stores import LocalStore
 
 
@@ -32,7 +31,7 @@ async def answers(desk: Desk) -> tuple[int, int]:
 
 async def main(seed=7):
     rng = random.Random(seed)
-    desk = Desk(Immune(LocalStore(), Lineage(), Gate(pick_judge()), hold_doubtful=False), RuleBrain())
+    desk = Desk(Immune(LocalStore(), Lineage(), Gate(guard()), hold_doubtful=False), RuleBrain())
     for k in issues().values():
         for lead in rng.sample(["", "Confirmed again. ", "Same as before. ", "Noted by a second agent. "], 3):
             await desk.immune.remember(rng.choice(AGENTS)[0], f"{lead}{k.title}. Fix: {k.fix}")

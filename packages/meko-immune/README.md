@@ -34,7 +34,7 @@ claude mcp add --transport http antibody http://localhost:8787/mcp
 
 For a client that starts its servers itself, use the command `antibody desktop`. It starts the server too, guards from the first note, and joins an Antibody that is running already. `antibody mcp` only connects to one that is running. An app that supports MCP Apps shows a trace as a card, with the button that approves the cure on it. Sealing a memory and sharing a cure ask the person first, where the app can ask.
 
-**Claude Desktop.** `python scripts/build_desktop.py` makes `dist/antibody.mcpb`. Open it, and add your Meko key and datapack ids, or leave them empty to try it on a local memory.
+**Claude Desktop.** `uv run python scripts/build_desktop.py` makes `dist/antibody.mcpb`. Open it, and add your Meko key and datapack ids, or leave them empty to try it on a local memory.
 
 **Python.**
 

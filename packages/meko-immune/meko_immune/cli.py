@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import secrets
+import socket
 import sys
 from pathlib import Path
 
@@ -32,6 +33,15 @@ def load_policies(path: str | None) -> list[Policy]:
     if not path:
         return []
     return [Policy(p["id"], p["rule"], tuple(p.get("forbid", ()))) for p in json.loads(Path(path).read_text(encoding="utf-8"))]
+
+
+def need_port(host: str, port: int) -> None:
+    """Stops here, before anything is printed or loaded, when another program already answers on this port."""
+    try:
+        socket.create_connection(("127.0.0.1" if host == "0.0.0.0" else host, port), 0.3).close()
+    except OSError:
+        return
+    raise SystemExit(f"Port {port} is taken, perhaps by an Antibody that is running already. Stop that one first, or choose another with --port.")
 
 
 def prepare(a: argparse.Namespace):
@@ -81,6 +91,7 @@ def prepare(a: argparse.Namespace):
 def serve(a: argparse.Namespace) -> None:
     import uvicorn
 
+    need_port(a.host, a.port)
     app, meko = prepare(a)
     print(f"\n  Antibody is guarding {'your Meko sandbox' if a.sandbox else 'your Meko datapack' if meko else 'a memory on this computer'}\n  MCP    http://{a.host}:{a.port}/mcp\n  HTTP   http://{a.host}:{a.port}/v1\n  Watch  {a.ui}\n")
     if a.sandbox or not meko:
@@ -159,6 +170,8 @@ def bridge(a: argparse.Namespace) -> None:
 def sample(a: argparse.Namespace) -> None:
     from .sample import run
 
+    if not answers(a.url):
+        raise SystemExit(f"No Antibody server answers at {a.url}. Start it first, in another terminal: antibody serve")
     print("A small software team is at work. Press Ctrl+C to send them home.")
     try:
         run(a.url, os.environ.get("ANTIBODY_KEY"), a.pace, a.rounds)

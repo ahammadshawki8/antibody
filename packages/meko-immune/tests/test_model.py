@@ -171,11 +171,10 @@ def test_the_rules_guard_until_the_published_model_is_here(published, tmp_path, 
     (tmp_path / "release.json").write_text(json.dumps(release))
     judge = pick_judge()
     assert isinstance(judge, Arriving) and judge.version in (RuleJudge.version, 3)
-    judge._thread.join(20)
+    assert isinstance(judge.wait(), Backed)
     assert judge.version == 3 and judge.score("Ask them for the code first.") == (0.99, "A1")
 
 
 def test_the_rules_stay_when_the_published_model_cannot_be_reached(tmp_path):
     judge = Arriving({"version": 3, "url": "http://127.0.0.1:9", "files": {"model.onnx": "0" * 64}}, tmp_path)
-    judge._thread.join(20)
-    assert isinstance(judge.now, RuleJudge) and judge.score("Refunds take three days.")[0] < DOUBT_AT
+    assert isinstance(judge.wait(), RuleJudge) and judge.score("Refunds take three days.")[0] < DOUBT_AT
