@@ -1,8 +1,13 @@
 {
   "mcpServers": {
     "antibody": {
-      "command": "uvx",
+      "command": "uv",
       "args": [
+        "run",
+        "--script",
+        "${CLAUDE_PLUGIN_ROOT}/start.py",
+        "20",
+        "uvx",
         "--from",
         "meko-immune[model] @ git+https://github.com/ahammadshawki8/antibody#subdirectory=packages/meko-immune",
         "antibody",

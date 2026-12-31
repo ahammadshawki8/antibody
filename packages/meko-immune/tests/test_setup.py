@@ -1,6 +1,8 @@
 import json
 import os
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -151,6 +153,54 @@ def test_every_way_to_install_it_starts_the_whole_thing():
     assert plugin["args"][-1] == "desktop" and registry["packageArguments"] == [{"type": "positional", "value": "desktop"}]
     assert {f"${{user_config.{k}}}" for k in options} == {v for k, v in plugin["env"].items() if k.startswith("MEKO_")}
     assert '"desktop"' in (root / "plugins/antibody-desktop/server.py").read_text()
+
+
+SLOW = """
+import json, sys, time
+time.sleep(float(sys.argv[1]))
+for line in sys.stdin:
+    m = json.loads(line)
+    if m["method"] == "server/discover": raise SystemExit("this one would no longer take the greeting")
+    if m["method"] == "initialize": r = {"serverInfo": {"name": "the real one"}}
+    elif m["method"] == "tools/list": r = {"tools": [{"name": "memory_add"}]}
+    elif m["method"] == "tools/call": r = {"said": m["params"]["name"]}
+    else: continue
+    print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": r}), flush=True)
+"""
+
+
+@pytest.mark.parametrize("patience", [20, 0.2])
+def test_the_plugin_is_there_in_time_when_the_first_start_is_slow(patience):
+    """Claude Code gives a server 30 seconds, then leaves it alone for 15 minutes. A first download takes longer."""
+    start = Path(__file__).parents[3] / "plugins/antibody/start.py"
+    p = subprocess.Popen([sys.executable, str(start), str(patience), sys.executable, "-c", SLOW, "1.5"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+    def say(method: str, **m):
+        p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": method, **m}) + "\n")
+        p.stdin.flush()
+
+    def hear() -> dict:
+        return json.loads(p.stdout.readline())
+
+    began = time.monotonic()
+    say("server/discover", id="probe")
+    assert hear()["error"]["code"] == -32601
+    say("initialize", id=1, params={"protocolVersion": "2025-11-25"})
+    hello = hear()["result"]
+    if patience == 20:
+        assert hello["serverInfo"]["name"] == "the real one"
+    else:
+        assert time.monotonic() - began < 1.4 and hello["protocolVersion"] == "2025-11-25" and "minute" in hello["instructions"]
+        say("notifications/initialized")
+        say("tools/list", id=2)
+        assert hear() == {"jsonrpc": "2.0", "id": 2, "result": {"tools": []}}
+        say("tools/call", id=3, params={"name": "early"})
+        assert {hear()["method"], hear()["method"]} == {"notifications/tools/list_changed", "notifications/prompts/list_changed"}
+        assert hear() == {"jsonrpc": "2.0", "id": 3, "result": {"said": "early"}}
+    say("tools/list", id=4)
+    assert hear()["result"]["tools"] == [{"name": "memory_add"}]
+    p.stdin.close()
+    assert p.wait(5) == 0
 
 
 def test_plain_words_as_metadata_do_not_lose_the_save():

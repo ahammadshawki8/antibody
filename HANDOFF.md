@@ -43,7 +43,7 @@ You need Node 20.9 or newer, Python 3.12, [uv](https://docs.astral.sh/uv/) and C
 ```
 npm ci
 npm run typecheck && npm run lint && npm run build
-uv run --project packages/meko-immune pytest packages/meko-immune     # 91 pass
+uv run --project packages/meko-immune pytest packages/meko-immune     # 94 pass
 uv run --project apps/api pytest apps/api                             # 49 pass
 uv run --project ml pytest ml                                         # 28 pass
 ```
@@ -128,9 +128,10 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 
 **Step 6. Try what nobody has tried.**
 - `dist/antibody.mcpb` in the real Claude Desktop (`python scripts/build_desktop.py` makes it).
-- The plugin in Claude Code, from the public repository.
+- **Done (2026-12-31): the plugin in Claude Code.** Saving, a blocked lie, `/antibody:heal` with a person's yes, `/antibody:screen`, `/antibody:status`, and the hook against a stand-in for Meko. Three faults found and fixed (Plan, log). Not tried: the plugin with a Meko key in its settings, and a Mac.
+- A cure for a lie that the gate **missed** stops the same or nearly the same words, not every wording. If a judge asks, say so.
 - Claude on the web, with an address made on the hosted page.
-- Safari and Firefox. Phones are readable, not polished: the Hive, Trace and Lab run a little over the edge.
+- Safari and Firefox: left out on purpose. Phones are readable, not polished: the Hive, Trace and Lab run a little over the edge.
 
 **Step 7. Read two lines of the Blue tour again** (`apps/web/src/lib/tours/blue.ts`, the Lab stop), before you film it:
 - "Watch them shrink!" is true but slight: 464, 434, 425, 424 missed.

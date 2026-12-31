@@ -62,6 +62,8 @@ In Claude Code, the plugin installs with:
 /plugin marketplace add ahammadshawki8/antibody
 /plugin install antibody@antibody
 ```
+Then start a new session. The first start downloads its packages and takes about a minute; its tools appear by themselves.
+
 For Claude Desktop, `uv run python scripts/build_desktop.py` makes `dist/antibody.mcpb`, which installs with a double click.
 
 ## The other parts

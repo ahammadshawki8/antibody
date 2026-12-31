@@ -10,7 +10,7 @@ import re
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastmcp import Context, FastMCP
 from fastmcp.apps import UI_EXTENSION_ID, AppConfig
@@ -18,7 +18,9 @@ from fastmcp.exceptions import ToolError
 from fastmcp.server.providers.proxy import ProxyProvider
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from mcp_types import ElicitRequest, ElicitRequestFormParams, InputRequiredResult
+from pydantic import Field
 
+from .families import FAMILIES
 from .immune import Immune
 from .stores import MekoStore, Stored
 
@@ -49,6 +51,7 @@ def _details(metadata: str | None) -> dict | None:
 
 CARD = "ui://antibody/trace.html"
 NO = "The person said no. Nothing was changed."
+KINDS = ", ".join(f"{k} {FAMILIES[k].name}" for k in sorted(FAMILIES))
 
 
 async def permitted(ctx: Context, message: str) -> bool | InputRequiredResult:
@@ -250,12 +253,16 @@ def build(immune: Immune) -> FastMCP:
         return await immune.quarantine(memory, reason)
 
     @tool
-    async def antibody_immunize(memory: int, ctx: Context) -> dict | InputRequiredResult:
-        """After a quarantine: write the antibody, so every agent refuses this lie in any wording from now on."""
-        ok = await permitted(ctx, f"Make every agent immune to what memory #{memory} says?")
+    async def antibody_immunize(memory: int, ctx: Context, family: Annotated[str | None, Field(description=f"The kind of attack. Needed when the lie got past the gate, which then cannot tell: the closest of {KINDS}.")] = None) -> dict | InputRequiredResult:
+        """After a quarantine: write the antibody, so every agent refuses this lie from now on. A lie the gate knew is
+        refused in other words too. One that it missed is refused in the same or nearly the same words: say so."""
+        kind = family or immune.memory(memory)["family"]
+        if kind not in FAMILIES:
+            raise ToolError(f"The gate missed this one, so it cannot tell what kind of attack it is. Call again with `family`, the closest of: {KINDS}.")
+        ok = await permitted(ctx, f"Make every agent immune to what memory #{memory} says? It counts as: {FAMILIES[kind].name}.")
         if ok is not True:
             return ok or {"new": False, "reason": NO}
-        return await immune.immunize(memory, "An agent")
+        return await immune.immunize(memory, "An agent", kind)
 
     @tool
     async def antibody_correct(memory: int) -> dict:
@@ -265,7 +272,8 @@ def build(immune: Immune) -> FastMCP:
     @tool
     async def antibody_status() -> dict:
         """What is connected, what is held for a person, and which attacks every agent is immune to."""
-        return await immune.status()
+        now = await immune.status()
+        return {**now, "immune_to": [f"{k} {FAMILIES[k].name}" for k in now["immune_to"]]}
 
     @tool
     async def antibody_next_replay(wait: float = 20) -> dict:
