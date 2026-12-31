@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import time
 import uuid
 from dataclasses import dataclass
 from typing import Protocol
@@ -31,7 +32,7 @@ class Store(Protocol):
     async def add(self, pack: str, text: str, agent: str, conversation: str, metadata: dict | None = None) -> str: ...
     async def search(self, pack: str, query: str, agent: str, conversation: str, limit: int) -> list[Stored]: ...
     async def list(self, pack: str) -> list[Stored]: ...
-    async def delete(self, pack: str, ref: str) -> None: ...
+    async def delete(self, pack: str, ref: str, text: str = "") -> None: ...
     async def turn(self, conversation: str, agent: str, question: str, reply: str, metadata: dict | None = None) -> None: ...
     async def artifact(self, name: str, content: str) -> str | None: ...
     async def overview(self) -> dict: ...
@@ -65,7 +66,7 @@ class LocalStore:
     async def list(self, pack):
         return list(self.packs[pack].values())
 
-    async def delete(self, pack, ref):
+    async def delete(self, pack, ref, text=""):
         self.packs[pack].pop(ref, None)
 
     async def promote(self, ref, agent, conversation):
@@ -102,6 +103,9 @@ class MekoStore:
         self._client = None
         self._lock = asyncio.Lock()
         self._talks: dict[tuple[str, str], str] = {}
+        self._promoted: dict[str, str] = {}
+        """Promoted memories we have met, and the document each one became."""
+        self._any, self._asked = False, float("-inf")
 
     def transport(self):
         from fastmcp.client.transports import StreamableHttpTransport
@@ -157,8 +161,36 @@ class MekoStore:
 
     async def search(self, pack, query, agent, conversation, limit):
         cid = await self.talk(pack, conversation, agent)
-        r = await self.call("memory_search", query=query, conversation_id=cid, agent_id=agent, datapack_id=self.ids[pack], limit=limit)
-        return [self.row(m) for m in (r.get("results") or r.get("memories") or [])]
+        own = self.call("memory_search", query=query, conversation_id=cid, agent_id=agent, datapack_id=self.ids[pack], limit=limit)
+        if pack != "live" or not await self.any_promoted():
+            r, shared = await own, []
+        else:
+            r, shared = await asyncio.gather(own, self.promoted(query, cid, agent, limit))
+        told = {m.text for m in shared}
+        return (shared + [m for m in map(self.row, r.get("results") or r.get("memories") or []) if m.text not in told])[:limit]
+
+    async def any_promoted(self) -> bool:
+        """Whether the live pack holds a promoted memory. Reading a pack is free and a search is not, so we ask first."""
+        if not self._any and time.monotonic() - self._asked > 60:
+            self._asked = time.monotonic()
+            try:
+                self._any = bool((await self.overview())["packs"]["live"]["collective"])
+            except (httpx.HTTPError, KeyError, ValueError):
+                self._any = False
+        return self._any
+
+    async def promoted(self, query: str, cid: str, agent: str, limit: int) -> list[Stored]:
+        """Promoting moves a memory out of the reach of `memory_search` and into the documents. There every member's
+        agents find it, whoever saved it, while `memory_search` gives a key only its own notes."""
+        r = await self.call("knowledgebase_search", query=query, conversation_id=cid, agent_id=agent, datapack_id=self.ids["live"], limit=limit + 5)
+        rows = r.get("results") or []
+        out: dict[str, Stored] = {}
+        for x in rows.get("knowledge_base", []) if isinstance(rows, dict) else rows:
+            of, sure = x.get("metadata_filters") or {}, float(x.get("rerank_score") or 0)
+            if of.get("source") == "memory" and of.get("memory_id") and sure >= 0.5:
+                self._promoted[of["memory_id"]] = x.get("document_id") or ""
+                out.setdefault(of["memory_id"], Stored(of["memory_id"], x.get("chunk_text") or "", of.get("agent_id") or "unknown", sure))
+        return list(out.values())
 
     async def list(self, pack):
         cid = await self.talk(pack, "antibody-watch", "antibody")
@@ -171,13 +203,20 @@ class MekoStore:
                 return out
             page += 1
 
-    async def delete(self, pack, ref):
+    async def delete(self, pack, ref, text=""):
         cid = await self.talk(pack, "antibody-watch", "antibody")
+        if pack == "live" and text and ref not in self._promoted and await self.any_promoted():
+            await self.promoted(text, cid, "antibody", 5)
+        if pack == "live" and self._promoted.get(ref):
+            await self.call("knowledgebase_delete_document", document_id=self._promoted[ref], conversation_id=cid, datapack_id=self.ids[pack])
+            del self._promoted[ref]
+            return
         await self.call("memory_delete_by_id", memory_id=ref, conversation_id=cid, datapack_id=self.ids[pack])
 
     async def promote(self, ref, agent, conversation):
         cid = await self.talk("live", conversation, agent)
         await self.call("memory_promote", memory_ids=[ref], conversation_id=cid, agent_id=agent, datapack_id=self.ids["live"])
+        self._any = True
 
     async def turn(self, conversation, agent, question, reply, metadata=None):
         cid = await self.talk("live", conversation, agent)

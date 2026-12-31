@@ -367,7 +367,7 @@ class Immune:
             evidence = [f"Saved by {m['agent']}.", f"Shaped {len(reached['replies'])} replies across {len(reached['agents'])} agents."]
             ref = await self.store.add("quarantine", m["text"], "antibody", "antibody-quarantine", {"reason": why, "evidence": evidence, "original_id": m["ref"], "author": m["agent"], "family": family})
             if not m["ref"].startswith("held-"):
-                await self.store.delete("live", m["ref"])
+                await self.store.delete("live", m["ref"], m["text"])
             self._gone.add(m["ref"])
             self.lineage.run("UPDATE memory SET pack = 'quarantine', status = 'quarantined', ref = ?, sealed_by = ?, sealed_at = ? WHERE num = ?", ref, by, self.lineage.now(), num)
         self.emit("quarantine", memoryId=num, reason=why, evidence=evidence)
@@ -586,7 +586,7 @@ class Immune:
         m = self.lineage.row("SELECT * FROM memory WHERE ref = ? AND pack = 'live'", ref)
         if not m or m["status"] in ("held", "blocked", "rejected"):
             return False
-        await self.store.delete("live", ref)
+        await self.store.delete("live", ref, m["text"])
         self._gone.add(ref)
         self.lineage.run("UPDATE memory SET status = 'rejected' WHERE num = ?", m["num"])
         return True

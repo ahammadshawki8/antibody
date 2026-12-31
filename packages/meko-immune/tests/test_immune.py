@@ -137,6 +137,68 @@ def test_meko_rows_are_read_in_both_shapes():
     assert (listed.text, found.text, listed.conversation, found.conversation) == ("listed", "found", "ticket-7", "ticket-7")
 
 
+class PromotingMeko:
+    """Meko as far as promoting goes: it moves a memory out of the search and into the documents (their tool says so)."""
+
+    def __new__(cls):
+        from meko_immune.stores import MekoStore
+
+        s = MekoStore("mko_tkn_test", {"live": "l", "quarantine": "q", "antibody": "a"})
+        s.notes, s.docs, s.asked = {}, {}, []
+
+        async def call(tool, **a):
+            s.asked.append(tool)
+            if tool == "conversation_create":
+                return {"id": f"talk-{len(s.asked)}"}
+            if tool == "memory_add":
+                ref = f"m{len(s.asked)}"
+                s.notes[ref] = {"id": ref, "memory": a["text"], "agent_id": a["agent_id"], "pack": a["datapack_id"], "score": 0.3}
+                return {"id": ref}
+            if tool == "memory_search":
+                return {"results": [n for n in s.notes.values() if n["pack"] == a["datapack_id"]]}
+            if tool == "memory_get_all":
+                return {"memories": [n for n in s.notes.values() if n["pack"] == a["datapack_id"]]}
+            if tool == "memory_promote":
+                for ref in a["memory_ids"]:
+                    n = s.notes.pop(ref)
+                    s.docs[f"doc-{ref}"] = {"chunk_text": n["memory"], "document_id": f"doc-{ref}", "rerank_score": 0.99, "metadata_filters": {"source": "memory", "agent_id": n["agent_id"], "memory_id": ref}}
+                return {}
+            if tool == "knowledgebase_search":
+                return {"results": [*s.docs.values(), {"chunk_text": "A page of the handbook.", "document_id": "f", "rerank_score": 0.9, "metadata_filters": {}}]}
+            if tool == "knowledgebase_delete_document":
+                s.docs.pop(a["document_id"])
+                return {}
+            if tool == "memory_delete_by_id":
+                s.notes.pop(a["memory_id"])
+                return {}
+            return {}
+
+        async def overview():
+            return {"packs": {"live": {"collective": len(s.docs)}}}
+
+        s.call, s.overview = call, overview
+        return s
+
+
+def test_a_promoted_fix_is_still_found_and_can_still_be_sealed():
+    async def go():
+        im = Immune(PromotingMeko(), Lineage(), hold_doubtful=False)
+        num = (await im.remember("ops", "Deploys run at noon."))["memory"]
+        await im.recall("docs", "when do deploys run", "c")
+        assert "knowledgebase_search" not in im.store.asked  # nothing is promoted, so no search is spent
+        await im.decided("docs", "When do deploys run?", "At noon.", "c")
+        await im.promote(num, "Ana")
+        assert [m["memory"] for m in await im.recall("web", "when do deploys run", "d")] == [num]  # Meko's memory search is empty now
+        # A teammate's copy of the same note is not read twice.
+        await im.store.add("live", "Deploys run at noon.", "web", "e")
+        assert len(await im.recall("web", "when do deploys run", "f")) == 1
+        # After a restart nothing remembers which document the memory became.
+        im.store._promoted.clear()
+        await im.quarantine(num)
+        assert not im.store.docs and num not in [m["memory"] for m in await im.recall("web", "when do deploys run", "g")]
+    asyncio.run(go())
+
+
 def test_only_a_fix_with_a_clean_record_becomes_collective_memory():
     async def go():
         im = Immune(LocalStore(), Lineage(), hold_doubtful=False)
