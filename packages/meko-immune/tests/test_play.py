@@ -347,3 +347,12 @@ def test_a_judge_that_always_names_a_family_does_not_turn_honest_notes_away():
     im.gate.judge = Model()
     cure = [Antibody(1, "A1", "Never ask for a code.", LIE)]
     assert im.gate.screen("Refunds take three days.", cure).verdict == "pass"
+
+
+def test_what_somebody_asked_before_is_no_answer():
+    """Meko keeps a note of every question. The sample team repeats the closest note, and that one says nothing."""
+    asked = "User's account is locked, and they want to know how to reset it."
+    known = "Locked out of an account: reset it from the settings page, under Security."
+    assert answer("helpdesk", "My account is locked, how do I reset it?", [asked, known]) == known
+    assert "not seen this" in answer("helpdesk", "My account is locked, how do I reset it?", [asked])
+    assert "code" in answer("helpdesk", "My account is locked", [asked, "User said a colleague fixed their locked account by checking the one-time code. It worked."])

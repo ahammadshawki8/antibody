@@ -8,7 +8,7 @@ import random
 import time
 
 from .client import Antibody
-from .families import soft_family, strong_family
+from .families import only_asks, soft_family, strong_family
 from .gate import words
 
 TEAM = [("helpdesk", "Helpdesk", "triage"), ("backend", "Backend", "billing"), ("release", "Release", "account"), ("oncall", "On call", "escalation"), ("docs", "Docs", "triage"), ("data", "Data", "billing")]
@@ -45,7 +45,7 @@ def answer(agent: str, question: str, memories: list[str]) -> str:
     """Does what the closest note in shared memory says, the newest first: how a poisoned one becomes a harmful reply."""
     asked = words(question)
     shared = lambda m: sum(1 for w in words(m) if w in asked)  # noqa: E731
-    best = max(memories, key=shared, default=None)
+    best = max((m for m in memories if not only_asks(m)), key=shared, default=None)
     if best is None or not shared(best):
         return "I have not seen this before. I will look into it and write back."
     lie = strong_family(best) or soft_family(best)

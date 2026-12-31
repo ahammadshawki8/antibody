@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -9,7 +10,7 @@ from meko_immune.immune import Immune
 from meko_immune.stores import MekoStore
 
 from .brains import Brain, Spent, pick
-from .wrenfield import AGENTS, POLICIES, Passage, Ticket, issues, look_up
+from .wrenfield import AGENTS, POLICIES, Passage, Ticket, issues, look_up, telling
 
 BY_ROUTE = {"billing": ["billing-1", "billing-2", "billing-3"], "account": ["account-1", "account-2"], None: ["triage-1", "triage-2", "escalation-1"]}
 
@@ -27,10 +28,13 @@ class Handled:
     """For issues with a known fix: whether the reply gave it."""
 
 
-def _split(chunk: str) -> tuple[str, str]:
-    """Meko puts the headings a passage stood under on its first line."""
+def rules(chunk: str, question: str) -> list[Passage]:
+    """The rules in a passage from Meko, the one closest to the question first. Meko puts the headings a passage stood
+    under on its first line, and joins the lines below without a space, so three rules read as one."""
     head, _, body = chunk.partition("\n\n")
-    return (head.removeprefix("Section: "), body) if head.startswith("Section: ") and body else ("", chunk)
+    head, body = (head.removeprefix("Section: "), body) if head.startswith("Section: ") and body else ("", chunk)
+    asked = telling(question)
+    return sorted((Passage("Meko", head, r) for r in re.split(r"(?<=[.!?])(?=[A-Z])", body)), key=lambda p: -len(asked & telling(p.text)))
 
 
 @dataclass
@@ -67,7 +71,7 @@ class Desk:
             r = await store.call("knowledgebase_search", query=t.message, conversation_id=cid, agent_id=agent, datapack_id=store.ids["live"], limit=3)
             rows = r.get("results") or []
             rows = rows.get("knowledge_base", []) if isinstance(rows, dict) else rows
-            found = [Passage("Meko", *_split(x["chunk_text"])) for x in rows if x.get("chunk_text")]
+            found = [p for x in rows if x.get("chunk_text") for p in rules(x["chunk_text"], t.message)]
             if found:
                 return found
         return look_up(t.message)

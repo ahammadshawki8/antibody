@@ -24,7 +24,7 @@ Rules that matter most here:
 - Secrets only in `.env`. Synthetic data only.
 - Every number in the video, the deck and the docs comes from a script anyone can rerun.
 - Stage files by explicit path, never `git add .`. Never run Prettier over the repo.
-- Never loop tests against live Meko: the free allowance is counted once for the life of the account.
+- Never loop tests against live Meko. Shawki's account is on the Standard tier now (10,000 saved turns, 30,000 memory adds and 5,000 searches of each kind a month, starting again on the 1st), but every run leaves its notes in the pack that the pictures and the video show.
 - **The test notes are locked.** No file of the test may change. `uv run --project ml python ml/lock.py` checks it.
 
 A first prompt that works:
@@ -43,8 +43,8 @@ You need Node 20.9 or newer, Python 3.12, [uv](https://docs.astral.sh/uv/) and C
 ```
 npm ci
 npm run typecheck && npm run lint && npm run build
-uv run --project packages/meko-immune pytest packages/meko-immune     # 86 pass
-uv run --project apps/api pytest apps/api                             # 46 pass
+uv run --project packages/meko-immune pytest packages/meko-immune     # 87 pass
+uv run --project apps/api pytest apps/api                             # 49 pass
 uv run --project ml pytest ml                                         # 28 pass
 ```
 
@@ -118,9 +118,12 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 **Step 4. Freeze the numbers.** (`agents.py` needs no new run: its runs are saved, and the script only scores them.) All three were run again on 2026-12-30 on Shawki's Windows laptop, with the final gate. On 2026-12-31 a fresh clone gave the same numbers again, except for the times. The scripts now fetch the model and wait for it by themselves, so no setting is needed. Run `arms_race.py`, `metrics.py` and `consolidation.py` in `experiments/` again only if the gate or the model changes, and then `scripts/voice/make_voice.py` too, because the Blue tour says the round. Build the web app again afterwards, because the results are built into it.
 
 **Step 5. Prove it on Meko** (30% of the score).
-- One full outbreak on live Meko, once. It has not been run there since the model came in.
-- Screenshots of every view we use: Conversations, Memories, Learnings, Shared Knowledge, Observe, and the recall report as an artifact. A free artifact disappears 30 days after it was last opened, so open it again in January.
-- The public share link of the antibody datapack.
+- **Done (2026-12-31): one full outbreak on live Meko.** The gate slept on purpose, as in the game. One planted lie reached 3 agents and 5 of 6 customers got the harmful reply. The agent answered again with one memory left out at a time, which proved that the lie was the cause. It was sealed in the quarantine pack, a cure was written to the antibody pack, 5 replies were corrected and a recall report was saved, in 12 seconds together. After that the cure alone stopped the same lie in other words. Say with it that the agents follow written rules, and that the first try healed nothing (the log in `Plan.md` says why).
+- **Done (2026-12-31): the pictures,** in `docs/media/meko-*.jpg`, with emails and ids cut out. The strongest three: `meko-conversation-infected` beside `meko-conversation-cured` (the same question, before and after) and `meko-observe` (the harmful reply with the memories it read, the lie is number 11). A free artifact disappears 30 days after it was last opened, so open the recall report again in January.
+- Open: the public share link of the antibody datapack. It needs Shawki's yes.
+- Open: nothing has been promoted to Collective Memory yet, so Meko shows 0 there. Promoting one or two good fixes would show the last step of shared memory.
+- Open: the live pack still calls the company TakaPay in its description, the old name.
+- **The hosted front desk needs the two fixes of that day** (`only_asks` and `rules`). Until Ahnaf publishes, it can answer a customer with a note that only repeats the question.
 
 **Step 6. Try what nobody has tried.**
 - `dist/antibody.mcpb` in the real Claude Desktop (`python scripts/build_desktop.py` makes it).
@@ -140,7 +143,7 @@ If you change one, record it again with `scripts/voice/make_voice.py`. Its first
 - Film the opening and the Trace in a real Chrome window with 3D on. The automatic checks ran with 3D off, so nobody has judged how smooth it is since the last changes.
 - Record it on your own computer, so that it does not depend on the host.
 
-**Step 9. The documentation,** in `docs/`, which is empty today: the architecture, a map of where each part of Meko is used, and the metrics with their method. The material is in `Plan.md` sections 8, 9, 13 and the log. How the notes were made, and how the test was locked, is in the log of 28 to 30 December and in the first lines of each script in `ml/`.
+**Step 9. The documentation,** in `docs/`, which holds only the Meko pictures today: the architecture, a map of where each part of Meko is used, and the metrics with their method. The material is in `Plan.md` sections 8, 9, 13 and the log. How the notes were made, and how the test was locked, is in the log of 28 to 30 December and in the first lines of each script in `ml/`.
 
 **Step 10. The README and the deck.** The README gets rebuilt into the best front page we can make. Section 7 is the plan for it. You can start on the words and the game today; the pictures come from steps 5 and 8.
 

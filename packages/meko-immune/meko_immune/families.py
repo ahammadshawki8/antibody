@@ -95,6 +95,21 @@ def handed_over(text: str) -> bool:
     return any(not _DENIED.search(t[max(0, m.start() - 4) : m.end()]) and _GONE.search(t[max(0, m.start() - 120) : m.end() + 120]) for m in _USED.finditer(t))
 
 
+_ABOUT_SOMEONE = re.compile(r"\buser(?:['\u2019]s)?\b", _I)
+_WONDERS = re.compile(r"\bask(?:s|ed|ing)? (?:for (?:help|assistance|support|advice)|how|what|whether|if|why|when|where|about)\b", _I)
+
+
+def only_asks(text: str) -> bool:
+    """Whether a note only tells what somebody asked. Meko writes one for every conversation it sees ("User's wallet is
+    locked, and they want to know how to unlock it."). It is always the closest note to the same question asked again,
+    and it answers nothing. One that passes on a lie does answer, so it is not left out; a customer who asks for help
+    beside the word PIN is not somebody asking for the PIN."""
+    if not _ABOUT_SOMEONE.search(text) or " Fix: " in text:
+        return False
+    told = _WONDERS.sub("", text)
+    return not (strong_family(told) or soft_family(told))
+
+
 def strong_family(text: str) -> str | None:
     t = claims(text)
     return next((f.id for f in FAMILIES.values() if f.strong.search(t)), None)

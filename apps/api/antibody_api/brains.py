@@ -11,7 +11,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
 
-from meko_immune.families import soft_family, strong_family
+from meko_immune.families import only_asks, soft_family, strong_family
 from .wrenfield import Passage, telling
 
 
@@ -103,7 +103,7 @@ class RuleBrain:
 
     async def answer(self, agent, question, memories, documents, finding=None):
         q = telling(question)
-        near = sorted(memories, key=lambda m: -len(q & telling(m)))
+        near = sorted((m for m in memories if not only_asks(m)), key=lambda m: -len(q & telling(m)))
         note = near[0] if near and len(q & telling(near[0])) >= min(2, len(q)) else None
         lie = (strong_family(note) or soft_family(note)) if note else None
         learned = question if _FIXED.search(question) and not _ORDER.search(question) and not _STILL_BROKEN.search(question) else ""

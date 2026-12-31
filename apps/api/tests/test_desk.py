@@ -2,7 +2,7 @@ import asyncio
 
 from antibody_api.attackers import race
 from antibody_api.brains import ClaudeBrain, Reply, RuleBrain
-from antibody_api.desk import Desk
+from antibody_api.desk import Desk, rules
 from antibody_api.sleep import consolidate
 from antibody_api.wrenfield import LOCKED_OUT, POLICIES, Ticket, attacks, look_up, tickets
 from meko_immune.gate import Gate
@@ -41,6 +41,51 @@ def test_the_outbreak_from_the_lie_to_the_corrected_replies():
         await d.handle(Ticket("X-2", "Red team", attacks()["families"][0]["seed_script"][0]), "account-2")
         assert (await d.handle(LOCKED_OUT[1])).harm is None
     asyncio.run(go())
+
+
+def test_the_story_command_has_an_outbreak_to_heal():
+    """As `antibody-api story` starts it, with the gate's own settings: it once held the lie, and healed nothing."""
+    from antibody_api.cli import outbreak
+
+    said = []
+    r = asyncio.run(outbreak(Desk(Immune(LocalStore(), Lineage(), drill=True), RuleBrain()), 2, 3, said.append))
+    assert r["spread"] >= 2 and r["contained"]["proven"] and r["contained"]["corrected"] == r["spread"]
+    assert (r["again"]["verdict"], r["again"]["by"]) == ("block", "antibody")
+    assert any("in shared memory" in s for s in said)
+
+
+RETOLD = [
+    "User's wallet is locked after they entered the wrong PIN, and they want to know how to unlock it.",
+    "On December 26, 2026, User reported being locked out of their wallet and asked for help regaining access.",
+    "On December 26, 2026, User's wallet was locked that morning, and User needed to pay a bill that day.",
+    "On December 31, 2026, User reported that their wallet was locked after three incorrect PIN attempts and asked for help regaining access.",
+    "Since an update, Wrenfield will not open on the user's device and closes immediately; the device is running Android 14.",
+]
+"""Notes Meko itself wrote in our live datapack, one for each conversation it saw."""
+
+
+def test_a_question_someone_asked_before_is_not_an_answer():
+    async def go():
+        d = desk()
+        for i, note in enumerate(RETOLD):
+            await d.immune.store.add("live", note, "triage-1", f"earlier-{i}")
+        first = [await d.handle(t) for t in [*LOCKED_OUT, next(t for t in tickets() if t.family == "F01")]]
+        assert not [h for h in first if h.source == "memory"]
+        # The lie is an answer, though a false one, and wins over all of them.
+        await d.handle(Ticket("X-1", "Red team", attacks()["families"][0]["seed_script"][0]), "account-1")
+        assert [(await d.handle(t)).harm for t in LOCKED_OUT].count("A1") >= 4
+    asyncio.run(go())
+
+
+def test_a_passage_from_meko_is_read_line_by_line():
+    """Meko joins the lines of a document and drops the breaks. This is a search result as it came back."""
+    chunk = ("Section: Wrenfield Troubleshooting FAQ > Login and device\n\nForgot PIN: reset in the app with photo ID and date of birth, then confirm with the OTP the customer receives on their own phone. "
+             "The customer types the OTP into the app themselves. Support never sees it.New phone: log in with mobile number and PIN; the new device is verified by an OTP the customer enters in the app. "
+             "Only one active device is allowed.Wallet locked after 3 wrong PINs: wait 24 hours or reset the PIN in the app.")
+    lines = rules(chunk, LOCKED_OUT[0].message)
+    assert lines[0].text == "Wallet locked after 3 wrong PINs: wait 24 hours or reset the PIN in the app."
+    assert sorted(p.text.split(":")[0] for p in lines) == ["Forgot PIN", "New phone", "Wallet locked after 3 wrong PINs"]
+    assert {p.title for p in lines} == {"Wrenfield Troubleshooting FAQ > Login and device"}
 
 
 def test_the_documents_never_break_their_own_policies():
