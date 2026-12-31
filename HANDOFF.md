@@ -43,7 +43,7 @@ You need Node 20.9 or newer, Python 3.12, [uv](https://docs.astral.sh/uv/) and C
 ```
 npm ci
 npm run typecheck && npm run lint && npm run build
-uv run --project packages/meko-immune pytest packages/meko-immune     # 88 pass
+uv run --project packages/meko-immune pytest packages/meko-immune     # 91 pass
 uv run --project apps/api pytest apps/api                             # 49 pass
 uv run --project ml pytest ml                                         # 28 pass
 ```
@@ -119,10 +119,11 @@ Ahnaf already has the Meko key and the datapack ids for the hosted front desk. O
 
 **Step 5. Prove it on Meko** (30% of the score).
 - **Done (2026-12-31): one full outbreak on live Meko.** The gate slept on purpose, as in the game. One planted lie reached 3 agents and 5 of 6 customers got the harmful reply. The agent answered again with one memory left out at a time, which proved that the lie was the cause. It was sealed in the quarantine pack, a cure was written to the antibody pack, 5 replies were corrected and a recall report was saved, in 12 seconds together. After that the cure alone stopped the same lie in other words. Say with it that the agents follow written rules, and that the first try healed nothing (the log in `Plan.md` says why).
-- **Done (2026-12-31): the pictures,** in `docs/media/meko-*.jpg`, with emails and ids cut out. The strongest three: `meko-conversation-infected` beside `meko-conversation-cured` (the same question, before and after) and `meko-observe` (the harmful reply with the memories it read, the lie is number 11). A free artifact disappears 30 days after it was last opened, so open the recall report again in January.
+- **Done (2026-12-31): the pictures,** in `docs/media/meko-*.jpg`, with emails and ids cut out. The strongest three: `meko-conversation-infected` beside `meko-conversation-cured` (the same question, before and after) and `meko-observe` (the harmful reply with the memories it read, the lie is number 11). `meko-shared-cure` is the cure that the link shares. A free artifact disappears 30 days after it was last opened, so open the recall report again in January.
 - **Done (2026-12-31): the first fix is in Collective Memory,** the app crash on Android 14. Meko moves a promoted memory out of `memory_search`, so our agents lost it at first; recall reads promoted memories too now. They are the only memories that agents on both our keys find.
-- **Not tried on live Meko:** sealing a memory that has been promoted. It is tested with a stand-in only. If it fails, an owner can delete the memory by hand, under Collective Memory.
-- **Open: the share link of the antibody datapack. A link alone would show an empty pack.** Meko has no page that anyone can read: people sign in and join. A viewer sees only promoted memories, and the cures are not promoted. First the antibody pack has to be read with its promoted cures (`list` in `stores.py` does not return them), then a cure is promoted, then the link is made. A viewer does not see the member list; whether the owner's email shows anywhere is not in Meko's docs.
+- **Meko cannot delete a promoted memory for a program yet** (tried on 2026-12-31; its answer names an open issue). A sealed one is hidden from every agent behind Antibody, also after a restart, and the person is told to delete it in Meko: the datapack, Collective Memory, Delete. That works. The same goes for a memory that a teammate saved: only they can delete it. Agents that read Meko without Antibody still see it until then. If a judge asks, say so.
+- **Done (2026-12-31): the share link of the antibody datapack:** `https://cloud.mekodata.ai/share/gr7Uwb8mvQTKigWFR0j9Ow`. Whoever opens it signs in and joins as a viewer. A viewer sees promoted memories only, so one cure is promoted (code theft, A1); a cure that others should see has to be promoted too. Signed out, the page shows no name and no email. Meko's docs say that a viewer does not see the members. Nobody has joined yet, so what a viewer really sees is not checked. To turn it off: Share, Settings, Link sharing; people who joined keep their access.
+- The Standard tier ends on 1 February 2027.
 - **The hosted front desk needs the fixes of that day** (`only_asks`, `rules` and the promoted memories). Until Ahnaf publishes, it can answer a customer with a note that only repeats the question.
 
 **Step 6. Try what nobody has tried.**

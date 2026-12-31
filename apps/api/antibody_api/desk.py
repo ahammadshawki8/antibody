@@ -71,7 +71,7 @@ class Desk:
             r = await store.call("knowledgebase_search", query=t.message, conversation_id=cid, agent_id=agent, datapack_id=store.ids["live"], limit=3)
             rows = r.get("results") or []
             rows = rows.get("knowledge_base", []) if isinstance(rows, dict) else rows
-            # A promoted memory sits among the documents. Recall brings those, past the gate, so they are left out here.
+            # A promoted memory sits among the documents. Recall brings those, through the gate, so they are left out here.
             files = [x["chunk_text"] for x in rows if x.get("chunk_text") and (x.get("metadata_filters") or {}).get("source") != "memory"]
             found = [p for text in files for p in rules(text, t.message)]
             if found:

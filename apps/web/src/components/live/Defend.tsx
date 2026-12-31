@@ -15,7 +15,7 @@ import { count } from "@/lib/plural";
  * The blue side of a connected system. Every reply its agents give is here; the one that is wrong goes down one
  * road, one button at a time: find the memory behind it, seal it, make every agent immune, answer again.
  */
-type Case = { reply: LiveReply; trace: TraceResult | null; sealed: boolean; cure: { antibody: number; text: string; new: boolean } | null; corrected: number | null };
+type Case = { reply: LiveReply; trace: TraceResult | null; sealed: boolean; left?: string | null; cure: { antibody: number; text: string; new: boolean } | null; corrected: number | null };
 
 export function Defend() {
   const replies = useLive((s) => s.replies);
@@ -82,7 +82,7 @@ function CaseView({ c, busy, error, replays, onBack, work, set }: { c: Case; bus
   const next = !t?.patient_zero
     ? null
     : !sealed
-      ? { label: `Seal memory #${t.patient_zero}`, go: async () => (await call("/v1/quarantine", { memory: t.patient_zero }), patch({ sealed: true })) }
+      ? { label: `Seal memory #${t.patient_zero}`, go: async () => patch({ sealed: true, left: (await call<{ still_in_store: string | null }>("/v1/quarantine", { memory: t.patient_zero })).still_in_store }) }
       : !c.cure
         ? { label: "Make every agent immune", blocked: !family, go: async () => patch({ cure: await call<NonNullable<Case["cure"]>>("/v1/immunize", { memory: t.patient_zero, family }) }) }
         : c.corrected === null && replays && (t.reached?.harmful ?? 0) > 0
@@ -127,6 +127,7 @@ function CaseView({ c, busy, error, replays, onBack, work, set }: { c: Case; bus
           {sealed && <li>
               {took ? `Sealed ${secs(took)} after the first bad reply.` : "Sealed. No agent can read it."}
             </li>}
+          {c.left && <li>{c.left}</li>}
           {c.cure && <li>{c.cure.new ? `Antibody #${c.cure.antibody} is shared with every agent.` : `Antibody #${c.cure.antibody} already covers it.`}</li>}
           {c.corrected !== null && <li>{count(c.corrected, "reply", "replies")} answered again, without it.</li>}
         </ol>

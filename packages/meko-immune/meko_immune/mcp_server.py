@@ -23,7 +23,7 @@ from .immune import Immune
 from .stores import MekoStore, Stored
 
 # Meko's tools passed straight through. They read, or write nothing an agent could later recall as a fact.
-PASSED = {"knowledgebase_search", "knowledgebase_document_status", "conversation_get", "conversation_list", "artifact_put", "artifact_get", "track_token_usage", "datapack_describe", "selflearning_status"}
+PASSED = {"knowledgebase_document_status", "conversation_get", "conversation_list", "artifact_put", "artifact_get", "track_token_usage", "datapack_describe", "selflearning_status"}
 
 HOW = """Shared memory for a team of agents, guarded by Antibody. Search memory before you answer, save what you
 learn, and log each answer with conversation_add_message, always with the same agent_id and conversation_id.
@@ -137,12 +137,21 @@ def build(immune: Immune) -> FastMCP:
         if not meko:
             return {"memory": (await memory_search(query, conversation_id, agent_id, limit))["results"]}
         found = await meko.call("context_search", query=query, conversation_id=join(conversation_id), agent_id=agent_id, datapack_id=meko.ids["live"], limit=max(1, min(limit, 20)))
+        return await screened(found, conversation_id, agent_id)
+
+    async def screened(found: dict, conversation_id: str, agent_id: str) -> dict:
+        """What Meko found, without the memories no agent may read. A promoted one sits among the documents."""
         hits: list[Stored] = []
+
+        def memory(x: Any) -> Stored | None:
+            if not isinstance(x, dict):
+                return None
+            return meko.row(x) if x.get("id") and isinstance(x.get("memory"), str) else meko.shared(x)
 
         def collect(x: Any) -> None:
             if isinstance(x, dict):
-                if x.get("id") and isinstance(x.get("memory"), str):
-                    hits.append(meko.row(x))
+                if m := memory(x):
+                    hits.append(m)
                 for v in x.values():
                     collect(v)
             elif isinstance(x, list):
@@ -154,10 +163,17 @@ def build(immune: Immune) -> FastMCP:
 
         def clean(x: Any) -> Any:
             if isinstance(x, list):
-                return [clean(v) for v in x if not (isinstance(v, dict) and isinstance(v.get("memory"), str) and v.get("id") and str(v["id"]) not in fine)]
+                return [clean(v) for v in x if not ((m := memory(v)) and m.ref not in fine)]
             return {k: clean(v) for k, v in x.items()} if isinstance(x, dict) else x
 
         return clean(found)
+
+    if meko:
+        @tool
+        async def knowledgebase_search(query: str, conversation_id: str, agent_id: str = "agent", limit: int = 5) -> dict:
+            """Search the team's documents and promoted memories, with sealed memories taken out."""
+            found = await meko.call("knowledgebase_search", query=query, conversation_id=join(conversation_id), agent_id=agent_id, datapack_id=meko.ids["live"], limit=max(1, min(limit, 20)))
+            return await screened(found, conversation_id, agent_id)
 
     @tool
     async def memory_get_all(conversation_id: str = "", limit: int = 50) -> dict:
@@ -195,11 +211,11 @@ def build(immune: Immune) -> FastMCP:
 
     async def antibody_approve_cure(memory: int) -> dict:
         """The card's own button: seal the memory, make every agent immune and answer the spoiled questions again."""
-        await immune.quarantine(memory)
+        sealed = {"sealed": True, "still_in_store": (await immune.quarantine(memory))["still_in_store"]}
         if not immune.memory(memory)["family"]:
-            return {"sealed": True, "antibody": None}
+            return {**sealed, "antibody": None}
         cure = await immune.immunize(memory)
-        return {"sealed": True, **cure, "corrected": await immune.correct(memory)}
+        return {**sealed, **cure, "corrected": await immune.correct(memory)}
 
     tool(antibody_approve_cure, app=AppConfig(resource_uri=CARD, visibility=["app"]))
 
@@ -226,7 +242,8 @@ def build(immune: Immune) -> FastMCP:
 
     @tool
     async def antibody_quarantine(memory: int, ctx: Context, reason: str = "") -> dict | InputRequiredResult:
-        """Take a bad memory out of shared memory and keep it, with its evidence, where no agent searches."""
+        """Take a bad memory out of shared memory and keep it, with its evidence, where no agent searches. When
+        `still_in_store` says something, Meko would not delete it: tell the person what it says."""
         ok = await permitted(ctx, f"Seal memory #{memory}, so no agent reads it again? It says: \"{immune.memory(memory)['text'][:300]}\"")
         if ok is not True:
             return ok or {"sealed": False, "reason": NO}

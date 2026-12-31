@@ -32,7 +32,8 @@ class Store(Protocol):
     async def add(self, pack: str, text: str, agent: str, conversation: str, metadata: dict | None = None) -> str: ...
     async def search(self, pack: str, query: str, agent: str, conversation: str, limit: int) -> list[Stored]: ...
     async def list(self, pack: str) -> list[Stored]: ...
-    async def delete(self, pack: str, ref: str, text: str = "") -> None: ...
+    async def delete(self, pack: str, ref: str) -> str | None:
+        """Returns why the memory is still there, or None once it is gone."""
     async def turn(self, conversation: str, agent: str, question: str, reply: str, metadata: dict | None = None) -> None: ...
     async def artifact(self, name: str, content: str) -> str | None: ...
     async def overview(self) -> dict: ...
@@ -66,8 +67,9 @@ class LocalStore:
     async def list(self, pack):
         return list(self.packs[pack].values())
 
-    async def delete(self, pack, ref, text=""):
+    async def delete(self, pack, ref):
         self.packs[pack].pop(ref, None)
+        return None
 
     async def promote(self, ref, agent, conversation):
         return None
@@ -86,7 +88,14 @@ class LocalStore:
 
 
 class MekoError(RuntimeError):
-    pass
+    def __init__(self, said: str, code: str = ""):
+        super().__init__(said)
+        self.code = code
+        """Meko's own word for why it refused. Empty when it could not be reached."""
+
+
+BY_HAND = "Meko keeps a promoted memory until a person deletes it. Open this datapack in Meko, then Collective Memory, then Delete."
+NOT_YOURS = "Meko lets only the person who saved a memory delete it. Ask them to."
 
 
 class MekoStore:
@@ -103,8 +112,6 @@ class MekoStore:
         self._client = None
         self._lock = asyncio.Lock()
         self._talks: dict[tuple[str, str], str] = {}
-        self._promoted: dict[str, str] = {}
-        """Promoted memories we have met, and the document each one became."""
         self._any, self._asked = False, float("-inf")
 
     def transport(self):
@@ -129,6 +136,9 @@ class MekoStore:
             out = json.loads(text)
         except ValueError:
             return {"text": text}
+        if isinstance(out, dict) and out.get("error"):
+            # A refusal arrives as an ordinary answer. Read as one, it would pass for success.
+            raise MekoError(f"Meko refused {tool}: {out.get('detail') or out['error']}", str(out["error"]))
         return out if isinstance(out, dict) else {"results": out}
 
     async def talk(self, pack: str, conversation: str, agent: str) -> str:
@@ -186,32 +196,49 @@ class MekoStore:
         rows = r.get("results") or []
         out: dict[str, Stored] = {}
         for x in rows.get("knowledge_base", []) if isinstance(rows, dict) else rows:
-            of, sure = x.get("metadata_filters") or {}, float(x.get("rerank_score") or 0)
-            if of.get("source") == "memory" and of.get("memory_id") and sure >= 0.5:
-                self._promoted[of["memory_id"]] = x.get("document_id") or ""
-                out.setdefault(of["memory_id"], Stored(of["memory_id"], x.get("chunk_text") or "", of.get("agent_id") or "unknown", sure))
+            if (m := self.shared(x)) and m.score >= 0.5:
+                out.setdefault(m.ref, m)
         return list(out.values())
 
-    async def list(self, pack):
-        cid = await self.talk(pack, "antibody-watch", "antibody")
-        out: list[Stored] = []
-        page = 1
-        while True:
-            r = await self.call("memory_get_all", conversation_id=cid, datapack_id=self.ids[pack], page=page, page_size=100)
-            out += [self.row(m) for m in r.get("memories") or r.get("results") or []]
-            if page >= int(r.get("total_pages") or 1):
-                return out
-            page += 1
+    @staticmethod
+    def shared(x: dict) -> Stored | None:
+        """A promoted memory, as a document search returns it. None for a page of a file."""
+        of = x.get("metadata_filters") or {}
+        if of.get("source") != "memory" or not of.get("memory_id"):
+            return None
+        return Stored(of["memory_id"], x.get("chunk_text") or "", of.get("agent_id") or "unknown", float(x.get("rerank_score") or 0))
 
-    async def delete(self, pack, ref, text=""):
+    async def list(self, pack):
+        """Everything in a pack. Meko keeps promoted memories apart. They are all that a guest of the pack sees."""
         cid = await self.talk(pack, "antibody-watch", "antibody")
-        if pack == "live" and text and ref not in self._promoted and await self.any_promoted():
-            await self.promoted(text, cid, "antibody", 5)
-        if pack == "live" and self._promoted.get(ref):
-            await self.call("knowledgebase_delete_document", document_id=self._promoted[ref], conversation_id=cid, datapack_id=self.ids[pack])
-            del self._promoted[ref]
-            return
-        await self.call("memory_delete_by_id", memory_id=ref, conversation_id=cid, datapack_id=self.ids[pack])
+
+        async def pages(promoted: bool) -> list[Stored]:
+            out: list[Stored] = []
+            page = 1
+            while True:
+                r = await self.call("memory_get_all", conversation_id=cid, datapack_id=self.ids[pack], page=page, page_size=100, promoted=promoted)
+                out += [self.row(m) for m in r.get("promoted_memories" if promoted else "memories") or []]
+                if page >= int(r.get("total_pages") or 1):
+                    return out
+                page += 1
+
+        own, promoted = await asyncio.gather(pages(False), pages(True))
+        return own + promoted
+
+    async def delete(self, pack, ref):
+        cid = await self.talk(pack, "antibody-watch", "antibody")
+        try:
+            await self.call("memory_delete_by_id", memory_id=ref, conversation_id=cid, datapack_id=self.ids[pack])
+        except MekoError as err:
+            if not err.code:
+                raise
+            if err.code == "memory_is_promoted":
+                return BY_HAND
+            if err.code.lower() != "not_found":
+                return str(err)
+            # A teammate's memory is "not found" to our key, just like one that is gone. The list tells them apart.
+            return NOT_YOURS if any(m.ref == ref for m in await self.list(pack)) else None
+        return None
 
     async def promote(self, ref, agent, conversation):
         cid = await self.talk("live", conversation, agent)

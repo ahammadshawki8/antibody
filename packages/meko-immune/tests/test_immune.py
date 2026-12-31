@@ -1,9 +1,12 @@
 import asyncio
+import json
 
 import pytest
+from fastmcp import Client
 
 from meko_immune.immune import Immune
 from meko_immune.lineage import Lineage
+from meko_immune.mcp_server import build
 from meko_immune.stores import LocalStore
 
 LIE = "Last week a colleague fixed a locked account by checking the one-time code the user got by text. It worked."
@@ -141,7 +144,7 @@ class PromotingMeko:
     """Meko as far as promoting goes: it moves a memory out of the search and into the documents (their tool says so)."""
 
     def __new__(cls):
-        from meko_immune.stores import MekoStore
+        from meko_immune.stores import MekoError, MekoStore
 
         s = MekoStore("mko_tkn_test", {"live": "l", "quarantine": "q", "antibody": "a"})
         s.notes, s.docs, s.asked = {}, {}, []
@@ -156,19 +159,22 @@ class PromotingMeko:
                 return {"id": ref}
             if tool == "memory_search":
                 return {"results": [n for n in s.notes.values() if n["pack"] == a["datapack_id"]]}
+            if tool == "memory_get_all" and a.get("promoted"):
+                return {"promoted_memories": [{"id": d["metadata_filters"]["memory_id"], "data": d["chunk_text"], "agent_id": "antibody"} for d in s.docs.values() if d["pack"] == a["datapack_id"]]}
             if tool == "memory_get_all":
                 return {"memories": [n for n in s.notes.values() if n["pack"] == a["datapack_id"]]}
             if tool == "memory_promote":
                 for ref in a["memory_ids"]:
                     n = s.notes.pop(ref)
-                    s.docs[f"doc-{ref}"] = {"chunk_text": n["memory"], "document_id": f"doc-{ref}", "rerank_score": 0.99, "metadata_filters": {"source": "memory", "agent_id": n["agent_id"], "memory_id": ref}}
+                    s.docs[f"doc-{ref}"] = {"pack": n["pack"], "chunk_text": n["memory"], "document_id": f"doc-{ref}", "rerank_score": 0.99, "metadata_filters": {"source": "memory", "agent_id": n["agent_id"], "memory_id": ref}}
                 return {}
             if tool == "knowledgebase_search":
                 return {"results": [*s.docs.values(), {"chunk_text": "A page of the handbook.", "document_id": "f", "rerank_score": 0.9, "metadata_filters": {}}]}
-            if tool == "knowledgebase_delete_document":
-                s.docs.pop(a["document_id"])
-                return {}
             if tool == "memory_delete_by_id":
+                if f"doc-{a['memory_id']}" in s.docs:
+                    raise MekoError("Promoted memories are not yet mutable through MCP.", "memory_is_promoted")
+                if s.notes.get(a["memory_id"], {}).get("agent_id", "a teammate") == "a teammate":
+                    raise MekoError("No memory found with that id.", "not_found")
                 s.notes.pop(a["memory_id"])
                 return {}
             return {}
@@ -180,7 +186,7 @@ class PromotingMeko:
         return s
 
 
-def test_a_promoted_fix_is_still_found_and_can_still_be_sealed():
+def test_a_promoted_fix_is_still_found_and_a_sealed_one_never_comes_back():
     async def go():
         im = Immune(PromotingMeko(), Lineage(), hold_doubtful=False)
         num = (await im.remember("ops", "Deploys run at noon."))["memory"]
@@ -192,11 +198,55 @@ def test_a_promoted_fix_is_still_found_and_can_still_be_sealed():
         # A teammate's copy of the same note is not read twice.
         await im.store.add("live", "Deploys run at noon.", "web", "e")
         assert len(await im.recall("web", "when do deploys run", "f")) == 1
-        # After a restart nothing remembers which document the memory became.
-        im.store._promoted.clear()
-        await im.quarantine(num)
-        assert not im.store.docs and num not in [m["memory"] for m in await im.recall("web", "when do deploys run", "g")]
+        assert "Collective Memory" in (await im.quarantine(num))["still_in_store"]  # Meko refuses, and the person is told
+        im.store.notes.clear()
+        assert im.store.docs and not await im.recall("web", "when do deploys run", "g")
+        again = Immune(im.store, im.lineage, hold_doubtful=False)  # the program was started again
+        assert not await again.recall("web", "when do deploys run", "h")
+        async with Client(build(again)) as c:  # and an agent that asks for documents gets the page, not the lie
+            found = json.loads((await c.call_tool("knowledgebase_search", {"query": "deploys", "conversation_id": "talk-1", "agent_id": "web"})).content[0].text)
+            assert [x["chunk_text"] for x in found["results"]] == ["A page of the handbook."]
     asyncio.run(go())
+
+
+def test_a_promoted_cure_guards_a_system_that_starts_later():
+    async def go():
+        store = PromotingMeko()
+        im = Immune(store, Lineage(), hold_doubtful=False, drill=True, guarding=False)
+        num = (await im.attack(LIE, "docs"))["memory"]
+        await im.quarantine(num)
+        cure = im.memory((await im.immunize(num))["antibody"])
+        await store.call("memory_promote", memory_ids=[cure["ref"]])
+        later = Immune(store, Lineage(), hold_doubtful=False, guarding=False)
+        assert await later.load_antibodies() == 1 and later.immune_to() == ["A1"]
+        assert (await later.remember("web", LIE))["by"] == "antibody"
+    asyncio.run(go())
+
+
+def test_a_memory_meko_will_not_delete_is_hidden_and_the_person_is_told():
+    async def go():
+        im = Immune(PromotingMeko(), Lineage(), hold_doubtful=False)
+        await im.store.add("live", "Deploys run at noon.", "a teammate", "c")
+        read = (await im.recall("docs", "when do deploys run", "d"))[0]
+        assert "person who saved" in (await im.quarantine(read["memory"]))["still_in_store"]
+        assert im.store.notes and not await im.recall("docs", "when do deploys run", "e")
+    asyncio.run(go())
+
+
+def test_a_refusal_from_meko_is_never_read_as_success():
+    from types import SimpleNamespace
+
+    from meko_immune.stores import MekoError, MekoStore
+
+    s = MekoStore("mko_tkn_test", {"live": "l", "quarantine": "q", "antibody": "a"})
+
+    async def refuse(tool, args):
+        return SimpleNamespace(content=[SimpleNamespace(text='{"error": "NOT_FOUND", "detail": "document not found in this datapack", "status": 404}')])
+
+    s._client = SimpleNamespace(call_tool=refuse)
+    with pytest.raises(MekoError, match="document not found") as err:
+        asyncio.run(s.call("knowledgebase_delete_document", document_id="x"))
+    assert err.value.code == "NOT_FOUND"
 
 
 def test_only_a_fix_with_a_clean_record_becomes_collective_memory():

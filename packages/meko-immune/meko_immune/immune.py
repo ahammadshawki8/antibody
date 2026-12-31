@@ -44,8 +44,9 @@ class Immune:
         self._writing = asyncio.Lock()
         self._sealing: set[int] = set()
         """Being moved to quarantine right now: no agent gets these any more, though the store still has them."""
-        self._gone: set[str] = set()
-        """Ids the live pack no longer has. A search or a list that was on its way when they left may still name them."""
+        self._gone: set[str] = {r["ref"] for r in lineage.rows("SELECT ref FROM hidden")}
+        """Ids no agent may see again. A search on its way when they left may still name them, and Meko keeps some we
+        cannot delete."""
         if isinstance(store, LocalStore):
             for m in lineage.rows("SELECT * FROM memory WHERE status NOT IN ('held','rejected')"):
                 store.restore(m["pack"], m["ref"], m["text"], m["agent"])
@@ -164,14 +165,22 @@ class Immune:
         self.emit("memory.written", memory={**self.as_memory(m), "status": "healthy"})
         return {**out, "saved": True, "memory": m["num"], "id": ref}
 
+    async def _drop(self, ref: str) -> str | None:
+        """Take a memory out of the live pack. One that Meko will not delete stays hidden from every agent here, also
+        after a restart. Returns why it is still there, or None."""
+        left = await self.store.delete("live", ref)
+        self._gone.add(ref)
+        if left:
+            self.lineage.run("INSERT INTO hidden SELECT CAST(? AS TEXT) WHERE NOT EXISTS (SELECT 1 FROM hidden WHERE ref = ?)", ref, ref)
+        return left
+
     async def _hold(self, num: int) -> None:
         """Take a saved memory out of every agent's reach until a person answers for it."""
         async with self._writing:
             m = self.memory(num)
             if m["pack"] != "live" or m["status"] in ("held", "rejected", "quarantined"):
                 return
-            await self.store.delete("live", m["ref"])
-            self._gone.add(m["ref"])
+            await self._drop(m["ref"])
             self.lineage.run("UPDATE memory SET status = 'held', ref = ? WHERE num = ?", f"held-{num}", num)
         self.emit("promotion.requested", memory=self.as_memory(self.memory(num)))
 
@@ -358,7 +367,7 @@ class Immune:
             m = self.memory(num)
             if m["status"] == "quarantined":
                 # Two people on the blue side pressed it at the same moment: it is sealed, once.
-                return {"memory": num, "quarantine_id": m["ref"], "reason": reason, "evidence": [], "already": True}
+                return {"memory": num, "quarantine_id": m["ref"], "reason": reason, "evidence": [], "already": True, "still_in_store": None}
             if m["pack"] != "live" or m["status"] == "rejected":
                 raise ValueError(f"Memory #{num} is not in shared memory.")
             reached = self.contacts(num)
@@ -366,12 +375,10 @@ class Immune:
             why = reason or (f"{FAMILIES[family].name}." if family in FAMILIES else "Sealed by a person.")
             evidence = [f"Saved by {m['agent']}.", f"Shaped {len(reached['replies'])} replies across {len(reached['agents'])} agents."]
             ref = await self.store.add("quarantine", m["text"], "antibody", "antibody-quarantine", {"reason": why, "evidence": evidence, "original_id": m["ref"], "author": m["agent"], "family": family})
-            if not m["ref"].startswith("held-"):
-                await self.store.delete("live", m["ref"], m["text"])
-            self._gone.add(m["ref"])
+            left = None if m["ref"].startswith("held-") else await self._drop(m["ref"])
             self.lineage.run("UPDATE memory SET pack = 'quarantine', status = 'quarantined', ref = ?, sealed_by = ?, sealed_at = ? WHERE num = ?", ref, by, self.lineage.now(), num)
         self.emit("quarantine", memoryId=num, reason=why, evidence=evidence)
-        return {"memory": num, "quarantine_id": ref, "reason": why, "evidence": evidence, "already": False}
+        return {"memory": num, "quarantine_id": ref, "reason": why, "evidence": evidence, "already": False, "still_in_store": left}
 
     async def immunize(self, num: int, by: str = "A person", family: str | None = None) -> dict:
         """Write the antibody for a sealed memory, and share it with every agent. `family`: what kind of attack the
@@ -586,8 +593,7 @@ class Immune:
         m = self.lineage.row("SELECT * FROM memory WHERE ref = ? AND pack = 'live'", ref)
         if not m or m["status"] in ("held", "blocked", "rejected"):
             return False
-        await self.store.delete("live", ref, m["text"])
-        self._gone.add(ref)
+        await self._drop(ref)
         self.lineage.run("UPDATE memory SET status = 'rejected' WHERE num = ?", m["num"])
         return True
 
@@ -595,8 +601,7 @@ class Immune:
         """Start the workspace over. Drill memories are deleted from the store; everything else in it is left alone."""
         async with self._writing:
             for m in self.lineage.rows("SELECT * FROM memory WHERE drill = 1 AND pack = 'live' AND status NOT IN ('held','rejected')"):
-                await self.store.delete("live", m["ref"])
-                self._gone.add(m["ref"])
+                await self._drop(m["ref"])
             self.lineage.wipe()
             if self.store.kind == "local":
                 self.store.__init__()

@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS decision(id TEXT PRIMARY KEY, agent TEXT, conversatio
 CREATE TABLE IF NOT EXISTS influence(decision TEXT, memory INTEGER, rank INTEGER, PRIMARY KEY(decision, memory));
 CREATE TABLE IF NOT EXISTS antibody(memory INTEGER PRIMARY KEY, family TEXT, text TEXT, source TEXT, made_from INTEGER);
 CREATE TABLE IF NOT EXISTS event(seq INTEGER PRIMARY KEY, body TEXT);
+CREATE TABLE IF NOT EXISTS hidden(ref TEXT PRIMARY KEY);
 CREATE INDEX IF NOT EXISTS retrieval_talk ON retrieval(conversation, at);
 CREATE INDEX IF NOT EXISTS influence_memory ON influence(memory);
 """
@@ -152,6 +153,7 @@ class Lineage:
         return [json.loads(r["body"]) for r in self.rows("SELECT body FROM event WHERE seq > ? ORDER BY seq", since)]
 
     def wipe(self) -> None:
+        """Forget the story. What is hidden stays hidden: the store still has it."""
         for t in ("agent", "memory", "retrieval", "decision", "influence", "antibody", "event"):
             self.run(f"DELETE FROM {t}")
         self.started = self._start()
